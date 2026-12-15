@@ -23,9 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`Adjgraph`: a verified adjacency-set graph.** Extracted from the Rocq
   model `src/theory/model/AdjGraph.v`, which proves `GraphLaws`, `PredLaws`,
   `WeightedLaws`, `GraphConsLaws` and `WeightedConsLaws` for it.
-  `Adjgraph.Make` is a functor over the vertex type, a set and a map
-  (`Key`, `SetSig`, `MapSig`); OCaml code applies it to an OCaml set and
-  map, which are the trusted base. `ListImpl.v` implements the interfaces
+  `Adjgraph.Make` is a functor over a set and a map (`SetSig`, `MapSig`),
+  whose signatures are subsets of OCaml's `Set.S` and `Map.S`:
+  `Adjgraph.Make (Set.Make (String)) (Map.Make (String))` works as it is.
+  OCaml's set and map are the trusted base; vertex equality is derived
+  from the set, so no separate equality function is needed. `ListImpl.v` implements the interfaces
   with lists, so they are consistent: the resulting instances depend on no
   axioms. Its operations are total: `add_vertex` keeps existing edges,
   `add_edge` / `add_weight` ignore missing endpoints, and `invb` decides the
@@ -45,6 +47,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only the removed vertex's neighbours. `SetSig` and `MapSig` gain `remove`,
   so the OCaml set and map plugged into `Adjgraph.Make` must provide it. A
   QuickChick test checks removal against the spec.
+- **`ArcGraph`, a reference model** (`src/theory/model/ArcGraph.v`): a graph
+  as lists of vertices, arcs and weights, polymorphic in the vertex type
+  (with `DecEq`). It proves every law class of the spec, with no axioms.
+  The QuickChick tests now build the same graph with `ArcGraph` and with
+  `Adjgraph`, using the same operations, and compare them, instead of using
+  a model local to the tests.
 
 ### Changed (breaking)
 

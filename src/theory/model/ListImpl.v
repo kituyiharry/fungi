@@ -1,7 +1,7 @@
 (** * List implementations of the [AdjGraph] interfaces
 
-    [AdjGraph.Make] is proved against the specs [Key], [SetSig] and
-    [MapSig], whose laws are axioms of the module types. Implementing them
+    [AdjGraph.Make] is proved against the specs [SetSig] and [MapSig],
+    whose laws are axioms of the module types. Implementing them
     here, with lists, shows the axioms are consistent: [NatGraph] is the
     model applied to these, and its law instances depend on no axiom
     ([Print Assumptions NatGraph.cons_laws] reports a closed context).
@@ -13,6 +13,12 @@ From Stdlib Require Import List PeanoNat.
 Import ListNotations.
 From Fungi.spec Require Import Graph.
 From Fungi.model Require Import AdjGraph.
+
+(** The list implementations need decidable equality on elements. *)
+Module Type Key.
+  Parameter t : Type.
+  Parameter eq_dec : forall x y : t, {x = y} + {x <> y}.
+End Key.
 
 Module NatKey <: Key.
   Definition t := nat.
@@ -58,39 +64,44 @@ Module ListSet (K : Key) <: SetSig with Definition elt := K.t.
   Proof. apply NoDup_nodup. Qed.
 End ListSet.
 
-(** Maps as association lists; [add] shadows earlier bindings. *)
+(** Maps as association lists; [add] shadows earlier bindings, and
+    [bindings] keeps only the first binding of each key. *)
 Module ListMap (K : Key) <: MapSig with Definition key := K.t.
   Definition key := K.t.
   Definition t (A : Type) := list (K.t * A).
 
   Definition empty {A : Type} : t A := [].
   Definition add {A : Type} (k : key) (v : A) (m : t A) : t A := (k, v) :: m.
-  Fixpoint find {A : Type} (k : key) (m : t A) : option A :=
-    match m with
-    | [] => None
-    | (k', v) :: m' => if K.eq_dec k k' then Some v else find k m'
-    end.
   Definition remove {A : Type} (k : key) (m : t A) : t A :=
     filter (fun '(k', _) => if K.eq_dec k' k then false else true) m.
-  Definition keys {A : Type} (m : t A) : list key := nodup K.eq_dec (map fst m).
+  Fixpoint find_opt {A : Type} (k : key) (m : t A) : option A :=
+    match m with
+    | [] => None
+    | (k', v) :: m' => if K.eq_dec k k' then Some v else find_opt k m'
+    end.
+  Fixpoint bindings {A : Type} (m : t A) : list (key * A) :=
+    match m with
+    | [] => []
+    | (k, v) :: m' => (k, v) :: remove k (bindings m')
+    end.
 
-  Lemma find_empty A k : find k (@empty A) = None.
+  Lemma find_empty A k : find_opt k (@empty A) = None.
   Proof. reflexivity. Qed.
 
-  Lemma find_add_eq A k (v : A) m : find k (add k v m) = Some v.
+  Lemma find_add_eq A k (v : A) m : find_opt k (add k v m) = Some v.
   Proof. simpl. destruct (K.eq_dec k k); [reflexivity | contradiction]. Qed.
 
-  Lemma find_add_neq A k k' (v : A) m : k <> k' -> find k (add k' v m) = find k m.
+  Lemma find_add_neq A k k' (v : A) m : k <> k' -> find_opt k (add k' v m) = find_opt k m.
   Proof. intro H. simpl. destruct (K.eq_dec k k'); [contradiction | reflexivity]. Qed.
 
-  Lemma find_remove_eq A k (m : t A) : find k (remove k m) = None.
+  Lemma find_remove_eq A k (m : t A) : find_opt k (remove k m) = None.
   Proof.
     induction m as [| [k' v] m IH]; [reflexivity |]. unfold remove in *. cbn.
     destruct (K.eq_dec k' k) as [-> | Hne]; [exact IH |].
     cbn. destruct (K.eq_dec k k') as [E | _]; [congruence | exact IH].
   Qed.
 
-  Lemma find_remove_neq A k k' (m : t A) : k <> k' -> find k (remove k' m) = find k m.
+  Lemma find_remove_neq A k k' (m : t A) : k <> k' -> find_opt k (remove k' m) = find_opt k m.
   Proof.
     intro H. induction m as [| [k'' v] m IH]; [reflexivity |]. unfold remove in *. cbn.
     destruct (K.eq_dec k'' k') as [-> | Hne].
@@ -98,20 +109,49 @@ Module ListMap (K : Key) <: MapSig with Definition key := K.t.
     - cbn. destruct (K.eq_dec k k''); [reflexivity | exact IH].
   Qed.
 
-  Lemma keys_spec A k (m : t A) : In k (keys m) <-> find k m <> None.
+  Lemma in_remove A k k' (v : A) m : In (k', v) (remove k m) <-> In (k', v) m /\ k' <> k.
   Proof.
-    unfold keys. rewrite nodup_In. induction m as [| [k' v] m IH]; simpl.
-    - split; [contradiction | intro H; apply H; reflexivity].
-    - destruct (K.eq_dec k k') as [-> | Hne].
-      + split; [discriminate | intros _; left; reflexivity].
-      + rewrite <- IH. split; [intros [E | H]; [congruence | exact H] | intro H; right; exact H].
+    unfold remove. rewrite filter_In. cbn.
+    destruct (K.eq_dec k' k); split; intros [H1 H2]; split; congruence.
   Qed.
 
-  Lemma keys_nodup A (m : t A) : NoDup (keys m).
-  Proof. apply NoDup_nodup. Qed.
+  Lemma bindings_spec A k (v : A) m : In (k, v) (bindings m) <-> find_opt k m = Some v.
+  Proof.
+    induction m as [| [k' v'] m IH]; cbn [bindings find_opt].
+    - split; [contradiction | discriminate].
+    - cbn [In]. rewrite in_remove, IH.
+      destruct (K.eq_dec k k') as [E | Hne]; [subst k' |].
+      + split.
+        * intros [E | [_ C]]; [injection E as ->; reflexivity | contradiction C; reflexivity].
+        * intro E. injection E as ->. left. reflexivity.
+      + split.
+        * intros [E | [H _]]; [injection E as E _; congruence | exact H].
+        * intro H. right. split; [exact H | exact Hne].
+  Qed.
+
+  (** [filter] keeps the keys of a list distinct. *)
+  Lemma nodup_map_filter {B C : Type} (f : B -> C) p (l : list B) :
+    NoDup (map f l) -> NoDup (map f (filter p l)).
+  Proof.
+    induction l as [| a l IH]; cbn; [auto |].
+    intro H. apply NoDup_cons_iff in H as [Hn Hd].
+    destruct (p a); cbn; [| exact (IH Hd)].
+    constructor; [| exact (IH Hd)].
+    intro Hin. apply Hn. apply in_map_iff in Hin as [x [Ex Hx]].
+    apply in_map_iff. exists x. split; [exact Ex |]. apply filter_In in Hx. apply Hx.
+  Qed.
+
+  Lemma bindings_nodup A (m : t A) : NoDup (map fst (bindings m)).
+  Proof.
+    induction m as [| [k v] m IH]; cbn [bindings map]; [constructor |].
+    constructor.
+    - rewrite in_map_iff. intros [[k' v'] [E H]]. cbn in E. subst k'.
+      apply in_remove in H as [_ C]. contradiction C. reflexivity.
+    - unfold remove. apply nodup_map_filter, IH.
+  Qed.
 End ListMap.
 
 (** The model over [nat] vertices, with every law proved outright. *)
 Module NatSet   := ListSet NatKey.
 Module NatMap   := ListMap NatKey.
-Module NatGraph := AdjGraph.Make NatKey NatSet NatMap.
+Module NatGraph := AdjGraph.Make NatSet NatMap.
