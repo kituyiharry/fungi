@@ -1,4 +1,4 @@
-(** * QuickChick properties: fungi's Ngraph (OCaml) against the Fungi spec (Rocq)
+(** * QuickChick properties: fungi's Adjgraph (OCaml) against the Fungi spec (Rocq)
 
     The OCaml implementation enters Rocq as [Parameter]s.
     ../quickchick/Runner.v binds them to real OCaml functions (see
@@ -16,7 +16,7 @@
 From Stdlib Require Import List Arith Bool Lia.
 Import ListNotations.
 From QuickChick Require Import QuickChick.
-From Fungi.spec Require Import Graph.
+From Fungi.spec Require Import Graph GraphCons GraphWeight.
 
 (** ** A small concrete graph model
 
@@ -58,7 +58,7 @@ Qed.
 }.
 
 (** Graphs of 1..8 vertices with up to 20 arcs. Endpoints range over
-    [0 .. n+1], so some arcs name a missing vertex: [edge_gb_edge] says
+    [0 .. n+1], so some arcs name a missing vertex: [edge_gc_edge] says
     adding them changes nothing. *)
 Definition gen_model : G Model :=
   bindGen (choose (1, 8)) (fun n =>
@@ -70,7 +70,7 @@ Definition gen_model : G Model :=
 
 (** ** The implementation under test *)
 
-(** [fungi_edges n arcs]: build an [Ngraph] with vertices [0 .. n-1], add
+(** [fungi_edges n arcs]: build an [Adjgraph] graph with vertices [0 .. n-1], add
     [arcs] with [add_edge], and list its [edges]. *)
 Parameter fungi_edges : nat -> list (nat * nat) -> list (nat * nat).
 
@@ -86,7 +86,7 @@ Definition same_set (xs ys : list (nat * nat)) : bool :=
   && forallb (fun x => existsb (pair_eqb x) ys) xs
   && forallb (fun y => existsb (pair_eqb y) xs) ys.
 
-(** Ngraph's [edges] lists exactly the spec's [edges]. *)
+(** Adjgraph's [edges] lists exactly the spec's [edges]. *)
 Definition prop_edges_agree (m : Model) : bool :=
   same_set (edges m) (fungi_edges (size m) (arcs m)).
 
@@ -96,7 +96,7 @@ Definition check_edges_agree : Checker :=
 (** ** A weighted model
 
     Each arc carries a weight. The last arc between two vertices sets the
-    weight of their edge, as Ngraph's [add_weight] replaces earlier ones. *)
+    weight of their edge, as Adjgraph's [add_weight] replaces earlier ones. *)
 
 Record WModel := { wsize : nat; warcs : list (nat * nat * nat) }.
 
@@ -160,7 +160,7 @@ Definition gen_wmodel : G WModel :=
                        returnGen (u, v, w)))))) (fun es =>
   returnGen {| wsize := n; warcs := es |}))).
 
-(** [fungi_wedges n arcs]: build an [Ngraph] with vertices [0 .. n-1], add
+(** [fungi_wedges n arcs]: build an [Adjgraph] graph with vertices [0 .. n-1], add
     [arcs] with [add_weight], and list its [wedges]. *)
 Parameter fungi_wedges : nat -> list (nat * nat * nat) -> list (nat * nat * nat).
 
@@ -174,10 +174,46 @@ Definition same_wset (xs ys : list (nat * nat * nat)) : bool :=
   && forallb (fun x => existsb (triple_eqb x) ys) xs
   && forallb (fun y => existsb (triple_eqb y) xs) ys.
 
-(** Ngraph's [wedges] lists exactly the spec's [wedges]: the same edges,
+(** Adjgraph's [wedges] lists exactly the spec's [wedges]: the same edges,
     each with the weight of its last arc. *)
 Definition prop_wedges_agree (m : WModel) : bool :=
   same_wset (wedges m) (fungi_wedges (wsize m) (warcs m)).
 
 Definition check_wedges_agree : Checker :=
   forAllShrink gen_wmodel (fun _ => []) prop_wedges_agree.
+
+(** ** Removing vertices *)
+
+(** [fungi_remove n arcs rs]: build an [Adjgraph] graph as [fungi_edges]
+    does, remove the vertices [rs] in turn with [remove_vertex], and return
+    whether the result passes [invb] (the model's invariant, decided), its
+    vertices and its edges. *)
+Parameter fungi_remove :
+  nat -> list (nat * nat) -> list nat -> bool * list nat * list (nat * nat).
+
+Definition removed (rs : list nat) (x : nat) : bool := existsb (Nat.eqb x) rs.
+
+(** [same_set] for vertices. *)
+Definition same_vset (xs ys : list nat) : bool :=
+  (List.length xs =? List.length ys)
+  && forallb (fun x => existsb (Nat.eqb x) ys) xs
+  && forallb (fun y => existsb (Nat.eqb y) xs) ys.
+
+(** Removal keeps the graph well-formed, and leaves exactly the other
+    vertices and the edges between them ([vertex_gr_vertex],
+    [edge_gr_vertex]). Some of [rs] are not vertices, or repeat. *)
+Definition prop_remove_agree (p : Model * list nat) : bool :=
+  let '(m, rs) := p in
+  let '(ok, vs, es) := fungi_remove (size m) (arcs m) rs in
+  ok
+  && same_vset (filter (fun x => negb (removed rs x)) (vertices m)) vs
+  && same_set (filter (fun '(u, v) => negb (removed rs u || removed rs v)) (edges m)) es.
+
+Definition gen_removal : G (Model * list nat) :=
+  bindGen gen_model (fun m =>
+  bindGen (choose (0, 4)) (fun k =>
+  bindGen (vectorOf k (choose (0, size m))) (fun rs =>
+  returnGen (m, rs)))).
+
+Definition check_remove_agree : Checker :=
+  forAllShrink gen_removal (fun _ => []) prop_remove_agree.

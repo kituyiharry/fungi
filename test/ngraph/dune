@@ -1,7 +1,0 @@
-; Ngraph against the laws of the Rocq spec (property tests in OCaml; the
-; Rocq-side QuickChick tests are in ../rocq)
-
-(test
- (name ngraph_tests)
- (libraries fungi alcotest qcheck-core qcheck-alcotest)
- (modules ngraph_tests))

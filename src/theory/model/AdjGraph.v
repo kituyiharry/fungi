@@ -1,4 +1,4 @@
-(** * The adjacency-set graph: Ngraph's representation
+(** * The adjacency-set graph
 
     A map from each vertex to its predecessor set, its successor set and the
     weights of its outgoing edges:
@@ -13,16 +13,16 @@
     keeps the two consistent. [Make] is a functor over the vertex type, the
     set and the map, specified by [Key], [SetSig] and [MapSig], so its
     proofs hold for every implementation of them:
-    - OCaml: [Ngraph] applies the extracted [Make] to fungi's [TreeSet] and
-      OCaml's [Map] (see src/extract). Those are trusted to meet the specs,
-      which they do when the vertex [compare] is a total order whose
-      equality is [=].
+    - OCaml: extracted as [Fungi.Adjgraph] (see src/extract); applied to an
+      OCaml set and map (e.g. [Set.Make] / [Map.Make]), which are trusted
+      to meet the specs. They do when the vertex [compare] is a total order
+      whose equality is [=].
     - Rocq: [ListImpl] implements the specs with lists, so they are
       consistent (the axioms below have a model). *)
 
 From   Stdlib Require Import List Bool Setoid.
 Import ListNotations.
-From   Fungi.spec Require Import Graph.
+From   Fungi.spec Require Import Graph GraphCons GraphWeight.
 
 (** ** Interfaces *)
 
@@ -39,11 +39,13 @@ Module Type SetSig.
 
   Parameter empty    : t.
   Parameter add      : elt -> t -> t.
+  Parameter remove   : elt -> t -> t.
   Parameter mem      : elt -> t -> bool.
   Parameter elements : t -> list elt.
 
   Axiom mem_empty      : forall x, mem x empty = false.
   Axiom mem_add        : forall x y s, mem x (add y s) = true <-> x = y \/ mem x s = true.
+  Axiom mem_remove     : forall x y s, mem x (remove y s) = true <-> x <> y /\ mem x s = true.
   Axiom elements_spec  : forall x s, In x (elements s) <-> mem x s = true.
   Axiom elements_nodup : forall s, NoDup (elements s).
 End SetSig.
@@ -55,13 +57,16 @@ Module Type MapSig.
   Parameter t : Type -> Type.
 
   Parameter empty : forall {A : Type}, t A.
-  Parameter add   : forall {A : Type}, key -> A -> t A -> t A.
-  Parameter find  : forall {A : Type}, key -> t A -> option A.
-  Parameter keys  : forall {A : Type}, t A -> list key.
+  Parameter add    : forall {A : Type}, key -> A -> t A -> t A.
+  Parameter remove : forall {A : Type}, key -> t A -> t A.
+  Parameter find   : forall {A : Type}, key -> t A -> option A.
+  Parameter keys   : forall {A : Type}, t A -> list key.
 
   Axiom find_empty   : forall A k, find k (@empty A) = None.
   Axiom find_add_eq  : forall A k (v : A) m, find k (add k v m) = Some v.
   Axiom find_add_neq : forall A k k' (v : A) m, k <> k' -> find k (add k' v m) = find k m.
+  Axiom find_remove_eq  : forall A k (m : t A), find k (remove k m) = None.
+  Axiom find_remove_neq : forall A k k' (m : t A), k <> k' -> find k (remove k' m) = find k m.
   Axiom keys_spec    : forall A k (m : t A), In k (keys m) <-> find k m <> None.
   Axiom keys_nodup   : forall A (m : t A), NoDup (keys m).
 End MapSig.
@@ -100,7 +105,7 @@ Module Make (K : Key) (S : SetSig with Definition elt := K.t)
 
     Definition has_edge g u v : bool := S.mem v (outs g u).
 
-    (** *** Building *)
+    (** *** Construction *)
 
     Definition empty : graph W := M.empty.
 
@@ -131,6 +136,30 @@ Module Make (K : Key) (S : SetSig with Definition elt := K.t)
     Definition add_weight w u v g : graph W :=
       if has_vertex g u && has_vertex g v then link (Some w) u v g else g.
 
+    (** *** Removal *)
+
+    (* [v] out of [u]'s successors, with its weight *)
+    Definition del_out v g u : graph W :=
+      match M.find u g with
+      | Some a => M.add u (mkadj (inc a) (S.remove v (out a)) (M.remove v (edg a))) g
+      | None   => g
+      end.
+
+    (* [v] out of [x]'s predecessors *)
+    Definition del_in v g x : graph W :=
+      match M.find x g with
+      | Some b => M.add x (mkadj (S.remove v (inc b)) (out b) (edg b)) g
+      | None   => g
+      end.
+
+    (* [v] out of the sets of its neighbours: only they mention it *)
+    Definition unlink v g : graph W :=
+      fold_left (del_in v) (S.elements (outs g v))
+        (fold_left (del_out v) (S.elements (ins g v)) g).
+
+    Definition remove_vertex v g : graph W :=
+      if has_vertex g v then M.remove v (unlink v g) else g.
+
     (** *** The invariant *)
 
     (** [v] is a successor of [u] iff [u] is a predecessor of [v], and only
@@ -158,15 +187,16 @@ Module Make (K : Key) (S : SetSig with Definition elt := K.t)
     vertices g := M.keys g;
     succs g u  := S.elements (outs g u)
   }.
-  #[export] Instance gwf {W : Type} : GraphWf (graph W) := inv.
-  #[export] Instance pops {W : Type} : PredOps K.t (graph W) := fun g v => S.elements (ins g v).
-  #[export] Instance wops {W : Type} : Weighted K.t W (graph W) := wgt.
-  #[export] Instance build {W : Type} : GraphBuild K.t (graph W) := {
-    gb_empty  := empty;
-    gb_vertex := add_vertex;
-    gb_edge   := add_edge
+  #[export] Instance gwf {W : Type}   : GraphWf (graph W)        := inv.
+  #[export] Instance pops {W : Type}  : PredOps K.t (graph W)    := fun g v => S.elements (ins g v).
+  #[export] Instance wops {W : Type}  : Weighted K.t W (graph W) := wgt.
+  #[export] Instance gcons {W : Type} : GraphCons K.t (graph W) := {
+    gc_empty  := empty;
+    gc_vertex := add_vertex;
+    gc_edge   := add_edge
   }.
-  #[export] Instance wbuild {W : Type} : WeightedBuild K.t W (graph W) := add_weight.
+  #[export] Instance wcons {W : Type} : WeightedCons K.t W (graph W) := add_weight.
+  #[export] Instance grem {W : Type}  : GraphRemove K.t (graph W)   := remove_vertex.
   #[export] Instance deceq : DecEq K.t := K.eq_dec.
 
   (** ** Proofs *)
@@ -521,6 +551,333 @@ Module Make (K : Key) (S : SetSig with Definition elt := K.t)
       destruct (add_weight_cases w u v g) as [(Hu & Hv & ->) | (_ & ->)]; [| reflexivity].
       apply wgt_link_other. intros [Ex Ey]. apply Hn. auto.
     Qed.
+
+    (** *** [del_out], [del_in] *)
+
+    Lemma has_vertex_del_out v g u x : has_vertex (del_out v g u) x = has_vertex g x.
+    Proof.
+      unfold del_out. destruct (M.find u g) as [a|] eqn:Hu; [| reflexivity].
+      unfold has_vertex. destruct (K.eq_dec x u) as [-> | Hne].
+      - rewrite M.find_add_eq, Hu. reflexivity.
+      - rewrite M.find_add_neq by exact Hne. reflexivity.
+    Qed.
+
+    Lemma ins_del_out v g u x : ins (del_out v g u) x = ins g x.
+    Proof.
+      unfold del_out. destruct (M.find u g) as [a|] eqn:Hu; [| reflexivity].
+      unfold ins. destruct (K.eq_dec x u) as [-> | Hne].
+      - rewrite M.find_add_eq, Hu. reflexivity.
+      - rewrite M.find_add_neq by exact Hne. reflexivity.
+    Qed.
+
+    Lemma mem_outs_del_out v g u x y :
+      S.mem y (outs (del_out v g u) x) = true <->
+      S.mem y (outs g x) = true /\ ~ (x = u /\ y = v).
+    Proof.
+      unfold del_out. destruct (M.find u g) as [a|] eqn:Hu.
+      - unfold outs. destruct (K.eq_dec x u) as [-> | Hne].
+        + rewrite M.find_add_eq, Hu. cbn. rewrite S.mem_remove.
+          split.
+          * intros [Hy H]. split; [exact H | intros [_ E]; contradiction].
+          * intros [H Hn]. split; [intro E; apply Hn; split; [reflexivity | exact E] | exact H].
+        + rewrite M.find_add_neq by exact Hne.
+          split; [intro H; split; [exact H | intros [E _]; contradiction] | intros [H _]; exact H].
+      - split; [| intros [H _]; exact H].
+        intro H. split; [exact H |]. intros [-> _].
+        unfold outs in H. rewrite Hu, S.mem_empty in H. discriminate.
+    Qed.
+
+    Lemma wgt_del_out_same v g u : wgt (del_out v g u) u v = None.
+    Proof.
+      unfold del_out. destruct (M.find u g) as [a|] eqn:Hu.
+      - unfold wgt. rewrite M.find_add_eq. cbn. apply M.find_remove_eq.
+      - unfold wgt. rewrite Hu. reflexivity.
+    Qed.
+
+    Lemma wgt_del_out_other v g u x y :
+      ~ (x = u /\ y = v) -> wgt (del_out v g u) x y = wgt g x y.
+    Proof.
+      intro Hn. unfold del_out. destruct (M.find u g) as [a|] eqn:Hu; [| reflexivity].
+      unfold wgt. destruct (K.eq_dec x u) as [-> | Hne].
+      - rewrite M.find_add_eq, Hu. cbn. apply M.find_remove_neq.
+        intros ->. apply Hn. split; reflexivity.
+      - rewrite M.find_add_neq by exact Hne. reflexivity.
+    Qed.
+
+    Lemma has_vertex_del_in v g u x : has_vertex (del_in v g u) x = has_vertex g x.
+    Proof.
+      unfold del_in. destruct (M.find u g) as [b|] eqn:Hu; [| reflexivity].
+      unfold has_vertex. destruct (K.eq_dec x u) as [-> | Hne].
+      - rewrite M.find_add_eq, Hu. reflexivity.
+      - rewrite M.find_add_neq by exact Hne. reflexivity.
+    Qed.
+
+    Lemma outs_del_in v g u x : outs (del_in v g u) x = outs g x.
+    Proof.
+      unfold del_in. destruct (M.find u g) as [b|] eqn:Hu; [| reflexivity].
+      unfold outs. destruct (K.eq_dec x u) as [-> | Hne].
+      - rewrite M.find_add_eq, Hu. reflexivity.
+      - rewrite M.find_add_neq by exact Hne. reflexivity.
+    Qed.
+
+    Lemma wgt_del_in v g u x y : wgt (del_in v g u) x y = wgt g x y.
+    Proof.
+      unfold del_in. destruct (M.find u g) as [b|] eqn:Hu; [| reflexivity].
+      unfold wgt. destruct (K.eq_dec x u) as [-> | Hne].
+      - rewrite M.find_add_eq, Hu. reflexivity.
+      - rewrite M.find_add_neq by exact Hne. reflexivity.
+    Qed.
+
+    Lemma mem_ins_del_in v g u x y :
+      S.mem y (ins (del_in v g u) x) = true <->
+      S.mem y (ins g x) = true /\ ~ (x = u /\ y = v).
+    Proof.
+      unfold del_in. destruct (M.find u g) as [b|] eqn:Hu.
+      - unfold ins. destruct (K.eq_dec x u) as [-> | Hne].
+        + rewrite M.find_add_eq, Hu. cbn. rewrite S.mem_remove.
+          split.
+          * intros [Hy H]. split; [exact H | intros [_ E]; contradiction].
+          * intros [H Hn]. split; [intro E; apply Hn; split; [reflexivity | exact E] | exact H].
+        + rewrite M.find_add_neq by exact Hne.
+          split; [intro H; split; [exact H | intros [E _]; contradiction] | intros [H _]; exact H].
+      - split; [| intros [H _]; exact H].
+        intro H. split; [exact H |]. intros [-> _].
+        unfold ins in H. rewrite Hu, S.mem_empty in H. discriminate.
+    Qed.
+
+    (** *** Folding [del_out], [del_in] over neighbours *)
+
+    Lemma has_vertex_fold_out v (us : list K.t) g x :
+      has_vertex (fold_left (del_out v) us g) x = has_vertex g x.
+    Proof.
+      revert g. induction us as [| u us IH]; intro g; cbn [fold_left]; [reflexivity |].
+      rewrite IH. apply has_vertex_del_out.
+    Qed.
+
+    Lemma ins_fold_out v (us : list K.t) g x :
+      ins (fold_left (del_out v) us g) x = ins g x.
+    Proof.
+      revert g. induction us as [| u us IH]; intro g; cbn [fold_left]; [reflexivity |].
+      rewrite IH. apply ins_del_out.
+    Qed.
+
+    Lemma mem_outs_fold_out v (us : list K.t) g x y :
+      S.mem y (outs (fold_left (del_out v) us g) x) = true <->
+      S.mem y (outs g x) = true /\ ~ (In x us /\ y = v).
+    Proof.
+      revert g. induction us as [| u us IH]; intro g; cbn [fold_left In].
+      - split; [intro H; split; [exact H | intros [[] _]] | intros [H _]; exact H].
+      - rewrite IH, mem_outs_del_out. split.
+        + intros [[H Hn1] Hn2]. split; [exact H |]. intros [[E | Hin] Ey].
+          * apply Hn1. split; [symmetry; exact E | exact Ey].
+          * apply Hn2. split; [exact Hin | exact Ey].
+        + intros [H Hn]. split; [split; [exact H |] |].
+          * intros [E Ey]. apply Hn. split; [left; symmetry; exact E | exact Ey].
+          * intros [Hin Ey]. apply Hn. split; [right; exact Hin | exact Ey].
+    Qed.
+
+    Lemma wgt_fold_out_other v (us : list K.t) g x y :
+      ~ (In x us /\ y = v) -> wgt (fold_left (del_out v) us g) x y = wgt g x y.
+    Proof.
+      revert g. induction us as [| u us IH]; intros g Hn; cbn [fold_left]; [reflexivity |].
+      rewrite IH by (intros [Hin Ey]; apply Hn; split; [right; exact Hin | exact Ey]).
+      apply wgt_del_out_other. intros [-> Ey]. apply Hn. split; [left; reflexivity | exact Ey].
+    Qed.
+
+    Lemma wgt_fold_out_in v (us : list K.t) g x :
+      In x us -> wgt (fold_left (del_out v) us g) x v = None.
+    Proof.
+      revert g. induction us as [| u us IH]; intros g Hin; cbn [fold_left]; [destruct Hin |].
+      destruct (in_dec K.eq_dec x us) as [Hus | Hus]; [apply IH, Hus |].
+      destruct Hin as [-> | Hin]; [| contradiction].
+      rewrite wgt_fold_out_other by (intros [H _]; contradiction).
+      apply wgt_del_out_same.
+    Qed.
+
+    Lemma has_vertex_fold_in v (us : list K.t) g x :
+      has_vertex (fold_left (del_in v) us g) x = has_vertex g x.
+    Proof.
+      revert g. induction us as [| u us IH]; intro g; cbn [fold_left]; [reflexivity |].
+      rewrite IH. apply has_vertex_del_in.
+    Qed.
+
+    Lemma outs_fold_in v (us : list K.t) g x :
+      outs (fold_left (del_in v) us g) x = outs g x.
+    Proof.
+      revert g. induction us as [| u us IH]; intro g; cbn [fold_left]; [reflexivity |].
+      rewrite IH. apply outs_del_in.
+    Qed.
+
+    Lemma wgt_fold_in v (us : list K.t) g x y :
+      wgt (fold_left (del_in v) us g) x y = wgt g x y.
+    Proof.
+      revert g. induction us as [| u us IH]; intro g; cbn [fold_left]; [reflexivity |].
+      rewrite IH. apply wgt_del_in.
+    Qed.
+
+    Lemma mem_ins_fold_in v (us : list K.t) g x y :
+      S.mem y (ins (fold_left (del_in v) us g) x) = true <->
+      S.mem y (ins g x) = true /\ ~ (In x us /\ y = v).
+    Proof.
+      revert g. induction us as [| u us IH]; intro g; cbn [fold_left In].
+      - split; [intro H; split; [exact H | intros [[] _]] | intros [H _]; exact H].
+      - rewrite IH, mem_ins_del_in. split.
+        + intros [[H Hn1] Hn2]. split; [exact H |]. intros [[E | Hin] Ey].
+          * apply Hn1. split; [symmetry; exact E | exact Ey].
+          * apply Hn2. split; [exact Hin | exact Ey].
+        + intros [H Hn]. split; [split; [exact H |] |].
+          * intros [E Ey]. apply Hn. split; [left; symmetry; exact E | exact Ey].
+          * intros [Hin Ey]. apply Hn. split; [right; exact Hin | exact Ey].
+    Qed.
+
+    (** *** [unlink] *)
+
+    Lemma has_vertex_unlink v g x : has_vertex (unlink v g) x = has_vertex g x.
+    Proof. unfold unlink. rewrite has_vertex_fold_in. apply has_vertex_fold_out. Qed.
+
+    Lemma mem_outs_unlink v g x y :
+      S.mem y (outs (unlink v g) x) = true <->
+      S.mem y (outs g x) = true /\ ~ (S.mem x (ins g v) = true /\ y = v).
+    Proof. unfold unlink. rewrite outs_fold_in, mem_outs_fold_out, S.elements_spec. reflexivity. Qed.
+
+    Lemma mem_ins_unlink v g x y :
+      S.mem y (ins (unlink v g) x) = true <->
+      S.mem y (ins g x) = true /\ ~ (S.mem x (outs g v) = true /\ y = v).
+    Proof. unfold unlink. rewrite mem_ins_fold_in, ins_fold_out, S.elements_spec. reflexivity. Qed.
+
+    Lemma wgt_unlink_other v g x y :
+      ~ (S.mem x (ins g v) = true /\ y = v) -> wgt (unlink v g) x y = wgt g x y.
+    Proof.
+      intro Hn. unfold unlink. rewrite wgt_fold_in.
+      apply wgt_fold_out_other. rewrite S.elements_spec. exact Hn.
+    Qed.
+
+    Lemma wgt_unlink_in v g x : S.mem x (ins g v) = true -> wgt (unlink v g) x v = None.
+    Proof.
+      intro H. unfold unlink. rewrite wgt_fold_in.
+      apply wgt_fold_out_in, S.elements_spec, H.
+    Qed.
+
+    (** *** [M.remove] *)
+
+    Lemma has_vertex_mremove v g x :
+      has_vertex (M.remove v g) x = if K.eq_dec x v then false else has_vertex g x.
+    Proof.
+      unfold has_vertex. destruct (K.eq_dec x v) as [-> | Hne];
+        [rewrite M.find_remove_eq | rewrite M.find_remove_neq by exact Hne]; reflexivity.
+    Qed.
+
+    Lemma outs_mremove v g x :
+      outs (M.remove v g) x = if K.eq_dec x v then S.empty else outs g x.
+    Proof.
+      unfold outs. destruct (K.eq_dec x v) as [-> | Hne];
+        [rewrite M.find_remove_eq | rewrite M.find_remove_neq by exact Hne]; reflexivity.
+    Qed.
+
+    Lemma ins_mremove v g x :
+      ins (M.remove v g) x = if K.eq_dec x v then S.empty else ins g x.
+    Proof.
+      unfold ins. destruct (K.eq_dec x v) as [-> | Hne];
+        [rewrite M.find_remove_eq | rewrite M.find_remove_neq by exact Hne]; reflexivity.
+    Qed.
+
+    Lemma wgt_mremove v g x y :
+      wgt (M.remove v g) x y = if K.eq_dec x v then None else wgt g x y.
+    Proof.
+      unfold wgt. destruct (K.eq_dec x v) as [-> | Hne];
+        [rewrite M.find_remove_eq | rewrite M.find_remove_neq by exact Hne]; reflexivity.
+    Qed.
+
+    (** *** [remove_vertex] *)
+
+    Lemma has_vertex_remove_vertex v g x :
+      has_vertex (remove_vertex v g) x = true <-> has_vertex g x = true /\ x <> v.
+    Proof.
+      unfold remove_vertex. destruct (has_vertex g v) eqn:Hv.
+      - rewrite has_vertex_mremove. destruct (K.eq_dec x v) as [-> | Hne].
+        + split; [discriminate | intros [_ E]; exfalso; exact (E eq_refl)].
+        + rewrite has_vertex_unlink. tauto.
+      - split; [intro H; split; [exact H | intros ->; congruence] | intros [H _]; exact H].
+    Qed.
+
+    Lemma mem_outs_remove_vertex v g x y :
+      S.mem y (outs (remove_vertex v g) x) = true <->
+      x <> v /\ S.mem y (outs g x) = true /\ ~ (S.mem x (ins g v) = true /\ y = v).
+    Proof.
+      unfold remove_vertex. destruct (has_vertex g v) eqn:Hv.
+      - rewrite outs_mremove. destruct (K.eq_dec x v) as [-> | Hne].
+        + rewrite S.mem_empty. split; [discriminate | intros [E _]; exfalso; exact (E eq_refl)].
+        + rewrite mem_outs_unlink. tauto.
+      - split; [| intros (_ & H & _); exact H].
+        intro H. pose proof (mem_outs_vertex g x y H) as Hx.
+        split; [intros ->; congruence |]. split; [exact H |].
+        intros [Hi _]. pose proof (mem_ins_vertex g v x Hi). congruence.
+    Qed.
+
+    Lemma mem_ins_remove_vertex v g x y :
+      S.mem y (ins (remove_vertex v g) x) = true <->
+      x <> v /\ S.mem y (ins g x) = true /\ ~ (S.mem x (outs g v) = true /\ y = v).
+    Proof.
+      unfold remove_vertex. destruct (has_vertex g v) eqn:Hv.
+      - rewrite ins_mremove. destruct (K.eq_dec x v) as [-> | Hne].
+        + rewrite S.mem_empty. split; [discriminate | intros [E _]; exfalso; exact (E eq_refl)].
+        + rewrite mem_ins_unlink. tauto.
+      - split; [| intros (_ & H & _); exact H].
+        intro H. pose proof (mem_ins_vertex g x y H) as Hx.
+        split; [intros ->; congruence |]. split; [exact H |].
+        intros [Hi _]. pose proof (mem_outs_vertex g v x Hi). congruence.
+    Qed.
+
+    Lemma wgt_remove_vertex_l v g y : wgt (remove_vertex v g) v y = None.
+    Proof.
+      unfold remove_vertex. destruct (has_vertex g v) eqn:Hv.
+      - rewrite wgt_mremove. destruct (K.eq_dec v v) as [_ | E]; [reflexivity | contradiction].
+      - unfold wgt. rewrite (has_vertex_none g v Hv). reflexivity.
+    Qed.
+
+    Lemma wgt_remove_vertex_r v g x : inv g -> wgt (remove_vertex v g) x v = None.
+    Proof.
+      intros [Hio Hw]. unfold remove_vertex. destruct (has_vertex g v) eqn:Hv.
+      - rewrite wgt_mremove. destruct (K.eq_dec x v) as [_ | Hx]; [reflexivity |].
+        destruct (S.mem x (ins g v)) eqn:Hi; [apply wgt_unlink_in, Hi |].
+        rewrite wgt_unlink_other by (intros [E _]; congruence).
+        destruct (wgt g x v) as [w'|] eqn:E; [| reflexivity].
+        apply Hw, Hio in E. congruence.
+      - destruct (wgt g x v) as [w'|] eqn:E; [| reflexivity].
+        apply Hw, Hio in E. pose proof (mem_ins_vertex g v x E). congruence.
+    Qed.
+
+    Lemma wgt_remove_vertex_other v g x y :
+      x <> v -> y <> v -> wgt (remove_vertex v g) x y = wgt g x y.
+    Proof.
+      intros Hx Hy. unfold remove_vertex. destruct (has_vertex g v); [| reflexivity].
+      rewrite wgt_mremove. destruct (K.eq_dec x v) as [E | _]; [contradiction |].
+      apply wgt_unlink_other. intros [_ E]. contradiction.
+    Qed.
+
+    Lemma inv_remove_vertex v g : inv g -> inv (remove_vertex v g).
+    Proof.
+      intros Hinv. pose proof Hinv as [Hio Hw]. split.
+      - intros x y. pose proof (Hio v y) as Hvy. pose proof (Hio x v) as Hxv.
+        rewrite mem_outs_remove_vertex, mem_ins_remove_vertex, (Hio x y).
+        destruct (K.eq_dec x v) as [-> | Hx], (K.eq_dec y v) as [-> | Hy]; intuition.
+      - intros x y w' H.
+        destruct (K.eq_dec x v) as [-> | Hx]; [rewrite wgt_remove_vertex_l in H; discriminate |].
+        destruct (K.eq_dec y v) as [-> | Hy];
+          [rewrite (wgt_remove_vertex_r v g x Hinv) in H; discriminate |].
+        rewrite wgt_remove_vertex_other in H by assumption.
+        apply mem_outs_remove_vertex. split; [exact Hx |].
+        split; [exact (Hw _ _ _ H) | intros [_ E]; contradiction].
+    Qed.
+
+    Lemma edge_remove_vertex v g x y :
+      inv g -> edge (remove_vertex v g) x y <-> edge g x y /\ x <> v /\ y <> v.
+    Proof.
+      intros [Hio _]. rewrite !edge_iff, mem_outs_remove_vertex.
+      destruct (K.eq_dec y v) as [-> | Hy].
+      - rewrite (Hio x v). intuition.
+      - intuition.
+    Qed.
   End Proofs.
 
   (** ** The laws *)
@@ -548,7 +905,7 @@ Module Make (K : Key) (S : SetSig with Definition elt := K.t)
     constructor. intros g u v w [_ Hw] H. apply edge_iff. exact (Hw u v w H).
   Qed.
 
-  #[export] Instance build_laws {W : Type} : GraphBuildLaws K.t (graph W).
+  #[export] Instance cons_laws {W : Type} : GraphConsLaws K.t (graph W).
   Proof.
     constructor.
     - exact inv_empty.
@@ -563,7 +920,7 @@ Module Make (K : Key) (S : SetSig with Definition elt := K.t)
     - intros g u v x y _. exact (edge_add_edge u v g x y).
   Qed.
 
-  #[export] Instance weighted_build_laws {W : Type} : WeightedBuildLaws K.t W (graph W).
+  #[export] Instance weighted_cons_laws {W : Type} : WeightedConsLaws K.t W (graph W).
   Proof.
     constructor.
     - intros g w u v. exact (inv_add_weight w u v g).
@@ -573,6 +930,20 @@ Module Make (K : Key) (S : SetSig with Definition elt := K.t)
     - intros g w u v x y _. exact (wgt_add_weight_other w u v g x y).
     - intros g v x y _. exact (wgt_add_vertex g v x y).
     - intros g u v x y _. exact (wgt_add_edge u v g x y).
+  Qed.
+
+  #[export] Instance remove_laws {W : Type} : GraphRemoveLaws K.t (graph W).
+  Proof.
+    constructor.
+    - intros g v. exact (inv_remove_vertex v g).
+    - intros g v x _. change (vertex (remove_vertex v g) x <-> vertex g x /\ x <> v).
+      rewrite !vertex_iff. apply has_vertex_remove_vertex.
+    - intros g v x y Hwf. exact (edge_remove_vertex v g x y Hwf).
+  Qed.
+
+  #[export] Instance weighted_remove_laws {W : Type} : WeightedRemoveLaws K.t W (graph W).
+  Proof.
+    constructor. intros g v x y _ Hx Hy. exact (wgt_remove_vertex_other v g x y Hx Hy).
   Qed.
 
   (** ** For extraction: the spec's operations at this representation *)

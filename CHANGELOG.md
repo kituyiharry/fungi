@@ -20,31 +20,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   edges rather than a graph.
 - A property test checking that the algorithms agree on an adjacency matrix
   and on the adjacency-set graph.
-- **`Ngraph`**, the spec-aligned successor of `Graph`. It provides `View`,
-  `Access` and `Derive`, and `Ngraph.Make` gives an adjacency-set graph
-  with only the operations the Rocq spec describes: `vertices`, `succs`,
-  `preds`, `weight`, `wedges`, `all_weighted`, `has_vertex`, `has_edge`,
-  `edges`, `empty`, `add_vertex`, `add_edge`, `add_weight`, `equal`, `wf`,
-  `equiv` / `wequiv` and `Equiv`. All of them are total, and the graph type
-  is abstract. `add_vertex` keeps existing edges, and `add_edge` ignores
-  missing endpoints. Property tests check the spec's laws, and the
-  QuickChick differential tests (edges, and weighted edges) run against
-  `Ngraph`.
-- **`Ngraph` is verified code.** Its representation and the spec's operations
-  are extracted from a Rocq model, `src/theory/model/AdjGraph.v`. The model
-  is a functor over specified `Key`, `SetSig` and `MapSig` interfaces, and
-  it proves `GraphLaws`, `PredLaws`, `WeightedLaws`, `GraphBuildLaws` and
-  `WeightedBuildLaws` for any implementation of them. `Ngraph` applies it to
-  `TreeSet` and OCaml's `Map`, which are the trusted base. `ListImpl.v`
-  implements the interfaces with lists, so they are consistent: the
-  resulting instances depend on no axioms. `Ngraph.wf` is now the model's
-  decision procedure for its invariant (`invb_spec`). The `fungi` library
-  now links `fungi.extracted`, so building it needs Rocq.
-- Spec (`Graph.v`): `WeightedBuild` / `WeightedBuildLaws` (`gb_weight`, the
-  counterpart of `add_weight`, plus the laws for how `gb_vertex` and
-  `gb_edge` treat weights), `all_weighted`, `wedges` with `in_wedges`,
-  `weight_gb_empty`, and `wequiv` (equivalence including weights) with
+- **`Adjgraph`: a verified adjacency-set graph.** Extracted from the Rocq
+  model `src/theory/model/AdjGraph.v`, which proves `GraphLaws`, `PredLaws`,
+  `WeightedLaws`, `GraphConsLaws` and `WeightedConsLaws` for it.
+  `Adjgraph.Make` is a functor over the vertex type, a set and a map
+  (`Key`, `SetSig`, `MapSig`); OCaml code applies it to an OCaml set and
+  map, which are the trusted base. `ListImpl.v` implements the interfaces
+  with lists, so they are consistent: the resulting instances depend on no
+  axioms. Its operations are total: `add_vertex` keeps existing edges,
+  `add_edge` / `add_weight` ignore missing endpoints, and `invb` decides the
+  representation invariant (`invb_spec`). The QuickChick differential
+  tests (edges, and weighted edges) run against it. `Adjgraph` is a module
+  of the `fungi` library, so building it needs Rocq.
+- Spec (`GraphWeight.v`, `GraphEquiv.v`): `WeightedCons` / `WeightedConsLaws` (`gc_weight`, the
+  counterpart of `add_weight`, plus the laws for how `gc_vertex` and
+  `gc_edge` treat weights), `all_weighted`, `wedges` with `in_wedges`,
+  `weight_gc_empty`, and `wequiv` (equivalence including weights) with
   `refl` / `sym` / `trans`.
+- **Vertex removal.** Spec: `GraphRemove` / `GraphRemoveLaws` (`gr_vertex`:
+  removal preserves `wf`, drops the vertex and every edge touching it) in
+  `GraphCons.v`, and `WeightedRemoveLaws` (the remaining edges keep their
+  weights) with `weight_gr_vertex_removed` in `GraphWeight.v`.
+  `Adjgraph.remove_vertex` implements them, proved in the model, and touches
+  only the removed vertex's neighbours. `SetSig` and `MapSig` gain `remove`,
+  so the OCaml set and map plugged into `Adjgraph.Make` must provide it. A
+  QuickChick test checks removal against the spec.
 
 ### Changed (breaking)
 

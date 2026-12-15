@@ -14,12 +14,14 @@ From FungiTest Require Import GraphProps.
 
 Extract Constant fungi_edges  => "Fungi_shim.edges".
 Extract Constant fungi_wedges => "Fungi_shim.wedges".
+Extract Constant fungi_remove => "Fungi_shim.remove".
 
 (** Named tests. Each is a thunk, so extraction doesn't run it at module
     load time. *)
 Definition tests : list (string * (unit -> Result)) :=
-  [ ("Ngraph edges = spec edges"%string,   fun _ => quickCheck check_edges_agree);
-    ("Ngraph wedges = spec wedges"%string, fun _ => quickCheck check_wedges_agree) ].
+  [ ("Adjgraph edges = spec edges"%string,   fun _ => quickCheck check_edges_agree);
+    ("Adjgraph wedges = spec wedges"%string, fun _ => quickCheck check_wedges_agree);
+    ("Adjgraph remove_vertex = spec removal"%string, fun _ => quickCheck check_remove_agree) ].
 
 Definition passed (r : Result) : bool :=
   match r with Success _ _ _ _ => true | _ => false end.

@@ -1,12 +1,33 @@
 ; The OCaml library. Supporting data structures (treeset, heap, unionfind)
 ; live in structures/; include_subdirs unqualified keeps them top-level
 ; modules of the library (Fungi.Heap, not Fungi.Structures.Heap).
+;
+; Adjgraph is verified code extracted from the Rocq theory in ../extract.
+; It is copied in (with OCaml's warnings off, since extracted code isn't
+; written for them) so the modules here can use it directly. The copy is
+; promoted: each build also writes it to src/applic/adjgraph.ml(i), so it
+; can be read and committed. Edit the Rocq model, not these files.
 
 (include_subdirs unqualified)
 
 (library
   (name fungi)
   (public_name fungi)
-  (modules treeset graph ngraph heap axiom unionfind)
-  ; verified code extracted from the Rocq theory (src/extract)
-  (libraries fungi_extracted))
+  (modules treeset graph adjgraph heap axiom unionfind))
+
+(rule
+ (targets adjgraph.ml adjgraph.mli)
+ (mode promote)
+ (deps
+  (:ml ../extract/adjgraph.ml)
+  (:mli ../extract/adjgraph.mli))
+ (action
+  (progn
+   (with-stdout-to adjgraph.ml
+    (progn
+     (echo "[@@@warning \"-a\"]\n# 1 \"src/extract/adjgraph.ml\"\n")
+     (cat %{ml})))
+   (with-stdout-to adjgraph.mli
+    (progn
+     (echo "[@@@warning \"-a\"]\n# 1 \"src/extract/adjgraph.mli\"\n")
+     (cat %{mli}))))))
