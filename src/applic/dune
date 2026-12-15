@@ -1,0 +1,12 @@
+; The OCaml library. Supporting data structures (treeset, heap, unionfind)
+; live in structures/; include_subdirs unqualified keeps them top-level
+; modules of the library (Fungi.Heap, not Fungi.Structures.Heap).
+
+(include_subdirs unqualified)
+
+(library
+  (name fungi)
+  (public_name fungi)
+  (modules treeset graph ngraph heap axiom unionfind)
+  ; verified code extracted from the Rocq theory (src/extract)
+  (libraries fungi_extracted))

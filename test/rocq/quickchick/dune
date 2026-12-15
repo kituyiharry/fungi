@@ -1,0 +1,21 @@
+; QuickChick property tests: Rocq properties about the OCaml library,
+; extracted and run as an ordinary dune test (`dune test`).
+;
+;   ../theory/GraphProps.v  properties, generators; OCaml functions as Parameters
+;   Runner.v                binds Parameters to OCaml and extracts the suite
+;   fungi_shim.ml           first-order wrappers over fungi used by the extraction
+;   qc_main.ml              test driver
+
+(rocq.extraction
+ (prelude Runner)
+ (extracted_modules qc_props)
+ (theories Stdlib Fungi FungiTest QuickChick
+  ExtLib mathcomp.boot mathcomp.ssreflect HB elpi elpi_elpi SimpleIO))
+
+(test
+ (name qc_main)
+ (modules qc_main qc_props fungi_shim)
+ (libraries fungi zarith unix)
+ ; extracted code is not written for OCaml's warnings
+ (flags
+  (:standard -w -a)))

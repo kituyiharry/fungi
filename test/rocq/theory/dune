@@ -1,0 +1,10 @@
+; Rocq-side QuickChick properties, run by ../quickchick. Kept apart because
+; rocq.extraction binds its whole directory tree, which clashes with a theory.
+;
+; dune doesn't resolve installed theories transitively, so QuickChick's own
+; dependencies (ExtLib, mathcomp, HB, elpi, SimpleIO) are listed explicitly.
+
+(rocq.theory
+ (name FungiTest)
+ (theories Stdlib Fungi QuickChick
+  ExtLib mathcomp.boot mathcomp.ssreflect HB elpi elpi_elpi SimpleIO))

@@ -1,0 +1,22 @@
+; The adjacency-set graph (Graph): operations, algorithms, serialization,
+; and the algorithms over another representation (view_tests)
+
+(test
+ (name graph_tests)
+ (libraries fungi alcotest)
+ (modules graph_tests))
+
+(test
+ (name algorithms_tests)
+ (libraries fungi alcotest)
+ (modules algorithms_tests))
+
+(test
+ (name serialize_tests)
+ (libraries fungi alcotest)
+ (modules serialize_tests))
+
+(test
+ (name view_tests)
+ (libraries fungi alcotest qcheck-core qcheck-alcotest)
+ (modules view_tests))

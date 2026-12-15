@@ -13,12 +13,16 @@ dev-repo: "git+https://github.com/kituyiharry/fungi/"
 license: "MIT"
 tags: ["graph" "functional" "networks"]
 depends: [
-  "dune"  {>= "3.12"}
+  "dune"  {>= "3.21"}
   "ocaml" {>= "5.0.0"}
+  "rocq-core" {>= "9.1.1" & < "9.2"}
+  "rocq-stdlib" {>= "9.0.0" & < "9.1"}
   "alcotest" {with-test}
   "qcheck-core" {with-test}
   "qcheck-alcotest" {with-test}
   "core_bench" {with-test}
+  "coq-quickchick" {with-test & >= "2.2.0"}
+  "zarith" {with-test}
   "odoc" {with-doc}
 ]
 build: [

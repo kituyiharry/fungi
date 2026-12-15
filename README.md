@@ -73,3 +73,42 @@ to use the ocaml implementation
     z |> Seq.concat |> Seq.iter (fun s -> print_string (s ())) ;;
 
 ```
+
+### Other representations
+
+The algorithms read a graph through a small `View`: a fold over the vertices,
+folds over a vertex's successors and predecessors, and an edge weight lookup.
+This mirrors `GraphOps` in the Rocq spec (`src/theory/spec/Graph.v`). Any
+structure that provides it, such as a matrix or a map to lists, gets every
+algorithm:
+
+```ocaml
+    module IGraph = Graph.MakeGraph(struct
+        type t     = int
+        type edge  = float
+        let compare= Int.compare
+    end);;
+
+    (* m.(u).(v) = Some w: an edge u -> v with weight w *)
+    module Matrix = struct
+        type t = float option array array
+        let fold_range f n acc =
+            let r = ref acc in for i = 0 to n - 1 do r := f i !r done; !r
+        let fold_vertices f m acc = fold_range f (Array.length m) acc
+        let fold_succs f u m acc =
+            fold_range (fun v a -> if Option.is_some m.(u).(v) then f v a else a) (Array.length m) acc
+        let fold_preds f v m acc =
+            fold_range (fun u a -> if Option.is_some m.(u).(v) then f u a else a) (Array.length m) acc
+        let weight u v m = m.(u).(v)
+    end;;
+
+    module M = IGraph.Algorithms(IGraph.Derive(Matrix));;
+    let order = M.toposort [| [| None; Some 1. |]; [| None; None |] |];;
+    module MPath = M.Path.Compute(Graph.Adapt(Float));;
+```
+
+Results use `IGraph`'s vertex and edge sets. `Derive` builds those sets from
+the folds; a representation that can produce them faster can implement
+`IGraph.ACCESS` directly, as `IGraph.Canonical` does for the adjacency-set
+graph.
+

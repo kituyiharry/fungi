@@ -1,0 +1,16 @@
+; Supporting data structures: treeset, heap, unionfind
+
+(test
+ (name treeprops)
+ (libraries fungi alcotest qcheck-core qcheck-alcotest)
+ (modules treeprops))
+
+(test
+ (name heap_tests)
+ (libraries fungi alcotest)
+ (modules heap_tests))
+
+(test
+ (name unionfind_tests)
+ (libraries fungi alcotest)
+ (modules unionfind_tests))

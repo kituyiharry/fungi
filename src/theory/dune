@@ -1,0 +1,17 @@
+; Rocq specifications and proofs about the OCaml library in ../applic.
+;
+; Logical path: Fungi.<subdir>.<File>, e.g. src/theory/spec/Graph.v is
+; Fungi.spec.Graph. Installed with the fungi package into
+; lib/coq/user-contrib/Fungi, so downstream Rocq projects can
+; `From Fungi Require Import ...`.
+;
+; Keep this directory free of OCaml stanzas: include_subdirs applies to the
+; whole subtree. Extraction lives in ../extract.
+
+(include_subdirs qualified)
+
+(rocq.theory
+ (name Fungi)
+ (package fungi)
+ (synopsis "Specifications and proofs for the fungi graph library")
+ (theories Stdlib))

@@ -1,4 +1,4 @@
-(lang dune 3.12)
+(lang dune 3.21)
 
 (name fungi)
 (version 0.2.0)
@@ -9,6 +9,11 @@
 ; Set the minimum OCaml version required
 ;(using mdx 0.4)  ; If you plan to have documentation tests
 (using directory-targets 0.1)  ; If you need to generate files
+
+; Rocq theories (src/theory), extraction to OCaml (src/extract) and
+; QuickChick tests (test/rocq/theory, test/rocq/quickchick). rocq 0.11 needs
+; dune >= 3.21.
+(using rocq 0.11)
 
 ; Package definition
 (package
@@ -36,7 +41,7 @@ algorithms implemented and a fibonacci heap.")
  (depends
   ; Required dependencies
   (ocaml (>= 5.0.0))
-  ;(dune  (>= 3.12))
+  (dune  (>= 3.21))
   
   ; Optional dependencies with versions
   ; base
@@ -44,6 +49,11 @@ algorithms implemented and a fibonacci heap.")
   (qcheck-core     :with-test)
   (qcheck-alcotest :with-test)
   (core_bench      :with-test)
+  (rocq-core       (and (>= 9.1.1) (< 9.2)))
+  (rocq-stdlib     (and (>= 9.0.0) (< 9.1)))
+  ; QuickChick properties, extracted and run as OCaml tests
+  (coq-quickchick  (and :with-test (>= 2.2.0)))
+  (zarith          :with-test)
   ;(ppx_jane :with-test)  ; Only needed for running tests
   ;(odoc :with-doc)       ; Only needed for documentation generation
   ;(mdx :with-test)       ; Only needed if you use mdx for doc tests

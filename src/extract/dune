@@ -1,0 +1,18 @@
+; Bridge from the Rocq theory (../theory) to OCaml.
+;
+; Extract.v runs extraction; the generated modules make up the fungi.extracted
+; sub-library, which the main library (../applic) links: Ngraph is built on
+; the extracted AdjGraph model. Building fungi therefore needs Rocq.
+
+(rocq.extraction
+ (prelude Extract)
+ (extracted_modules adjgraph)
+ (theories Stdlib Fungi))
+
+(library
+ (name fungi_extracted)
+ (public_name fungi.extracted)
+ (modules adjgraph)
+ ; extracted code is not written for OCaml's warnings
+ (flags
+  (:standard -w -a)))
