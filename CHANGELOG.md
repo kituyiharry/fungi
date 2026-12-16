@@ -65,6 +65,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   proves that any two lawful representations running the same script build
   equivalent graphs, and `gequiv_gr_vertex` that removal keeps them so.
   `ListImpl.equiv_adj_arc` is the instance for the two models.
+- **Undirected graphs** (`src/theory/spec/GraphUndirected.v`), with no new
+  representation: an undirected edge is a pair of opposite arcs.
+  `undirected g` / `wundirected g` say a graph (and its weights) is
+  symmetric; the classes `Undirected` / `WeightedUndirected` are for
+  representations where every well-formed graph is. `gc_uedge` and
+  `gc_uweight` construct undirected edges in any representation, with laws,
+  proved from the directed ones, that construction and removal keep a graph
+  undirected; `ugc_run` runs undirected scripts (`gequiv_ugc_run`), and
+  `preds_succs` shows predecessors and successors coincide. `ugraph V W G`
+  keeps only the undirected graphs of a lawful `G`: an instance of
+  `Undirected` for every model, erased to `G` by extraction. `urun` runs an
+  undirected script in it, and `gequiv_urun` shows that it builds what
+  `ugc_run` builds in any representation. `ListImpl.NatUGraph` and
+  `NatArcUGraph` instantiate it over the list models;
+  `equiv_uadj_arc` shows `NatUGraph` agrees with `ArcGraph`.
 - **Examples and counterexamples** (`src/theory/examples/`). `Examples.v`
   proves facts about small concrete graphs by computation, and a few
   theorems for every lawful representation. `Counterexamples.v` writes

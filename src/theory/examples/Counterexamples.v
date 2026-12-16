@@ -13,12 +13,15 @@
       removing its head leaves it dangling, as removal finds the edges into
       a vertex through its predecessors.
 
+    Then: one directed edge breaks symmetry, so the directed models are
+    not [Undirected].
+
     The last sections show what [gequiv] does not say: that the lists a view
     returns are equal, or that the weights agree. *)
 
 From Stdlib Require Import List Setoid.
 Import ListNotations.
-From Fungi.spec     Require Import Graph GraphCons GraphWeight GraphEquiv.
+From Fungi.spec     Require Import Graph GraphCons GraphWeight GraphEquiv GraphUndirected.
 From Fungi.model    Require ArcGraph.
 From Fungi.impl     Require Import ListImpl.
 From Fungi.examples Require Import Examples.
@@ -98,6 +101,25 @@ Proof. split; [apply in_edges; solve_in | solve_not_in]. Qed.
 Example edge_gr_vertex_needs_wf :
   ~ (forall (g : Adj) v x y, edge (gr_vertex v g) x y -> y <> v).
 Proof. intro H. exact (H _ _ _ _ (proj1 one_sided_remove) eq_refl). Qed.
+
+(** ** Directed edges are not undirected *)
+
+Definition pair_12 : Adj := gc_run [GcVertex 1; GcVertex 2; GcEdge 1 2].
+
+Example pair_12_edge : edge pair_12 1 2 /\ ~ edge pair_12 2 1.
+Proof. split; [apply in_edges; solve_in | rewrite <- in_edges; solve_not_in]. Qed.
+
+(** [gc_edge] does not keep a graph undirected: [gc_uedge] does. *)
+Example gc_edge_breaks_undirected : ~ undirected pair_12.
+Proof. intro Hs. destruct pair_12_edge as [He Hn]. exact (Hn (Hs _ _ He)). Qed.
+
+(** So the directed models are not [Undirected]: a well-formed graph of
+    theirs can have a one-way edge. *)
+Example adj_not_undirected : ~ Undirected nat Adj.
+Proof.
+  intro H. destruct pair_12_edge as [He Hn].
+  exact (Hn (edge_sym pair_12 1 2 (wf_gc_run _) He)).
+Qed.
 
 (** ** Equivalent is not equal *)
 

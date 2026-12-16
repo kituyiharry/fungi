@@ -10,12 +10,15 @@
     trees instead (see AdjGraph.v).
 
     [NatArcGraph] does the same for [ArcGraph.Make], whose interface
-    [EqSig] is a boolean equality. *)
+    [EqSig] is a boolean equality.
+
+    [NatUGraph] and [NatArcUGraph] are their undirected graphs ([ugraph],
+    GraphUndirected.v), with the same check. *)
 
 From Stdlib Require Import List PeanoNat.
 Import ListNotations.
 
-From Fungi.spec  Require Import Graph GraphEquiv.
+From Fungi.spec  Require Import Graph GraphEquiv GraphUndirected.
 From Fungi.model Require Import AdjGraph.
 From Fungi.model Require        ArcGraph.
 
@@ -180,3 +183,50 @@ Section Agree.
     gequiv (gc_run ops : NatArcGraph.graph nat) (gc_run ops : NatGraph.graph nat).
   Proof. apply gequiv_gc_run. Qed.
 End Agree.
+
+(** ** Undirected graphs over the list models
+
+    [ugraph G] keeps the undirected graphs of a lawful [G]. Over the two
+    models above, its instances are concrete: each definition below is the
+    instance Rocq finds, and none depends on an axiom. *)
+Section Undirected.
+  Import ArcGraph NatGraph NatArcGraph.
+
+  Definition NatUGraph    : Type := ugraph nat nat (NatGraph.graph nat).
+  Definition NatArcUGraph : Type := ugraph nat nat (NatArcGraph.graph nat).
+
+  Definition nat_ugraph_laws          : GraphLaws nat NatUGraph               := _.
+  Definition nat_ugraph_pred_laws     : PredLaws nat NatUGraph                := _.
+  Definition nat_ugraph_weighted_laws : WeightedLaws nat nat NatUGraph        := _.
+  Definition nat_ugraph_remove_laws   : GraphRemoveLaws nat NatUGraph         := _.
+  Definition nat_ugraph_undirected    : Undirected nat NatUGraph              := _.
+  Definition nat_ugraph_wundirected   : WeightedUndirected nat nat NatUGraph  := _.
+
+  Definition nat_arc_ugraph_laws          : GraphLaws nat NatArcUGraph              := _.
+  Definition nat_arc_ugraph_pred_laws     : PredLaws nat NatArcUGraph               := _.
+  Definition nat_arc_ugraph_weighted_laws : WeightedLaws nat nat NatArcUGraph       := _.
+  Definition nat_arc_ugraph_remove_laws   : GraphRemoveLaws nat NatArcUGraph        := _.
+  Definition nat_arc_ugraph_undirected    : Undirected nat NatArcUGraph             := _.
+  Definition nat_arc_ugraph_wundirected   : WeightedUndirected nat nat NatArcUGraph := _.
+
+  (** The undirected [equiv_adj_arc]: the same undirected script builds
+      equivalent graphs with each model. *)
+  Theorem equiv_adj_arc_undirected (ops : list (gc_op nat)) :
+    gequiv (ugc_run ops : NatArcGraph.graph nat) (ugc_run ops : NatGraph.graph nat).
+  Proof. apply gequiv_ugc_run. Qed.
+
+  (** [NatUGraph] agrees with [ArcGraph]: an undirected script run in the
+      undirected type ([urun]) builds the same graph as the arc lists do. *)
+  Theorem equiv_uadj_arc (ops : list (gc_op nat)) :
+    gequiv (urun ops : NatUGraph) (ugc_run ops : NatArcGraph.graph nat).
+  Proof. apply gequiv_urun. Qed.
+
+  (** ...and with ArcGraph's own undirected type. *)
+  Theorem equiv_uadj_uarc (ops : list (gc_op nat)) :
+    gequiv (urun ops : NatUGraph) (urun ops : NatArcUGraph).
+  Proof.
+    apply (gequiv_trans _ (ugc_run ops : NatArcGraph.graph nat) _).
+    - apply equiv_uadj_arc.
+    - apply gequiv_sym, gequiv_urun.
+  Qed.
+End Undirected.

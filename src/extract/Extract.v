@@ -32,6 +32,9 @@ From Fungi.model Require AdjGraph ArcGraph.
     output. Each line is trusted, like [ExtrOcamlBasic]: the OCaml function
     must compute the same result as the Rocq one. 
 
+   The mappings below are trusted and NOT proved to follow the laws defined in the 
+   modules since they live in the OCaml Stdlib and not Rocq
+
     WARN: Argument orders differ for the folds, hence the wrappers. 
           [flat_map] is [List.concat_map] (not [List.flatten], which takes no function). 
           Unused lines cost nothing. 

@@ -16,7 +16,7 @@
 
 From Stdlib Require Import List.
 Import ListNotations.
-From Fungi.spec  Require Import Graph GraphCons GraphWeight GraphEquiv.
+From Fungi.spec  Require Import Graph GraphCons GraphWeight GraphEquiv GraphUndirected.
 From Fungi.model Require ArcGraph.
 From Fungi.impl  Require Import ListImpl.
 (* for their instances *)
@@ -173,3 +173,54 @@ Proof. apply single_edge. Qed.
 Example vertex_order_adj :
   gequiv (gc_run [GcVertex 1; GcVertex 2] : Adj) (gc_run [GcVertex 2; GcVertex 1] : Adj).
 Proof. apply vertex_order. Qed.
+
+(** ** Undirected graphs *)
+
+(** A triangle: in an undirected script, each [GcEdge] adds both arcs. *)
+Definition triangle : list (gc_op nat) :=
+  [GcVertex 1; GcVertex 2; GcVertex 3; GcEdge 1 2; GcEdge 2 3; GcEdge 3 1].
+
+Definition adj_triangle : Adj := ugc_run triangle.
+
+Example adj_triangle_edges :
+  edges adj_triangle = [(3, 1); (3, 2); (1, 3); (1, 2); (2, 3); (2, 1)].
+Proof. vm_compute. reflexivity. Qed.
+
+Example adj_triangle_undirected : undirected adj_triangle.
+Proof. apply undirected_ugc_run. Qed.
+
+(** Predecessors and successors coincide ([preds_succs]). *)
+Example adj_triangle_preds : preds adj_triangle 2 = succs adj_triangle 2.
+Proof. vm_compute. reflexivity. Qed.
+
+(** The same undirected script, the same graph, in both models. *)
+Example triangle_equiv : gequiv (ugc_run triangle : Arc) adj_triangle.
+Proof. apply gequiv_ugc_run. Qed.
+
+(** The undirected type agrees with the arc lists ([equiv_uadj_arc]),
+    though the two list the triangle's arcs in different orders. *)
+Example triangle_uagree : gequiv (urun triangle : NatUGraph) (ugc_run triangle : Arc).
+Proof. apply equiv_uadj_arc. Qed.
+
+Example triangle_orders :
+  edges (urun triangle : NatUGraph) = [(3, 1); (3, 2); (1, 3); (1, 2); (2, 3); (2, 1)] /\
+  edges (ugc_run triangle : Arc)    = [(3, 1); (3, 2); (2, 3); (2, 1); (1, 3); (1, 2)].
+Proof. split; vm_compute; reflexivity. Qed.
+
+(** *** [ugraph]: a representation of undirected graphs only *)
+
+(** Two roads, each with one length both ways. *)
+Definition roads : NatUGraph :=
+  uweight 4 1 2 (uweight 9 2 3 (uvertex 3 (uvertex 2 (uvertex 1 uempty)))).
+
+Example roads_wedges : wedges roads = [(1, 2, 4); (2, 1, 4); (2, 3, 9); (3, 2, 9)].
+Proof. vm_compute. reflexivity. Qed.
+
+(** Symmetry holds by construction: it comes with the type. *)
+Example roads_sym u v : edge roads u v -> edge roads v u /\ weight roads u v = weight roads v u.
+Proof. intro He. split; [exact (edge_sym roads u v I He) | exact (weight_sym roads u v I)]. Qed.
+
+(** Removal takes both arcs of every road through the vertex. *)
+Example roads_remove_2 : edges (gr_vertex 2 roads) = [] /\ vertices (gr_vertex 2 roads) = [3; 1].
+Proof. split; vm_compute; reflexivity. Qed.
+
