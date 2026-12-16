@@ -1,4 +1,4 @@
-(** * List implementations of the [AdjGraph] interfaces
+(** * Implementations of the models' interfaces
 
     [AdjGraph.Make] is proved against the specs [SetSig] and [MapSig],
     whose laws are axioms of the module types. Implementing them
@@ -7,12 +7,17 @@
     ([Print Assumptions NatGraph.cons_laws] reports a closed context).
 
     These are simple rather than fast; the OCaml library uses balanced
-    trees instead (see AdjGraph.v). *)
+    trees instead (see AdjGraph.v).
+
+    [NatArcGraph] does the same for [ArcGraph.Make], whose interface
+    [EqSig] is a boolean equality. *)
 
 From Stdlib Require Import List PeanoNat.
 Import ListNotations.
-From Fungi.spec Require Import Graph.
+
+From Fungi.spec  Require Import Graph GraphEquiv.
 From Fungi.model Require Import AdjGraph.
+From Fungi.model Require        ArcGraph.
 
 (** The list implementations need decidable equality on elements. *)
 Module Type Key.
@@ -155,3 +160,23 @@ End ListMap.
 Module NatSet   := ListSet NatKey.
 Module NatMap   := ListMap NatKey.
 Module NatGraph := AdjGraph.Make NatSet NatMap.
+
+(** The arc-list model over [nat] vertices. *)
+Module NatEq <: ArcGraph.EqSig.
+  Definition t          := nat.
+  Definition equal      := Nat.eqb.
+  Definition equal_spec := Nat.eqb_eq.
+End NatEq.
+
+Module NatArcGraph := ArcGraph.Make NatEq.
+
+(** The two models agree: the same construction script builds equivalent
+    graphs with each, by [gequiv_gc_run]. *)
+Section Agree.
+  Import ArcGraph NatGraph NatArcGraph.
+
+  (* For both graphs to be equivalent, they should be constructed the same way *)
+  Theorem equiv_adj_arc (ops : list (gc_op nat)) :
+    gequiv (gc_run ops : NatArcGraph.graph nat) (gc_run ops : NatGraph.graph nat).
+  Proof. apply gequiv_gc_run. Qed.
+End Agree.

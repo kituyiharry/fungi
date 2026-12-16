@@ -33,13 +33,13 @@ From   Fungi.spec Require Import Graph GraphCons GraphWeight.
 (** Finite sets of [elt]. *)
 Module Type SetSig.
   Parameter elt : Type.
-  Parameter t : Type.
+  Parameter t   : Type.
 
-  Parameter empty    : t.
-  Parameter add      : elt -> t -> t.
-  Parameter remove   : elt -> t -> t.
-  Parameter mem      : elt -> t -> bool.
-  Parameter elements : t -> list elt.
+  Parameter empty      : t.
+  Parameter add        : elt -> t -> t.
+  Parameter remove     : elt -> t -> t.
+  Parameter mem        : elt -> t -> bool.
+  Parameter elements   : t -> list elt.
 
   Axiom mem_empty      : forall x, mem x empty = false.
   Axiom mem_add        : forall x y s, mem x (add y s) = true <-> x = y \/ mem x s = true.
@@ -51,13 +51,13 @@ End SetSig.
 (** Finite maps from [key], polymorphic in the value type. *)
 Module Type MapSig.
   Parameter key : Type.
-  Parameter t : Type -> Type.
+  Parameter t   : Type -> Type.
 
-  Parameter empty    : forall {A : Type}, t A.
-  Parameter add      : forall {A : Type}, key -> A -> t A -> t A.
-  Parameter remove   : forall {A : Type}, key -> t A -> t A.
-  Parameter find_opt : forall {A : Type}, key -> t A -> option A.
-  Parameter bindings : forall {A : Type}, t A -> list (key * A).
+  Parameter empty       : forall {A : Type}, t A.
+  Parameter add         : forall {A : Type}, key -> A -> t A -> t A.
+  Parameter remove      : forall {A : Type}, key -> t A -> t A.
+  Parameter find_opt    : forall {A : Type}, key -> t A -> option A.
+  Parameter bindings    : forall {A : Type}, t A -> list (key * A).
 
   Axiom find_empty      : forall A k, find_opt k (@empty A) = None.
   Axiom find_add_eq     : forall A k (v : A) m, find_opt k (add k v m) = Some v.
@@ -215,16 +215,16 @@ Module Make (S : SetSig) (M : MapSig with Definition key := S.elt).
     vertices g := keys g;
     succs g u  := S.elements (outs g u)
   }.
-  #[export] Instance gwf {W : Type}   : GraphWf (graph W)        := inv.
-  #[export] Instance pops {W : Type}  : PredOps S.elt (graph W)    := fun g v => S.elements (ins g v).
-  #[export] Instance wops {W : Type}  : Weighted S.elt W (graph W) := wgt.
-  #[export] Instance gcons {W : Type} : GraphCons S.elt (graph W) := {
+  #[export] Instance gwf   {W : Type} : GraphWf (graph W)          := inv.
+  #[export] Instance pops  {W : Type} : PredOps S.elt (graph W)    := fun g v => S.elements (ins g v).
+  #[export] Instance wops  {W : Type} : Weighted S.elt W (graph W) := wgt.
+  #[export] Instance gcons {W : Type} : GraphCons S.elt (graph W)  := {
     gc_empty  := empty;
     gc_vertex := add_vertex;
     gc_edge   := add_edge
   }.
   #[export] Instance wcons {W : Type} : WeightedCons S.elt W (graph W) := add_weight.
-  #[export] Instance grem {W : Type}  : GraphRemove S.elt (graph W)   := remove_vertex.
+  #[export] Instance grem  {W : Type} : GraphRemove  S.elt (graph W)   := remove_vertex.
   #[export] Instance deceq : DecEq S.elt := eq_dec.
 
   (** ** Proofs *)
@@ -977,8 +977,8 @@ Module Make (S : SetSig) (M : MapSig with Definition key := S.elt).
   (** ** For extraction: the spec's operations at this representation *)
 
   Definition vertices_of {W} (g : graph W) : list S.elt := vertices g.
-  Definition succs_of {W} (g : graph W) (u : S.elt) : list S.elt := succs g u.
-  Definition preds_of {W} (g : graph W) (v : S.elt) : list S.elt := preds g v.
-  Definition edges_of {W} (g : graph W) : list (S.elt * S.elt) := edges g.
+  Definition succs_of  {W} (g : graph W) (u : S.elt) : list S.elt := succs g u.
+  Definition preds_of  {W} (g : graph W) (v : S.elt) : list S.elt := preds g v.
+  Definition edges_of  {W} (g : graph W) : list (S.elt * S.elt) := edges g.
   Definition wedges_of {W} (g : graph W) : list (S.elt * S.elt * W) := wedges g.
 End Make.

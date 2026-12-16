@@ -28,7 +28,7 @@ From Fungi.model Require Import ArcGraph.
 (** ** The reference *)
 
 (** Vertices and weights are [nat]s. *)
-Definition Ref : Type := ArcGraph.graph nat nat.
+Definition Ref : Type := ArcGraph.arcgraph nat nat.
 
 (** Vertices [0 .. n-1], added in order. *)
 Definition ref_vertices (n : nat) : Ref :=

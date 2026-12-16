@@ -2,10 +2,6 @@
    Do not edit: change the Rocq model and rebuild. *)
 [@@@warning "-a"]
 
-val fst : ('a1 * 'a2) -> 'a1
-
-
-
 type ('v, 'g) graphOps = { vertices : ('g -> 'v list);
                            succs : ('g -> 'v -> 'v list) }
 

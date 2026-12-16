@@ -2,13 +2,6 @@
    Do not edit: change the Rocq model and rebuild. *)
 [@@@warning "-a"]
 
-(** val fst : ('a1 * 'a2) -> 'a1 **)
-
-let fst = function
-| (x, _) -> x
-
-
-
 type ('v, 'g) graphOps = { vertices : ('g -> 'v list);
                            succs : ('g -> 'v -> 'v list) }
 
@@ -223,9 +216,9 @@ module Make =
   (** val unlink : S.elt -> 'a1 graph -> 'a1 graph **)
 
   let unlink v g =
-    (fun f l a -> List.fold_left f a l) (del_in v) (S.elements (outs g v))
-      ((fun f l a -> List.fold_left f a l) (del_out v) (S.elements (ins g v))
-        g)
+    (fun f l a -> List.fold_left  f a l) (del_in v) (S.elements (outs g v))
+      ((fun f l a -> List.fold_left  f a l) (del_out v)
+        (S.elements (ins g v)) g)
 
   (** val remove_vertex : S.elt -> 'a1 graph -> 'a1 graph **)
 

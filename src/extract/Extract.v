@@ -1,25 +1,30 @@
 (** * Extraction of verified code from the [Fungi] theory to OCaml
 
-    Everything extracted here lands in [adjgraph.ml]/[adjgraph.mli];
-    src/applic/dune copies them into the main library as [Fungi.Adjgraph],
-    so the modules in src/applic can use them directly.
+    Each [Extraction] command below writes one OCaml module; src/applic/dune
+    copies each into the main library ([Fungi.Adjgraph], [Fungi.Arcgraph]),
+    so the modules in src/applic can use them directly. Each file is
+    self-contained: the spec's types they share are copied into both.
 
-    - [AdjGraph.Make]: the adjacency-set graph, as a functor over a set and
-      a map (module types [SetSig], [MapSig]). These extract to subsets of
-      OCaml's [Set.S] and [Map.S], so OCaml code applies it to them as they
-      are: [Adjgraph.Make (Set.Make (String)) (Map.Make (String))].
+    - [AdjGraph.Make] -> [adjgraph.ml]: the adjacency-set graph, as a
+      functor over a set and a map (module types [SetSig], [MapSig]). These
+      extract to subsets of OCaml's [Set.S] and [Map.S], so OCaml code
+      applies it to them as they are:
+      [Adjgraph.Make (Set.Make (String)) (Map.Make (String))].
+    - [ArcGraph.Make] -> [arcgraph.ml]: the arc-list reference model, as a
+      functor over the vertex type ([EqSig]: [t] and [equal]), which OCaml's
+      [String], [Int], ... match: [Arcgraph.Make (String)]. Every query scans
+      lists; use it as an oracle or for small graphs.
 
-    To extract more code: [Require] it below and add its name to the
-    [Extraction] command. If you instead extract several files (e.g. with
-    [Separate Extraction]), list every generated module in [extracted_modules]
-    in ./dune and copy each one in src/applic/dune. *)
+    To extract more code: [Require] it below and add an [Extraction] command
+    for it, then list the new module in [extracted_modules] in ./dune and
+    copy it in src/applic/dune. *)
 
 (* dune collects the output from this directory *)
 Set Warnings "-extraction-default-directory".
 
 From Stdlib Require Extraction.
 From Stdlib Require Import ExtrOcamlBasic List.
-From Fungi.model Require AdjGraph.
+From Fungi.model Require AdjGraph ArcGraph.
 
 (** ** Rocq's list functions as OCaml's [List]
 
@@ -44,4 +49,11 @@ Extract Inlined Constant existsb    => "List.exists".
 Extract Inlined Constant fold_left  => "(fun f l a -> List.fold_left  f a l)".
 Extract Inlined Constant fold_right => "(fun f a l -> List.fold_right f l a)".
 
+(* for arcgraph *)
+Extract Inlined Constant negb      => "Bool.not".
+Extract Inlined Constant fst       => "fst".
+Extract Inlined Constant snd       => "snd".
+Extract Inlined Constant option_map=> "Option.map".
+
 Extraction "adjgraph.ml" AdjGraph.Make.
+Extraction "arcgraph.ml" ArcGraph.Make.

@@ -53,6 +53,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The QuickChick tests now build the same graph with `ArcGraph` and with
   `Adjgraph`, using the same operations, and compare them, instead of using
   a model local to the tests.
+- **`Arcgraph`: the reference model, extracted.** `ArcGraph.Make` fixes the
+  vertex type through `EqSig` (`t` and `equal`), which OCaml's `String`,
+  `Int`, ... match as they are: `Fungi.Arcgraph.Make (String)`. It offers the
+  same operations as `Adjgraph` (`empty`, `add_vertex`, `add_edge`,
+  `add_weight`, `remove_vertex`, `vertices_of`, `edges_of`, `weight_of`, ...).
+  Every query scans lists, so it suits oracles and small graphs.
+  `ListImpl.NatArcGraph` instantiates it in Rocq.
 
 ### Changed (breaking)
 
