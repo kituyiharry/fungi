@@ -49,11 +49,10 @@ Extract Inlined Constant existsb    => "List.exists".
 Extract Inlined Constant fold_left  => "(fun f l a -> List.fold_left  f a l)".
 Extract Inlined Constant fold_right => "(fun f a l -> List.fold_right f l a)".
 
-(* for arcgraph *)
-Extract Inlined Constant negb      => "Bool.not".
-Extract Inlined Constant fst       => "fst".
-Extract Inlined Constant snd       => "snd".
-Extract Inlined Constant option_map=> "Option.map".
+Extract Inlined Constant negb       => "Bool.not".
+Extract Inlined Constant fst        => "fst".
+Extract Inlined Constant snd        => "snd".
+Extract Inlined Constant option_map => "Option.map".
 
 Extraction "adjgraph.ml" AdjGraph.Make.
 Extraction "arcgraph.ml" ArcGraph.Make.

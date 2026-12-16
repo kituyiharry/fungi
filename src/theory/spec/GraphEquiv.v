@@ -126,3 +126,19 @@ Section ConsEquiv.
   Theorem gequiv_gc_run ops : gequiv (gc_run ops : G1) (gc_run ops : G2).
   Proof. apply gequiv_gc_steps; [apply wf_gc_empty | apply wf_gc_empty | apply gequiv_gc_empty]. Qed.
 End ConsEquiv.
+
+(** ** Removal preserves equivalence *)
+Section RemoveEquiv.
+  Context {V G1 G2 : Type}
+          `{L1 : GraphRemoveLaws V G1} `{L2 : GraphRemoveLaws V G2}.
+
+  Lemma gequiv_gr_vertex (g1 : G1) (g2 : G2) v :
+    wf g1 -> wf g2 -> gequiv g1 g2 -> gequiv (gr_vertex v g1) (gr_vertex v g2).
+  Proof.
+    intros W1 W2 [Hv He]. split.
+    - intro x. rewrite (vertex_gr_vertex g1 v x W1), (vertex_gr_vertex g2 v x W2), Hv.
+      reflexivity.
+    - intros x y. rewrite (edge_gr_vertex g1 v x y W1), (edge_gr_vertex g2 v x y W2), He.
+      reflexivity.
+  Qed.
+End RemoveEquiv.

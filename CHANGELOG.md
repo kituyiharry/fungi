@@ -60,6 +60,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `add_weight`, `remove_vertex`, `vertices_of`, `edges_of`, `weight_of`, ...).
   Every query scans lists, so it suits oracles and small graphs.
   `ListImpl.NatArcGraph` instantiates it in Rocq.
+- **The models agree, by proof.** Construction scripts (`gc_op`, `gc_run`
+  in `GraphCons.v`) list `gc_vertex`/`gc_edge` steps; `gequiv_gc_run`
+  proves that any two lawful representations running the same script build
+  equivalent graphs, and `gequiv_gr_vertex` that removal keeps them so.
+  `ListImpl.equiv_adj_arc` is the instance for the two models.
+- **Examples and counterexamples** (`src/theory/examples/`). `Examples.v`
+  proves facts about small concrete graphs by computation, and a few
+  theorems for every lawful representation. `Counterexamples.v` writes
+  graphs that are not well formed and shows a law failing on each, so that
+  each law's `wf` hypothesis is needed. It also shows that equivalent graphs
+  can list their edges in different orders, and can carry different weights.
 
 ### Changed (breaking)
 

@@ -1,0 +1,175 @@
+(** * Worked examples
+
+    Small concrete graphs, built with the spec's constructions, and facts
+    about them, in both models at [nat] vertices:
+
+    - [Adj]: [NatGraph], the adjacency-set model ([AdjGraph]) over lists;
+    - [Arc]: [NatArcGraph], the arc-list model ([ArcGraph]).
+
+    Two kinds of proof appear. Facts about one concrete graph are proved by
+    computation: [vm_compute] runs the model, as extraction would. Facts
+    about every lawful representation are proved from the laws alone, and
+    then hold of both models, and of any future one, at once.
+
+    Counterexamples.v shows what goes wrong without the hypotheses the laws
+    carry (mostly [wf]). *)
+
+From Stdlib Require Import List.
+Import ListNotations.
+From Fungi.spec  Require Import Graph GraphCons GraphWeight GraphEquiv.
+From Fungi.model Require ArcGraph.
+From Fungi.impl  Require Import ListImpl.
+(* for their instances *)
+Import ArcGraph NatGraph NatArcGraph.
+
+Notation Arc := (NatArcGraph.graph nat).
+Notation Adj := (NatGraph.graph nat).
+
+(** ** Deciding membership in a concrete list
+
+    After [vm_compute], [In x l] is a chain [y1 = x \/ y2 = x \/ ... \/ False]
+    of closed equations. *)
+
+(** [x] is in [l]: pick the equation that holds. *)
+Ltac solve_in := vm_compute; repeat first [left; reflexivity | right].
+
+(** [x] is not in [l]: every equation is false. *)
+Ltac solve_not_in :=
+  vm_compute; let H := fresh in
+  intro H; repeat (destruct H as [H | H]; [discriminate H |]); exact H.
+
+(** ** A diamond
+
+    <<
+          1
+         / \
+        2   3
+         \ /
+          4
+    >> *)
+
+Definition diamond : list (gc_op nat) :=
+  [GcVertex 1; GcVertex 2; GcVertex 3; GcVertex 4;
+   GcEdge 1 2; GcEdge 1 3; GcEdge 2 4; GcEdge 3 4].
+
+Definition arc_diamond : Arc := gc_run diamond.
+Definition adj_diamond : Adj := gc_run diamond.
+
+Lemma wf_arc_diamond : wf arc_diamond.
+Proof. apply wf_gc_run. Qed.
+
+(** For the adjacency model, [wf] is decidable: [invb] checks it. *)
+Lemma wf_adj_diamond : wf adj_diamond.
+Proof. apply NatGraph.invb_spec. vm_compute. reflexivity. Qed.
+
+(** *** Reading the views, by computation *)
+
+Example arc_diamond_vertices : vertices arc_diamond = [4; 3; 2; 1].
+Proof. vm_compute. reflexivity. Qed.
+
+Example adj_diamond_edges : edges adj_diamond = [(3, 4); (2, 4); (1, 3); (1, 2)].
+Proof. vm_compute. reflexivity. Qed.
+
+Example adj_diamond_succs : succs adj_diamond 1 = [3; 2].
+Proof. vm_compute. reflexivity. Qed.
+
+Example arc_diamond_preds : preds arc_diamond 4 = [3; 2].
+Proof. vm_compute. reflexivity. Qed.
+
+Example diamond_edge : edge adj_diamond 2 4.
+Proof. apply in_edges. solve_in. Qed.
+
+(** Edges have a direction. *)
+Example diamond_no_back_edge : ~ edge adj_diamond 4 2.
+Proof. rewrite <- in_edges. solve_not_in. Qed.
+
+(** *** The two models agree *)
+
+(** By [equiv_adj_arc]: the same script, the same graph. *)
+Example diamond_equiv : gequiv arc_diamond adj_diamond.
+Proof. apply equiv_adj_arc. Qed.
+
+(** *** Partial constructions *)
+
+(** An edge to a missing vertex is ignored ([edge_gc_edge]). *)
+Example edge_to_missing : gequiv (gc_edge 1 9 adj_diamond) adj_diamond.
+Proof.
+  pose proof wf_adj_diamond as Hwf. split.
+  - intro x. apply vertex_gc_edge, Hwf.
+  - intros x y. rewrite (edge_gc_edge _ 1 9 x y Hwf). split; [| now left].
+    intros [H | (_ & _ & _ & H9)]; [exact H | exfalso; revert H9; solve_not_in].
+Qed.
+
+(** *** Removal *)
+
+(** Removing [2] takes its edges with it. *)
+Example remove_2 : edges (gr_vertex 2 adj_diamond) = [(1, 3); (3, 4)].
+Proof. vm_compute. reflexivity. Qed.
+
+Example remove_2_wf : wf (gr_vertex 2 adj_diamond).
+Proof. apply wf_gr_vertex, wf_adj_diamond. Qed.
+
+(** Adding [2] back gives an isolated vertex: its old edges are gone. *)
+Example re_add_2 : vertex (gc_vertex 2 (gr_vertex 2 adj_diamond)) 2 /\
+                   ~ edge (gc_vertex 2 (gr_vertex 2 adj_diamond)) 1 2.
+Proof. split; [solve_in | rewrite <- in_edges; solve_not_in]. Qed.
+
+(** ** Weights *)
+
+Definition road : Adj :=
+  gc_weight 7 1 2 (gc_weight 5 1 2 (gc_run [GcVertex 1; GcVertex 2])).
+
+(** Weighting an edge adds it; the newest weight counts. *)
+Example road_edge   : edge road 1 2.                 Proof. apply in_edges. solve_in. Qed.
+Example road_weight : weight road 1 2 = Some 7.      Proof. vm_compute. reflexivity. Qed.
+Example road_back   : weight road 2 1 = None.        Proof. vm_compute. reflexivity. Qed.
+Example road_wedges : wedges road = [(1, 2, 7)].     Proof. vm_compute. reflexivity. Qed.
+
+(** ** Theorems for every lawful representation
+
+    Proved from [GraphConsLaws] alone, so they hold in both models (see the
+    instances after each). *)
+
+Section Lawful.
+  Context {V G : Type} `{GraphConsLaws V G}.
+
+  (** One edge between two new vertices is the only edge. *)
+  Theorem single_edge (u v x y : V) :
+    edge (gc_edge u v (gc_vertex v (gc_vertex u gc_empty)) : G) x y <-> x = u /\ y = v.
+  Proof.
+    pose proof (wf_gc_empty (G := G)) as W0.
+    pose proof (wf_gc_vertex _ u W0) as W1.
+    pose proof (wf_gc_vertex _ v W1) as W2.
+    rewrite (edge_gc_edge _ u v x y W2), (edge_gc_vertex _ v x y W1),
+            (edge_gc_vertex _ u x y W0).
+    split.
+    - intros [[Hx _] | (-> & -> & _)]; [exfalso; exact (vertex_gc_empty _ Hx) | now split].
+    - intros [-> ->]. right. repeat split.
+      + apply (vertex_gc_vertex _ v u W1). left.
+        apply (vertex_gc_vertex _ u u W0). now right.
+      + apply (vertex_gc_vertex _ v v W1). now right.
+  Qed.
+
+  (** The order vertices are added in does not matter, up to [gequiv]. *)
+  Theorem vertex_order (u v : V) :
+    gequiv (gc_run [GcVertex u; GcVertex v] : G) (gc_run [GcVertex v; GcVertex u] : G).
+  Proof.
+    pose proof (wf_gc_empty (G := G)) as W0. cbn. split.
+    - intro x.
+      rewrite (vertex_gc_vertex _ v x (wf_gc_vertex _ u W0)), (vertex_gc_vertex _ u x W0),
+              (vertex_gc_vertex _ u x (wf_gc_vertex _ v W0)), (vertex_gc_vertex _ v x W0).
+      tauto.
+    - intros x y.
+      rewrite (edge_gc_vertex _ v x y (wf_gc_vertex _ u W0)), (edge_gc_vertex _ u x y W0),
+              (edge_gc_vertex _ u x y (wf_gc_vertex _ v W0)), (edge_gc_vertex _ v x y W0).
+      reflexivity.
+  Qed.
+End Lawful.
+
+Example single_edge_arc x y : edge (gc_edge 1 2 (gc_vertex 2 (gc_vertex 1 gc_empty)) : Arc) x y
+                              <-> x = 1 /\ y = 2.
+Proof. apply single_edge. Qed.
+
+Example vertex_order_adj :
+  gequiv (gc_run [GcVertex 1; GcVertex 2] : Adj) (gc_run [GcVertex 2; GcVertex 1] : Adj).
+Proof. apply vertex_order. Qed.
