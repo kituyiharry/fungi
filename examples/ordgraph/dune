@@ -1,0 +1,16 @@
+; A small program using the verified graph. Its output is checked by
+; `dune test`; after an intended change: dune promote
+
+(executable
+ (name flights)
+ (libraries fungi))
+
+(rule
+ (with-stdout-to
+  flights.output
+  (run ./flights.exe)))
+
+(rule
+ (alias runtest)
+ (action
+  (diff flights.expected flights.output)))

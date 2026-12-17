@@ -7,6 +7,7 @@
 ; written for them) so the modules here can use it directly. The copy is
 ; promoted: each build also writes them to src/applic/<name>.ml(i), so
 ; they can be read and committed. Edit the Rocq models, not these files.
+; Ordgraph, a wrapper over Adjgraph, is written by hand.
 ;
 ; Extraction drops comments, so extract_docs (../../scripts) copies the doc
 ; comments of the sources listed in :src into both; the model comes last.
@@ -16,7 +17,7 @@
 (library
   (name fungi)
   (public_name fungi)
-  (modules treeset graph adjgraph arcgraph heap axiom unionfind))
+  (modules treeset graph adjgraph arcgraph ordgraph heap axiom unionfind))
 
 (rule
  (targets adjgraph.ml adjgraph.mli)

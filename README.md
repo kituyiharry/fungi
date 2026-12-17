@@ -112,3 +112,23 @@ the folds; a representation that can produce them faster can implement
 `IGraph.ACCESS` directly, as `IGraph.Canonical` does for the adjacency-set
 graph.
 
+### The verified graph
+
+`Ordgraph.Make_ord` is an adjacency-set graph extracted from a Rocq model
+(`src/theory/model/AdjGraph.v`) whose operations are proved correct. It needs
+only an order on the vertices:
+
+```ocaml
+    module Net = Ordgraph.Make_ord(String);;
+
+    let g = Net.(empty |> add_vertex "A" |> add_vertex "B" |> add_weight 2. "A" "B");;
+    Net.succs_of g "A";;   (* ["B"] *)
+    Net.wgt g "A" "B";;    (* Some 2. *)
+```
+
+The proofs assume that `compare` is a total order that returns `0` only for
+equal vertices. `Adjgraph.Make` is the same graph over a set and a map of your
+own, which must then use the same order.
+
+`examples/ordgraph/flights.ml` is a complete program, including how to run the
+algorithms above on it.

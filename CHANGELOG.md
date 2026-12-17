@@ -60,6 +60,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `add_weight`, `remove_vertex`, `vertices_of`, `edges_of`, `weight_of`, ...).
   Every query scans lists, so it suits oracles and small graphs.
   `ListImpl.NatArcGraph` instantiates it in Rocq.
+- **`Ordgraph.Make_ord`: the verified graph from a vertex order.**
+  `Ordgraph.Make_ord (String)` is `Adjgraph.Make` with its set and its map
+  both built from one `compare`, so they can't use different orders.
+  `test/graph/ordgraph_tests.ml` checks it against `Arcgraph`;
+  `examples/ordgraph/flights.ml` is an example, which also runs the
+  library's algorithms on it.
 - **Docs in the extracted files.** Extraction drops comments, so the build
   now copies the models' doc comments into `adjgraph.ml(i)` and
   `arcgraph.ml(i)` (`scripts/extract_docs.ml`, run by `src/applic/dune`),

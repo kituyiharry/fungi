@@ -131,7 +131,18 @@ module type MapSig =
 (** The graph over a set [S] of vertices and a map [M] from them. Build one
     from [empty] with [add_vertex], [add_edge], [add_weight] and
     [remove_vertex]; these keep the invariant [inv], so every graph built
-    this way satisfies the spec's laws, as proved in the Rocq model. *)
+    this way satisfies the spec's laws, as proved in the Rocq model.
+
+    [S] and [M] must agree on which vertices are equal. In Rocq they always
+    do: [SetSig] and [MapSig] both specify their operations by [=]. OCaml
+    checks only their types, so it accepts a set and a map built from
+    different [compare] functions, such as a case-sensitive set with a
+    case-insensitive map. One of them then breaks its specification, and the
+    proofs no longer apply: [M] decides which vertices exist, [S] decides
+    which neighbours are the same, and removing a vertex can leave edges to
+    it or drop edges to another. [invb] does not reliably detect this. In
+    OCaml, [Ordgraph.Make_ord] rules it out by building both from one
+    [compare]. *)
 module Make =
  functor (S:SetSig) ->
  functor (M:MapSig with type key = S.elt) ->
@@ -144,8 +155,11 @@ module Make =
 
   (** val eq_dec : S.elt -> S.elt -> bool **)
 
-  (** Equality of vertices, decided by the set: [x] is in [{y}] iff [x = y].
-      Only [deceq] uses it. *)
+  (** Equality of vertices, decided by set membership: [x] is in [{y}] iff
+      [x = y]. [SetSig] has no equality on elements, as OCaml's [Set.S] has
+      none, and deriving it adds nothing to trust. It is therefore the set's
+      equality: if [M] were to disagree with [S] (see [Make]), this would
+      follow [S]. The graph's operations do not call it, only [deceq] does. *)
   let eq_dec x y =
     if S.mem x (S.add y S.empty) then true else false
 

@@ -1,0 +1,17 @@
+Departures
+  Cairo   -> Oslo, Paris
+  Lima    -> nowhere
+  Nairobi -> Cairo, Paris
+  Oslo    -> nowhere
+  Paris   -> Oslo
+Into Paris: Cairo, Nairobi
+Nairobi to Oslo, fastest:
+  Nairobi 0.0 h
+  Paris   8.5 h
+  Oslo    11.0 h
+With Paris closed
+  Cairo   -> Oslo
+  Lima    -> nowhere
+  Nairobi -> Cairo
+  Oslo    -> nowhere
+Cities before: 5
