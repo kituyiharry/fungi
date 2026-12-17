@@ -20,7 +20,11 @@ Two passes:
            turned off. Declarations inside a functor (e.g. AdjGraph.Make) are
            checked through the modules that instantiate it (e.g.
            ListImpl.NatGraph); a functor that is never instantiated is
-           reported as unchecked.
+           reported as unchecked. A module sealed by a signature
+           ([Module M : SIG], e.g. UGraph.Make) hides what SIG doesn't
+           name, so that can't be asked about by name: it is counted as
+           hidden. Its assumptions still show in the public declarations
+           that use it, and it is reported as unchecked if none does.
 
 Usage (from the repository root; needs rocq and dune on PATH, e.g. under
 `opam exec --`):
@@ -245,6 +249,7 @@ class FileStats:
     proof_words: Counter = field(default_factory=Counter)
     db_uses: Counter = field(default_factory=Counter)
     instantiations: list = field(default_factory=list)  # (qualified module, functor ref)
+    sealed: dict = field(default_factory=dict)          # module or functor -> its signature
     identifiers: Counter = field(default_factory=Counter)
     unsafe: list = field(default_factory=list)            # (what, line)
     imports: list = field(default_factory=list)           # (module, axiom, line)
@@ -336,6 +341,12 @@ def scan_file(root, logical, path):
                     # [Module F (X : T) ...] takes parameters: a functor
                     is_functor = re.match(r"^Module\s+[\w']+\s*\(", s.text) is not None
                     stack.append(("functor" if is_functor else "module", name))
+                    # [Module M (X : T) : SIG.] is sealed; [<: SIG] is not
+                    head = re.sub(r"\([^()]*\)", " ", s.text)
+                    sig = re.match(r"^Module\s+[\w']+\s*:\s*([\w.']+)", head)
+                    if sig:
+                        scope = [n for k, n in stack if k in ("module", "functor")]
+                        st.sealed[".".join([st.logical] + scope)] = sig.group(1).rstrip(".").split(".")[-1]
                 continue
             if kind == "Section":
                 stack.append(("section", name))
@@ -413,8 +424,8 @@ def resolve_functor(ref, functors):
 
 
 def assumption_queries(all_stats):
-    """[(query name, Decl)] for every checkable declaration, and the
-    declarations inside never-instantiated functors."""
+    """[(query name, Decl)] for every checkable declaration, the declarations
+    inside never-instantiated functors, and those hidden by a signature."""
     functors = {d.functor for st in all_stats for d in st.decls if d.functor}
     instances = defaultdict(list)  # functor -> [instantiating module]
     for st in all_stats:
@@ -422,10 +433,20 @@ def assumption_queries(all_stats):
             f = resolve_functor(ref, functors)
             if f:
                 instances[f].append(module)
-    queries, unchecked = [], []
+    public = defaultdict(set)      # signature -> the names in it
+    for st in all_stats:
+        for d in st.decls:
+            if d.module_type:
+                public[d.module_type].add(d.name)
+    queries, unchecked, hidden = [], [], []
     for st in all_stats:
         for d in st.decls:
             if not checkable(d):
+                continue
+            scope = d.functor or d.qualname.rpartition(".")[0]
+            if scope in st.sealed and d.name not in public[st.sealed[scope]]:
+                # nothing else in the file mentions it: no public one uses it
+                (hidden if st.identifiers[d.name] > 1 else unchecked).append(d)
                 continue
             if d.qualname:
                 queries.append((d.qualname, d))
@@ -435,7 +456,7 @@ def assumption_queries(all_stats):
                     unchecked.append(d)
                 for mod in mods:
                     queries.append((mod + "." + d.name, d))
-    return queries, unchecked
+    return queries, unchecked, hidden
 
 
 def run_assumptions(queries, theories, rocq):
@@ -545,7 +566,7 @@ def is_global_assumption(d):
             or (d.kind in SECTION_KINDS and not d.in_section))
 
 
-def build_report(all_stats, assumptions, errors, unchecked, queries, timing):
+def build_report(all_stats, assumptions, errors, unchecked, hidden, queries, timing):
     rel = os.path.relpath
     decls = [d for st in all_stats for d in st.decls]
     theorems = [d for d in decls if d.kind in THEOREM_KINDS]
@@ -621,6 +642,7 @@ def build_report(all_stats, assumptions, errors, unchecked, queries, timing):
             "not_closed": sum(1 for r in dyn if r["status"] == "assumes"),
             "errors": len(errors),
             "unchecked": len(unchecked),
+            "hidden": len(hidden),
             "custom_tactics": len(custom),
             "hints": len(hints),
             "hint_dbs": len(hint_dbs),
@@ -644,6 +666,7 @@ def build_report(all_stats, assumptions, errors, unchecked, queries, timing):
         "axioms_used": used_axioms.most_common(),
         "unchecked": [{"name": d.name, "functor": d.functor, "file": rel(d.file), "line": d.line}
                       for d in unchecked],
+        "hidden": [{"name": d.name, "file": rel(d.file), "line": d.line} for d in hidden],
         "automation": {
             "custom_tactics": [{"name": d.name, "kind": d.kind, "file": rel(d.file), "line": d.line,
                                 "uses": proof_words[d.name]} for d in custom],
@@ -683,6 +706,9 @@ def print_report(r):
           f"assumed of each implementation)")
     print(f"Print Assumptions:           {s['checked']} checked, {s['closed']} closed, "
           f"{s['not_closed']} with assumptions, {s['errors']} errors, {s['unchecked']} unchecked")
+    if s["hidden"]:
+        print(f"                             {s['hidden']} more hidden by a signature, "
+              f"checked through the public ones that use them")
     for a in r["admitted"]:
         print(f"  ADMITTED  {a['name']}  ({a['file']}:{a['line']}, {a['how']})")
     for a in r["global_axioms"]:
@@ -697,7 +723,8 @@ def print_report(r):
         elif a["status"] == "error":
             print(f"  ERROR     {a['name']}: {a['detail']}")
     for u in r["unchecked"]:
-        print(f"  UNCHECKED {u['name']}  (functor {u['functor']} is never instantiated)")
+        print(f"  UNCHECKED {u['name']}  ({u['file']}:{u['line']}, its functor is never "
+              f"instantiated, or a signature hides it and nothing uses it)")
     if r["axioms_used"]:
         print("  axioms used: " + ", ".join(f"{a} ({c})" for a, c in r["axioms_used"]))
     print()
@@ -804,14 +831,14 @@ def main():
         "modules": [st.logical for st in all_stats],
     }
 
-    queries, unchecked = assumption_queries(all_stats)
+    queries, unchecked, hidden = assumption_queries(all_stats)
     if args.no_dynamic:
         assumptions, errors, queries = {}, {}, []
     else:
         assumptions, errors = run_assumptions(queries, theories, rocq)
     timing = time_files(theories, rocq) if args.timing else None
 
-    report = build_report(all_stats, assumptions, errors, unchecked, queries, timing)
+    report = build_report(all_stats, assumptions, errors, unchecked, hidden, queries, timing)
     if args.json:
         print(json.dumps(report, indent=2))
     else:

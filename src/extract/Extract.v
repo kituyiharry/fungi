@@ -1,9 +1,10 @@
 (** * Extraction of verified code from the [Fungi] theory to OCaml
 
-    Each [Extraction] command below writes one OCaml module; src/applic/dune
-    copies each into the main library ([Fungi.Adjgraph], [Fungi.Arcgraph]),
-    so the modules in src/applic can use them directly. Each file is
-    self-contained: the spec's types they share are copied into both.
+    Each [Extraction] command below writes one OCaml module;
+    src/applic/internals/dune copies each into the main library
+    ([Fungi.Adjgraph], [Fungi.Arcgraph], [Fungi.Ugraph]), so the modules in
+    src/applic can use them directly. Each file is self-contained: the spec's
+    types they share are copied into each that uses them.
 
     - [AdjGraph.Make] -> [adjgraph.ml]: the adjacency-set graph, as a
       functor over a set and a map (module types [SetSig], [MapSig]). These
@@ -14,21 +15,24 @@
       functor over the vertex type ([EqSig]: [t] and [equal]), which OCaml's
       [String], [Int], ... match: [Arcgraph.Make (String)]. Every query scans
       lists; use it as an oracle or for small graphs.
+    - [UGraph.Make] -> [ugraph.ml]: the undirected graph over a directed one,
+      as a functor over either of the above: [Ugraph.Make (Arcgraph.Make
+      (String))].
 
-    Extraction drops comments. src/applic/dune puts the doc comments back:
+    Extraction drops comments. src/applic/internals/dune puts the doc ones back:
     each [(** ... *)] directly above a definition in the model is copied to
     the .ml and .mli, so write it for OCaml readers too.
 
     To extract more code: [Require] it below and add an [Extraction] command
     for it, then list the new module in [extracted_modules] in ./dune and
-    copy it in src/applic/dune. *)
+    copy it in src/applic/internals/dune. *)
 
 (* dune collects the output from this directory *)
 Set Warnings "-extraction-default-directory".
 
 From Stdlib Require Extraction.
 From Stdlib Require Import ExtrOcamlBasic List.
-From Fungi.model Require AdjGraph ArcGraph.
+From Fungi.model Require AdjGraph ArcGraph UGraph.
 
 (** ** Rocq's list functions as OCaml's [List]
 
@@ -63,3 +67,4 @@ Extract Inlined Constant option_map => "Option.map".
 
 Extraction "adjgraph.ml" AdjGraph.Make.
 Extraction "arcgraph.ml" ArcGraph.Make.
+Extraction "ugraph.ml"   UGraph.Make.

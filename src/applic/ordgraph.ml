@@ -1,24 +1,31 @@
-(** The verified graph, from a vertex order alone.
+(* The interface, with the documentation, is in ordgraph.mli. *)
 
-    {!Adjgraph.Make} takes a set and a map separately, so it accepts a pair
-    built from different orders, which its proofs do not cover. {!Make_ord}
-    takes one order and builds both from it. *)
+module type S = sig
+    type elt
+    type 'w graph
 
-(** The verified adjacency-set graph over vertices [O.t]:
+    val eq_dec : elt -> elt -> bool
 
-    {[
-      module G = Ordgraph.Make_ord (String)
+    val empty         : 'w graph
+    val add_vertex    : elt -> 'w graph -> 'w graph
+    val add_edge      : elt -> elt -> 'w graph -> 'w graph
+    val add_weight    : 'w -> elt -> elt -> 'w graph -> 'w graph
+    val remove_vertex : elt -> 'w graph -> 'w graph
+    val remove_edge   : elt -> elt -> 'w graph -> 'w graph
 
-      let g = G.(empty |> add_vertex "a" |> add_vertex "b" |> add_weight 3 "a" "b")
-    ]}
+    val has_vertex    : 'w graph -> elt -> bool
+    val has_edge      : 'w graph -> elt -> elt -> bool
+    val weight_of     : 'w graph -> elt -> elt -> 'w option
 
-    It has every operation of {!Adjgraph.Make}, described there. [S] is
-    [Set.Make (O)] and [M] is [Map.Make (O)], so vertices, successors and
-    predecessors are listed in increasing order.
+    val vertices_of   : 'w graph -> elt list
+    val succs_of      : 'w graph -> elt -> elt list
+    val preds_of      : 'w graph -> elt -> elt list
+    val edges_of      : 'w graph -> (elt * elt) list
+    val wedges_of     : 'w graph -> ((elt * elt) * 'w) list
+end
 
-    The proofs assume two things of [O.compare]: it is a total order, and it
-    returns [0] only for vertices that are equal by [=]. A case-insensitive
-    [compare] on strings breaks the second. To get such a graph, convert the
-    vertices first, for example to lower case. *)
 module Make_ord (O : Set.OrderedType) =
-  Adjgraph.Make (Set.Make (O)) (Map.Make (O))
+    Adjgraph.Make (Set.Make (O)) (Map.Make (O))
+
+module Make_undirected (O : Set.OrderedType) =
+    Ugraph.Make (Make_ord (O))

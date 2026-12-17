@@ -148,3 +148,39 @@ Definition prop_remove_agree (p : nat * list (nat * nat) * list nat) : bool :=
 
 Definition check_remove_agree : Checker :=
   forAllShrink gen_removal (fun _ => []) prop_remove_agree.
+
+(** ** Removing edges *)
+
+(** Remove each of [rs] in turn. *)
+Definition ref_remove_edges (rs : list (nat * nat)) (g : Ref) : Ref :=
+  fold_left (fun g '(u, v) => gr_edge u v g) rs g.
+
+(** Like [gen_warcs], with up to 8 arcs to remove: half of them picked from
+    the graph's own, so that they are there to remove, and half at random. *)
+Definition gen_edge_removal : G (nat * list (nat * nat * nat) * list (nat * nat)) :=
+  bindGen gen_warcs (fun '(n, es) =>
+  bindGen (choose (0, 4)) (fun k =>
+  bindGen (vectorOf k (bindGen (choose (0, List.length es)) (fun i =>
+                       returnGen (fst (nth i es (0, 0, 0)))))) (fun own =>
+  bindGen (vectorOf k (bindGen (choose (0, n)) (fun u =>
+                       bindGen (choose (0, n)) (fun v =>
+                       returnGen (u, v))))) (fun others =>
+  returnGen (n, es, own ++ others))))).
+
+(** [fungi_remove_edges n arcs rs]: build an [Adjgraph] graph as
+    [fungi_wedges] does, remove the edges [rs] in turn with [remove_edge], and
+    return whether the result passes [invb], its vertices, its edges and its
+    weighted edges. *)
+Parameter fungi_remove_edges :
+  nat -> list (nat * nat * nat) -> list (nat * nat) ->
+  bool * list nat * list (nat * nat) * list (nat * nat * nat).
+
+Definition prop_remove_edges_agree
+    (p : nat * list (nat * nat * nat) * list (nat * nat)) : bool :=
+  let '(n, es, rs) := p in
+  let g := ref_remove_edges rs (ref_wbuild n es) in
+  let '(ok, vs, es', ws) := fungi_remove_edges n es rs in
+  ok && same_vset (vertices g) vs && same_set (edges g) es' && same_wset (wedges g) ws.
+
+Definition check_remove_edges_agree : Checker :=
+  forAllShrink gen_edge_removal (fun _ => []) prop_remove_edges_agree.

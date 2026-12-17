@@ -142,3 +142,28 @@ Section RemoveEquiv.
       reflexivity.
   Qed.
 End RemoveEquiv.
+
+Section RemoveEdgeEquiv.
+  Context {V G1 G2 : Type}
+          `{L1 : GraphRemoveEdgeLaws V G1} `{L2 : GraphRemoveEdgeLaws V G2}.
+
+  Lemma gequiv_gr_edge (g1 : G1) (g2 : G2) u v :
+    wf g1 -> wf g2 -> gequiv g1 g2 -> gequiv (gr_edge u v g1) (gr_edge u v g2).
+  Proof.
+    intros W1 W2 [Hv He]. split.
+    - intro x. rewrite (vertex_gr_edge g1 u v x W1), (vertex_gr_edge g2 u v x W2). apply Hv.
+    - intros x y. rewrite (edge_gr_edge g1 u v x y W1), (edge_gr_edge g2 u v x y W2), He.
+      reflexivity.
+  Qed.
+
+  (** Removing a missing edge changes nothing. *)
+  Lemma gequiv_gr_edge_missing (g : G1) u v :
+    wf g -> ~ edge g u v -> gequiv (gr_edge u v g) g.
+  Proof.
+    intros Hwf Hn. split.
+    - intro x. apply vertex_gr_edge, Hwf.
+    - intros x y. rewrite (edge_gr_edge g u v x y Hwf).
+      split; [intros [He _]; exact He |].
+      intro He. split; [exact He | intros [-> ->]; contradiction].
+  Qed.
+End RemoveEdgeEquiv.

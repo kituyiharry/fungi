@@ -68,6 +68,9 @@ val keep : 'a1 decEq -> 'a1 -> 'a1 -> bool
 (** [has_vertex g v]: whether [v] is a vertex. *)
 val has_vertex : 'a1 decEq -> ('a1, 'a2) arcgraph -> 'a1 -> bool
 
+(** [has_edge g u v]: whether [u -> v] is an edge. *)
+val has_edge : 'a1 decEq -> ('a1, 'a2) arcgraph -> 'a1 -> 'a1 -> bool
+
 (** [succs_of g u]: the successors of [u], each once; [[]] if [u] is not a
     vertex. *)
 val succs_of : 'a1 decEq -> ('a1, 'a2) arcgraph -> 'a1 -> 'a1 list
@@ -104,6 +107,15 @@ val add_weight :
 val remove_vertex :
   'a1 decEq -> 'a1 -> ('a1, 'a2) arcgraph -> ('a1, 'a2) arcgraph
 
+(** [keep_arc u v a]: whether [a] is not the arc [(u, v)]. *)
+val keep_arc : 'a1 decEq -> 'a1 -> 'a1 -> ('a1 * 'a1) -> bool
+
+(** [remove_edge u v g]: [g] without the edge [u -> v] and its weight. The
+    vertices stay, and so does [v -> u]. If there is no such edge, nothing is
+    removed. *)
+val remove_edge :
+  'a1 decEq -> 'a1 -> 'a1 -> ('a1, 'a2) arcgraph -> ('a1, 'a2) arcgraph
+
 (** The spec's [GraphOps]: vertices and successors. *)
 val ops : 'a1 decEq -> ('a1, ('a1, 'a2) arcgraph) graphOps
 
@@ -124,8 +136,9 @@ module type EqSig =
  end
 
 (** The graph over the vertex type [K.t]. Build one from [empty] with
-    [add_vertex], [add_edge], [add_weight] and [remove_vertex]. Every query
-    scans lists: use it for small graphs, or to check another graph against. *)
+    [add_vertex], [add_edge], [add_weight], [remove_vertex] and
+    [remove_edge]. Every query scans lists: use it for small graphs, or to
+    check another graph against. *)
 module Make :
  functor (K:EqSig) ->
  sig
@@ -134,6 +147,9 @@ module Make :
 
   (** The spec's [DecEq]: [eq_dec]. *)
   val deceq : K.t decEq
+
+  (** The vertices. *)
+  type elt = K.t
 
   (** A graph with edge weights of type [W]. An edge need not have a weight. *)
   type 'w graph = (K.t, 'w) arcgraph
@@ -159,8 +175,16 @@ module Make :
       If [v] is not a vertex, nothing is removed. *)
   val remove_vertex : K.t -> 'a1 graph -> 'a1 graph
 
+  (** [remove_edge u v g]: [g] without the edge [u -> v] and its weight. The
+      vertices stay, and so does [v -> u]. If there is no such edge, nothing is
+      removed. *)
+  val remove_edge : K.t -> K.t -> 'a1 graph -> 'a1 graph
+
   (** [has_vertex g v]: whether [v] is a vertex. *)
   val has_vertex : 'a1 graph -> K.t -> bool
+
+  (** [has_edge g u v]: whether [u -> v] is an edge. *)
+  val has_edge : 'a1 graph -> K.t -> K.t -> bool
 
   (** The vertices, each once. *)
   val vertices_of : 'a1 graph -> K.t list

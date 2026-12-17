@@ -6,6 +6,10 @@
 ;   fungi_shim.ml           first-order wrappers over fungi used by the extraction
 ;   qc_main.ml              test driver
 
+; Stepping through Runner.v in an editor writes its output here, where it
+; would clash with the rule below: ignore it.
+(files :standard \ qc_props.ml qc_props.mli)
+
 (rocq.extraction
  (prelude Runner)
  (extracted_modules qc_props)

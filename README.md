@@ -123,12 +123,28 @@ only an order on the vertices:
 
     let g = Net.(empty |> add_vertex "A" |> add_vertex "B" |> add_weight 2. "A" "B");;
     Net.succs_of g "A";;   (* ["B"] *)
-    Net.wgt g "A" "B";;    (* Some 2. *)
+    Net.weight_of g "A" "B";;    (* Some 2. *)
 ```
 
 The proofs assume that `compare` is a total order that returns `0` only for
 equal vertices. `Adjgraph.Make` is the same graph over a set and a map of your
-own, which must then use the same order.
+own, which must then use the same order. It also shows how the graph is
+stored, so it is possible to break one; `Ordgraph` hides that.
+
+For an undirected graph, use `Ordgraph.Make_undirected`:
+
+```ocaml
+    module Roads = Ordgraph.Make_undirected(String);;
+
+    let r = Roads.(empty |> add_vertex "A" |> add_vertex "B" |> add_weight 2. "A" "B");;
+    Roads.weight_of r "B" "A";;    (* Some 2. *)
+    Roads.neighbours_of r "B";;    (* ["A"] *)
+    Roads.edges_of r;;             (* [("A", "B")], once *)
+```
+
+It is `Ugraph.Make`, which makes an undirected graph from any of the verified
+directed ones. `Roads.to_directed r` gives the directed graph, with both arcs
+of each edge, to run the algorithms on.
 
 `examples/ordgraph/flights.ml` is a complete program, including how to run the
 algorithms above on it.

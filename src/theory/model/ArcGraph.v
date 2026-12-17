@@ -46,6 +46,10 @@ Section Ops.
   (** [has_vertex g v]: whether [v] is a vertex. *)
   Definition has_vertex g v : bool := if in_dec dec_eq v (verts g) then true else false.
 
+  (** [has_edge g u v]: whether [u -> v] is an edge. *)
+  Definition has_edge g u v : bool :=
+    has_vertex g u && existsb (fun a => eqb (fst a) u && eqb (snd a) v) (arcs g).
+
   (** [succs_of g u]: the successors of [u], each once; [[]] if [u] is not a
       vertex. *)
   Definition succs_of g u : list V :=
@@ -93,6 +97,16 @@ Section Ops.
         (filter (fun a => keep v (fst a) && keep v (snd a)) (arcs g))
         (filter (fun t => keep v (fst (fst t)) && keep v (snd (fst t))) (wts g)).
 
+  (** [keep_arc u v a]: whether [a] is not the arc [(u, v)]. *)
+  Definition keep_arc u v (a : V * V) : bool := negb (eqb (fst a) u && eqb (snd a) v).
+
+  (** [remove_edge u v g]: [g] without the edge [u -> v] and its weight. The
+      vertices stay, and so does [v -> u]. If there is no such edge, nothing is
+      removed. *)
+  Definition remove_edge u v g : arcgraph V W :=
+    mkg (verts g) (filter (keep_arc u v) (arcs g))
+        (filter (fun t => keep_arc u v (fst t)) (wts g)).
+
   (** *** The invariant *)
 
   (** Arcs join vertices, and only arcs have weights. *)
@@ -120,6 +134,7 @@ End Ops.
 }.
 #[export] Instance wcons {V W : Type} `{DecEq V} : WeightedCons V W (arcgraph V W) := add_weight.
 #[export] Instance grem  {V W : Type} `{DecEq V} : GraphRemove V (arcgraph V W)    := remove_vertex.
+#[export] Instance grem_edge {V W : Type} `{DecEq V} : GraphRemoveEdge V (arcgraph V W) := remove_edge.
 
 (** ** Proofs *)
 
@@ -182,6 +197,15 @@ Section Proofs.
 
   Lemma edge_iff g x y : edge g x y <-> In x (verts g) /\ In (x, y) (arcs g).
   Proof. unfold edge. rewrite vertex_iff, in_succs. reflexivity. Qed.
+
+  Lemma has_edge_true g u v : has_edge g u v = true <-> edge g u v.
+  Proof.
+    unfold has_edge. rewrite andb_true_iff, has_vertex_true, existsb_exists, edge_iff.
+    split; intros [Hu H]; (split; [exact Hu |]).
+    - destruct H as [[a b] [Hin Hp]]. cbn -[eqb] in Hp.
+      apply andb_true_iff in Hp as [Ha Hb]. apply eqb_true in Ha, Hb. subst. exact Hin.
+    - exists (u, v). split; [exact H |]. cbn -[eqb]. rewrite !eqb_refl. reflexivity.
+  Qed.
 
   Lemma edge_inv g x y : inv g -> edge g x y <-> In (x, y) (arcs g).
   Proof.
@@ -349,6 +373,38 @@ Section Proofs.
     apply andb_true_iff in Hp as [Ha Hb]. apply eqb_true in Ha, Hb. subst.
     apply andb_true_iff. rewrite !keep_true. auto.
   Qed.
+
+  Lemma keep_arc_true u v x y : keep_arc u v (x, y) = true <-> ~ (x = u /\ y = v).
+  Proof.
+    unfold keep_arc. cbn -[eqb].
+    rewrite negb_true_iff, <- not_true_iff_false, andb_true_iff, !eqb_true. reflexivity.
+  Qed.
+
+  Lemma inv_remove_edge u v g : inv g -> inv (remove_edge u v g).
+  Proof.
+    intros [Ha Hw]. split; cbn -[keep_arc].
+    - intros a b H. apply filter_In in H as [H _]. exact (Ha _ _ H).
+    - intros a b w H. apply filter_In in H as [H Hk].
+      apply filter_In. split; [exact (Hw _ _ _ H) | exact Hk].
+  Qed.
+
+  Lemma vertex_remove_edge u v g x : vertex (remove_edge u v g) x <-> vertex g x.
+  Proof. rewrite !vertex_iff. reflexivity. Qed.
+
+  Lemma edge_remove_edge u v g x y :
+    edge (remove_edge u v g) x y <-> edge g x y /\ ~ (x = u /\ y = v).
+  Proof.
+    rewrite !edge_iff. cbn -[keep_arc]. rewrite filter_In, keep_arc_true. tauto.
+  Qed.
+
+  Lemma wgt_remove_edge_other u v g x y :
+    ~ (x = u /\ y = v) -> wgt (remove_edge u v g) x y = wgt g x y.
+  Proof.
+    intro Hn. unfold wgt. cbn -[eqb keep_arc]. rewrite find_filter; [reflexivity |].
+    intros [[a b] c] Hp. cbn -[eqb keep_arc] in Hp |- *.
+    apply andb_true_iff in Hp as [Ha Hb]. apply eqb_true in Ha, Hb. subst.
+    apply keep_arc_true, Hn.
+  Qed.
 End Proofs.
 
 (** ** The laws *)
@@ -413,6 +469,18 @@ Proof.
   constructor. intros g v x y _ Hx Hy. exact (wgt_remove_vertex_other v g x y Hx Hy).
 Qed.
 
+#[export] Instance remove_edge_laws {V W : Type} `{DecEq V} : GraphRemoveEdgeLaws V (arcgraph V W).
+Proof.
+  constructor.
+  - intros g u v. exact (inv_remove_edge u v g).
+  - intros g u v x _. exact (vertex_remove_edge u v g x).
+  - intros g u v x y _. exact (edge_remove_edge u v g x y).
+Qed.
+
+#[export] Instance weighted_remove_edge_laws {V W : Type} `{DecEq V} :
+  WeightedRemoveEdgeLaws V W (arcgraph V W).
+Proof. constructor. intros g u v x y _ Hn. exact (wgt_remove_edge_other u v g x y Hn). Qed.
+
 (** ** For extraction: a functor over the vertex type
 
     The operations above take vertex equality as an argument ([DecEq]).
@@ -431,8 +499,9 @@ Module Type EqSig.
 End EqSig.
 
 (** The graph over the vertex type [K.t]. Build one from [empty] with
-    [add_vertex], [add_edge], [add_weight] and [remove_vertex]. Every query
-    scans lists: use it for small graphs, or to check another graph against. *)
+    [add_vertex], [add_edge], [add_weight], [remove_vertex] and
+    [remove_edge]. Every query scans lists: use it for small graphs, or to
+    check another graph against. *)
 Module Make (K : EqSig).
   (** Equality of vertices: [K.equal]. *)
   Definition eq_dec (x y : K.t) : {x = y} + {x <> y} :=
@@ -447,6 +516,8 @@ Module Make (K : EqSig).
 
   (* Each operation is the one of the same name above, at [K.t]. *)
 
+  (** The vertices. *)
+  Definition elt : Type := K.t.
   (** A graph with edge weights of type [W]. An edge need not have a weight. *)
   Definition graph (W : Type) : Type := arcgraph K.t W.
 
@@ -466,9 +537,15 @@ Module Make (K : EqSig).
   (** [remove_vertex v g]: [g] without [v] and every edge into or out of it.
       If [v] is not a vertex, nothing is removed. *)
   Definition remove_vertex {W} : K.t -> graph W -> graph W       := remove_vertex.
+  (** [remove_edge u v g]: [g] without the edge [u -> v] and its weight. The
+      vertices stay, and so does [v -> u]. If there is no such edge, nothing is
+      removed. *)
+  Definition remove_edge   {W} : K.t -> K.t -> graph W -> graph W := remove_edge.
 
   (** [has_vertex g v]: whether [v] is a vertex. *)
   Definition has_vertex {W} (g : graph W) (v : K.t) : bool       := has_vertex g v.
+  (** [has_edge g u v]: whether [u -> v] is an edge. *)
+  Definition has_edge   {W} (g : graph W) (u v : K.t) : bool     := has_edge g u v.
   (** The vertices, each once. *)
   Definition vertices_of{W} (g : graph W) : list K.t             := vertices g.
   (** [succs_of g u]: the successors of [u], each once; [[]] if [u] is not a
@@ -486,4 +563,28 @@ Module Make (K : EqSig).
   (** The weighted edges [((u, v), w)], in the order of [edges_of]. Edges
       without a weight are left out. *)
   Definition wedges_of  {W} (g : graph W) : list (K.t * K.t * W) := wedges g.
+
+  (** *** The laws again, at [K.t]
+
+      With these, [Make K] is a [DirectedSig] (UGraph.v), so it has an
+      undirected counterpart. *)
+
+  Definition inv {W} (g : graph W) : Prop := inv g.
+
+  Lemma has_vertex_spec {W} (g : graph W) v : has_vertex g v = true <-> vertex g v.
+  Proof. rewrite vertex_iff. apply has_vertex_true. Qed.
+
+  Lemma has_edge_spec {W} (g : graph W) u v : has_edge g u v = true <-> edge g u v.
+  Proof. apply has_edge_true. Qed.
+
+  Definition laws {W} : GraphLaws K.t (arcgraph K.t W)                      := laws.
+  Definition weighted_laws {W} : WeightedLaws K.t W (arcgraph K.t W)        := weighted_laws.
+  Definition cons_laws {W} : GraphConsLaws K.t (arcgraph K.t W)             := cons_laws.
+  Definition weighted_cons_laws {W} : WeightedConsLaws K.t W (arcgraph K.t W) := weighted_cons_laws.
+  Definition remove_laws {W} : GraphRemoveLaws K.t (arcgraph K.t W)         := remove_laws.
+  Definition weighted_remove_laws {W} : WeightedRemoveLaws K.t W (arcgraph K.t W) :=
+    weighted_remove_laws.
+  Definition remove_edge_laws {W} : GraphRemoveEdgeLaws K.t (arcgraph K.t W) := remove_edge_laws.
+  Definition weighted_remove_edge_laws {W} : WeightedRemoveEdgeLaws K.t W (arcgraph K.t W) :=
+    weighted_remove_edge_laws.
 End Make.

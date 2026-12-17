@@ -1,5 +1,6 @@
 ; extract_docs copies the Rocq models' doc comments into the OCaml
-; files extracted from them; see ../src/applic/dune.
+; files extracted from them; see
+; ../src/applic/internals/dune.
 
 (executable
  (name extract_docs))

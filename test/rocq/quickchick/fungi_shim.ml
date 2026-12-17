@@ -20,3 +20,8 @@ let remove n arcs rs =
   let g = List.fold_left (fun g (u, v) -> G.add_edge u v g) (vertices n) arcs in
   let g = List.fold_left (fun g v -> G.remove_vertex v g) g rs in
   ((G.invb g, G.vertices_of g), G.edges_of g)
+
+let remove_edges n arcs rs =
+  let g = List.fold_left (fun g ((u, v), w) -> G.add_weight w u v g) (vertices n) arcs in
+  let g = List.fold_left (fun g (u, v) -> G.remove_edge u v g) g rs in
+  (((G.invb g, G.vertices_of g), G.edges_of g), G.wedges_of g)

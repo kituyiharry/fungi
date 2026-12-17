@@ -13,6 +13,9 @@
    a comment: extraction renames one of the two, and no comment is better than
    the wrong one.
 
+   In an interface, the types that extraction leaves behind for erased proofs
+   are kept out of odoc's output, between two [(**/**)].
+
    Only lines holding comments are added; the code is never changed. Fields of
    a record that extracts to an OCaml record type get no comment of their own:
    describe them in the record's. *)
@@ -387,6 +390,27 @@ let document find lines =
   in
   go [] "" None lines
 
+(* [type __ = Obj.t] and [type 'a sig0 = 'a] stand for erased proofs. They mean
+   nothing to a reader, and nothing else in an interface mentions them. *)
+let leftover line =
+  match declared None line with
+  | Some (`Item ("__" | "sig0")) -> true
+  | _ -> false
+
+(* Puts each run of leftovers between two [(**/**)]. *)
+let rec hide = function
+  | line :: rest when leftover line ->
+      (* the lines up to the next item: blank, indented, or more leftovers *)
+      let rec split block = function
+        | l :: rest when is_blank l || is_space l.[0] || leftover l -> split (l :: block) rest
+        | rest -> (block, rest)
+      in
+      let block, rest = split [ line ] rest in
+      let rec drop_blank = function l :: ls when is_blank l -> drop_blank ls | ls -> ls in
+      [ "(**/**)"; "" ] @ List.rev (drop_blank block) @ [ ""; "(**/**)"; "" ] @ hide rest
+  | line :: rest -> line :: hide rest
+  | [] -> []
+
 let () =
   match List.tl (Array.to_list Sys.argv) with
   | file :: (_ :: _ as sources) ->
@@ -400,7 +424,9 @@ let () =
       let model = List.nth sources (List.length sources - 1) in
       Option.iter (fun d -> print_string ("\n" ^ comment "" d ^ "\n")) (opening model);
       let lines = String.split_on_char '\n' (read_file file) in
-      print_string (String.concat "\n" (document find lines))
+      let lines = document find lines in
+      let lines = if Filename.check_suffix file ".ml" then lines else hide lines in
+      print_string (String.concat "\n" lines)
   | _ ->
       prerr_endline "usage: extract_docs FILE.ml[i] SOURCE.v ...";
       exit 2

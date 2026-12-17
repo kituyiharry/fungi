@@ -114,6 +114,24 @@ Example re_add_2 : vertex (gc_vertex 2 (gr_vertex 2 adj_diamond)) 2 /\
                    ~ edge (gc_vertex 2 (gr_vertex 2 adj_diamond)) 1 2.
 Proof. split; [solve_in | rewrite <- in_edges; solve_not_in]. Qed.
 
+(** Removing the edge [1 -> 2] leaves [2] and its other edge. *)
+Example remove_edge_1_2 :
+  edges (gr_edge 1 2 adj_diamond) = [(2, 4); (1, 3); (3, 4)] /\
+  vertex (gr_edge 1 2 adj_diamond) 2.
+Proof. split; [vm_compute; reflexivity | solve_in]. Qed.
+
+(** An edge has a direction: [2 -> 1] is not there to remove
+    ([gequiv_gr_edge_missing]). *)
+Example remove_edge_2_1 : gequiv (gr_edge 2 1 adj_diamond) adj_diamond.
+Proof.
+  apply gequiv_gr_edge_missing; [exact wf_adj_diamond |].
+  rewrite <- in_edges. solve_not_in.
+Qed.
+
+(** Both models agree on it ([gequiv_gr_edge]). *)
+Example remove_edge_equiv : gequiv (gr_edge 1 2 arc_diamond) (gr_edge 1 2 adj_diamond).
+Proof. apply gequiv_gr_edge; [exact wf_arc_diamond | exact wf_adj_diamond | exact diamond_equiv]. Qed.
+
 (** ** Weights *)
 
 Definition road : Adj :=
@@ -124,6 +142,11 @@ Example road_edge   : edge road 1 2.                 Proof. apply in_edges. solv
 Example road_weight : weight road 1 2 = Some 7.      Proof. vm_compute. reflexivity. Qed.
 Example road_back   : weight road 2 1 = None.        Proof. vm_compute. reflexivity. Qed.
 Example road_wedges : wedges road = [(1, 2, 7)].     Proof. vm_compute. reflexivity. Qed.
+
+(** An edge's weight goes with it: added again, the edge has none. *)
+Example road_re_add :
+  edge (gc_edge 1 2 (gr_edge 1 2 road)) 1 2 /\ weight (gc_edge 1 2 (gr_edge 1 2 road)) 1 2 = None.
+Proof. split; [apply in_edges; solve_in | vm_compute; reflexivity]. Qed.
 
 (** ** Theorems for every lawful representation
 
@@ -224,3 +247,8 @@ Proof. intro He. split; [exact (edge_sym roads u v I He) | exact (weight_sym roa
 Example roads_remove_2 : edges (gr_vertex 2 roads) = [] /\ vertices (gr_vertex 2 roads) = [3; 1].
 Proof. split; vm_compute; reflexivity. Qed.
 
+(** Removing a road takes both of its arcs, and leaves the other road alone. *)
+Example roads_remove_road :
+  wedges (uremove_edge 2 1 roads) = [(2, 3, 9); (3, 2, 9)] /\
+  vertex (uremove_edge 2 1 roads) 1.
+Proof. split; [vm_compute; reflexivity | solve_in]. Qed.

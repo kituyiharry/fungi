@@ -83,3 +83,19 @@ Class GraphRemoveLaws (V G : Type) `{GraphOps V G} `{GraphWf G} `{GraphRemove V 
   edge_gr_vertex   : forall (g : G) v x y, wf g -> edge (gr_vertex v g) x y <->
                         edge g x y /\ x <> v /\ y <> v
 }.
+
+(** Removing edges: [gr_edge u v g] removes the edge [u -> v], and only that
+    direction; the vertices stay. Removing a missing edge changes nothing.
+    Kept apart from [GraphRemove] so that a representation can have either. *)
+Class GraphRemoveEdge (V G : Type) := gr_edge : V -> V -> G -> G.
+#[global] Hint Mode GraphRemoveEdge - + : typeclass_instances.
+
+(** Removal preserves well-formedness, and removes exactly one edge. *)
+Class GraphRemoveEdgeLaws (V G : Type) `{GraphOps V G} `{GraphWf G} `{GraphRemoveEdge V G} : Prop := {
+
+  wf_gr_edge     : forall (g : G) u v,     wf g -> wf (gr_edge u v g);
+
+  vertex_gr_edge : forall (g : G) u v x,   wf g -> vertex (gr_edge u v g) x <-> vertex g x;
+  edge_gr_edge   : forall (g : G) u v x y, wf g -> edge (gr_edge u v g) x y <->
+                      edge g x y /\ ~ (x = u /\ y = v)
+}.

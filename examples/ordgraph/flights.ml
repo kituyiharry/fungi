@@ -39,7 +39,7 @@ module View = struct
     let fold_vertices f g acc = fold f (Net.vertices_of g) acc
     let fold_succs f u g acc  = fold f (Net.succs_of g u) acc
     let fold_preds f v g acc  = fold f (Net.preds_of g v) acc
-    let weight u v g          = Net.wgt g u v
+    let weight u v g          = Net.weight_of g u v
 end
 
 module G = Graph.MakeGraph (struct

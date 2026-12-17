@@ -113,6 +113,16 @@ Proof. split; [apply in_edges; solve_in | rewrite <- in_edges; solve_not_in]. Qe
 Example gc_edge_breaks_undirected : ~ undirected pair_12.
 Proof. intro Hs. destruct pair_12_edge as [He Hn]. exact (Hn (Hs _ _ He)). Qed.
 
+(** Nor does [gr_edge]: it removes one arc of the pair. [gr_uedge] removes
+    both. *)
+Example gr_edge_breaks_undirected :
+  undirected adj_triangle /\ ~ undirected (gr_edge 1 2 adj_triangle).
+Proof.
+  split; [exact adj_triangle_undirected |]. intro Hs.
+  assert (He : edge (gr_edge 1 2 adj_triangle) 2 1) by (apply in_edges; solve_in).
+  apply Hs, in_edges in He. revert He. solve_not_in.
+Qed.
+
 (** So the directed models are not [Undirected]: a well-formed graph of
     theirs can have a one-way edge. *)
 Example adj_not_undirected : ~ Undirected nat Adj.

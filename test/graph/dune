@@ -1,6 +1,7 @@
 ; The adjacency-set graph (Graph): operations, algorithms, serialization,
 ; and the algorithms over another representation (view_tests); and the
-; verified graph built from a vertex order (ordgraph_tests)
+; verified graph built from a vertex order (ordgraph_tests) and the
+; undirected ones (ugraph_tests)
 
 (test
  (name graph_tests)
@@ -26,3 +27,8 @@
  (name ordgraph_tests)
  (libraries fungi alcotest qcheck-core qcheck-alcotest)
  (modules ordgraph_tests))
+
+(test
+ (name ugraph_tests)
+ (libraries fungi alcotest qcheck-core qcheck-alcotest)
+ (modules ugraph_tests))

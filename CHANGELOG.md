@@ -60,15 +60,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `add_weight`, `remove_vertex`, `vertices_of`, `edges_of`, `weight_of`, ...).
   Every query scans lists, so it suits oracles and small graphs.
   `ListImpl.NatArcGraph` instantiates it in Rocq.
+- **`Ugraph.Make`: verified undirected graphs, extracted.** One functor
+  (`src/theory/model/UGraph.v`) makes an undirected graph from any of the
+  directed ones (`Adjgraph.Make`, `Arcgraph.Make`, `Ordgraph.Make_ord`),
+  with its laws proved once for all of them. `Ordgraph.Make_undirected
+  (String)` is the short way to one. Its type is abstract, so a directed
+  graph can't be passed for an undirected one; `to_directed` goes the other
+  way. `edges_of` lists each edge once (`uedges` in `GraphUndirected.v`).
+  `Adjgraph` and `Arcgraph` gain what the functor asks for: `elt`,
+  `weight_of` and `has_edge`.
+- **Edge removal.** Spec: `GraphRemoveEdge` / `GraphRemoveEdgeLaws`
+  (`gr_edge`: removal preserves `wf`, keeps the vertices, and drops exactly
+  the edge given) in `GraphCons.v`, and `WeightedRemoveEdgeLaws` (the other
+  edges keep their weights) with `weight_gr_edge_removed` in
+  `GraphWeight.v`; `gequiv_gr_edge` shows that it respects equivalence. Both
+  models implement it, as `remove_edge` in `Adjgraph`, `Arcgraph` and
+  `Ordgraph`. Unlike `Graph.remove_edge`, it removes the edge's weight too.
+  For undirected graphs, `gr_uedge` and `uremove_edge` remove both arcs. A
+  QuickChick test checks it against the spec.
 - **`Ordgraph.Make_ord`: the verified graph from a vertex order.**
   `Ordgraph.Make_ord (String)` is `Adjgraph.Make` with its set and its map
-  both built from one `compare`, so they can't use different orders.
+  both built from one `compare`, so they can't use different orders. Its
+  type is abstract and it offers only the operations that keep a graph well
+  formed, where `Adjgraph.Make` also shows its internal steps.
   `test/graph/ordgraph_tests.ml` checks it against `Arcgraph`;
   `examples/ordgraph/flights.ml` is an example, which also runs the
   library's algorithms on it.
 - **Docs in the extracted files.** Extraction drops comments, so the build
   now copies the models' doc comments into `adjgraph.ml(i)` and
-  `arcgraph.ml(i)` (`scripts/extract_docs.ml`, run by `src/applic/dune`),
+  `arcgraph.ml(i)` (`scripts/extract_docs.ml`, run by
+  `src/applic/internals/dune`, where the extracted files now live),
   where editors and odoc show them. Each `(** ... *)` directly above a definition,
   module or record field goes above the item of the same module path. Every
   item of the two models now has a comment.

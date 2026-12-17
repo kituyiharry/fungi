@@ -20,7 +20,7 @@ Import ListNotations.
 
 From Fungi.spec  Require Import Graph GraphEquiv GraphUndirected.
 From Fungi.model Require Import AdjGraph.
-From Fungi.model Require        ArcGraph.
+From Fungi.model Require        ArcGraph UGraph.
 
 (** The list implementations need decidable equality on elements. *)
 Module Type Key.
@@ -172,6 +172,11 @@ Module NatEq <: ArcGraph.EqSig.
 End NatEq.
 
 Module NatArcGraph := ArcGraph.Make NatEq.
+
+(** The undirected graph over each ([UGraph.Make], which is extracted): both
+    models are a [DirectedSig]. *)
+Module NatUndirected    := UGraph.Make NatGraph.
+Module NatArcUndirected := UGraph.Make NatArcGraph.
 
 (** The two models agree: the same construction script builds equivalent
     graphs with each, by [gequiv_gc_run]. *)

@@ -87,9 +87,9 @@ End MapSig.
 (** ** The representation *)
 
 (** The graph over a set [S] of vertices and a map [M] from them. Build one
-    from [empty] with [add_vertex], [add_edge], [add_weight] and
-    [remove_vertex]; these keep the invariant [inv], so every graph built
-    this way satisfies the spec's laws, as proved in the Rocq model.
+    from [empty] with [add_vertex], [add_edge], [add_weight],
+    [remove_vertex] and [remove_edge]; these keep the invariant [inv], so
+    every graph built this way satisfies the spec's laws, as proved in the Rocq model.
 
     [S] and [M] must agree on which vertices are equal. In Rocq they always
     do: [SetSig] and [MapSig] both specify their operations by [=]. OCaml
@@ -227,8 +227,8 @@ Module Make (S : SetSig) (M : MapSig with Definition key := S.elt).
     (** *** Removal *)
 
     (** [del_out v g u] takes [v] out of [u]'s successors, with the weight of
-        [u -> v]. This is a step of [unlink], and breaks the invariant on its
-        own. *)
+        [u -> v]. This is a step of [unlink] and [remove_edge], and breaks the
+        invariant on its own. *)
     Definition del_out v g u : graph W :=
       match M.find_opt u g with
       | Some a => M.add u (mkadj (inc a) (S.remove v (out a)) (M.remove v (edg a))) g
@@ -236,7 +236,7 @@ Module Make (S : SetSig) (M : MapSig with Definition key := S.elt).
       end.
 
     (** [del_in v g x] takes [v] out of [x]'s predecessors. This is a step of
-        [unlink], and breaks the invariant on its own. *)
+        [unlink] and [remove_edge], and breaks the invariant on its own. *)
     Definition del_in v g x : graph W :=
       match M.find_opt x g with
       | Some b => M.add x (mkadj (S.remove v (inc b)) (out b) (edg b)) g
@@ -256,6 +256,11 @@ Module Make (S : SetSig) (M : MapSig with Definition key := S.elt).
     Definition remove_vertex v g : graph W :=
       if has_vertex g v then M.remove v (unlink v g) else g.
 
+    (** [remove_edge u v g]: [g] without the edge [u -> v] and its weight. The
+        vertices stay, and so does [v -> u]. If there is no such edge, nothing
+        is removed. Only [u] and [v] are updated. *)
+    Definition remove_edge u v g : graph W := del_in u (del_out v g u) v.
+
     (** *** The invariant *)
 
     (** [v] is a successor of [u] iff [u] is a predecessor of [v], and only
@@ -272,8 +277,8 @@ Module Make (S : SetSig) (M : MapSig with Definition key := S.elt).
 
     (** Whether the graph satisfies the invariant: successors and predecessors
         agree, and only edges have weights. It is [true] of every graph built
-        from [empty] with [add_vertex], [add_edge], [add_weight] and
-        [remove_vertex]. *)
+        from [empty] with [add_vertex], [add_edge], [add_weight],
+        [remove_vertex] and [remove_edge]. *)
     Definition invb g : bool :=
       forallb (fun u =>
         forallb (fun v => S.mem u (ins g v)) (S.elements (outs g u))
@@ -304,6 +309,8 @@ Module Make (S : SetSig) (M : MapSig with Definition key := S.elt).
   #[export] Instance wcons {W : Type} : WeightedCons S.elt W (graph W) := add_weight.
   (** The spec's [GraphRemove]: [remove_vertex]. *)
   #[export] Instance grem  {W : Type} : GraphRemove  S.elt (graph W)   := remove_vertex.
+  (** The spec's [GraphRemoveEdge]: [remove_edge]. *)
+  #[export] Instance grem_edge {W : Type} : GraphRemoveEdge S.elt (graph W) := remove_edge.
   (** The spec's [DecEq]: [eq_dec]. *)
   #[export] Instance deceq : DecEq S.elt := eq_dec.
 
@@ -986,6 +993,39 @@ Module Make (S : SetSig) (M : MapSig with Definition key := S.elt).
       - rewrite (Hio x v). intuition.
       - intuition.
     Qed.
+
+    (** *** [remove_edge] *)
+
+    Lemma has_vertex_remove_edge u v g x : has_vertex (remove_edge u v g) x = has_vertex g x.
+    Proof. unfold remove_edge. rewrite has_vertex_del_in. apply has_vertex_del_out. Qed.
+
+    Lemma mem_outs_remove_edge u v g x y :
+      S.mem y (outs (remove_edge u v g) x) = true <->
+      S.mem y (outs g x) = true /\ ~ (x = u /\ y = v).
+    Proof. unfold remove_edge. rewrite outs_del_in. apply mem_outs_del_out. Qed.
+
+    Lemma mem_ins_remove_edge u v g x y :
+      S.mem y (ins (remove_edge u v g) x) = true <->
+      S.mem y (ins g x) = true /\ ~ (x = v /\ y = u).
+    Proof. unfold remove_edge. rewrite mem_ins_del_in, ins_del_out. reflexivity. Qed.
+
+    Lemma wgt_remove_edge_same u v g : wgt (remove_edge u v g) u v = None.
+    Proof. unfold remove_edge. rewrite wgt_del_in. apply wgt_del_out_same. Qed.
+
+    Lemma wgt_remove_edge_other u v g x y :
+      ~ (x = u /\ y = v) -> wgt (remove_edge u v g) x y = wgt g x y.
+    Proof. unfold remove_edge. rewrite wgt_del_in. apply wgt_del_out_other. Qed.
+
+    Lemma inv_remove_edge u v g : inv g -> inv (remove_edge u v g).
+    Proof.
+      intros [Hio Hw]. split.
+      - intros x y. rewrite mem_outs_remove_edge, mem_ins_remove_edge, (Hio x y). tauto.
+      - intros x y w' H. apply mem_outs_remove_edge.
+        destruct (eq_dec x u) as [-> | Hx]; [destruct (eq_dec y v) as [-> | Hy] |].
+        + rewrite wgt_remove_edge_same in H. discriminate.
+        + rewrite wgt_remove_edge_other in H by tauto. split; [exact (Hw _ _ _ H) | tauto].
+        + rewrite wgt_remove_edge_other in H by tauto. split; [exact (Hw _ _ _ H) | tauto].
+    Qed.
   End Proofs.
 
   (** ** The laws *)
@@ -1054,7 +1094,30 @@ Module Make (S : SetSig) (M : MapSig with Definition key := S.elt).
     constructor. intros g v x y _ Hx Hy. exact (wgt_remove_vertex_other v g x y Hx Hy).
   Qed.
 
-  (** ** For extraction: the spec's operations at this representation *)
+  #[export] Instance remove_edge_laws {W : Type} : GraphRemoveEdgeLaws S.elt (graph W).
+  Proof.
+    constructor.
+    - intros g u v. exact (inv_remove_edge u v g).
+    - intros g u v x _. change (vertex (remove_edge u v g) x <-> vertex g x).
+      rewrite !vertex_iff, has_vertex_remove_edge. reflexivity.
+    - intros g u v x y _. change (edge (remove_edge u v g) x y <-> edge g x y /\ ~ (x = u /\ y = v)).
+      rewrite !edge_iff. apply mem_outs_remove_edge.
+  Qed.
+
+  #[export] Instance weighted_remove_edge_laws {W : Type} :
+    WeightedRemoveEdgeLaws S.elt W (graph W).
+  Proof. constructor. intros g u v x y _ Hn. exact (wgt_remove_edge_other u v g x y Hn). Qed.
+
+  (** ** For extraction: the spec's operations at this representation
+
+      With these, [Make S M] is a [DirectedSig] (UGraph.v), so it has an
+      undirected counterpart. *)
+
+  (** The vertices. *)
+  Definition elt : Type := S.elt.
+  (** [weight_of g u v]: the weight of the edge [u -> v]; [None] if it has no
+      weight or there is no such edge. The same as [wgt]. *)
+  Definition weight_of {W} (g : graph W) (u v : S.elt) : option W := weight g u v.
 
   (** The vertices, each once, in the order of [M.bindings]. *)
   Definition vertices_of {W} (g : graph W) : list S.elt := vertices g.

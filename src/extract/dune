@@ -1,13 +1,17 @@
 ; Bridge from the Rocq theory (../theory) to OCaml.
 ;
-; Extract.v runs extraction here; ../applic/dune copies the generated
-; adjgraph.ml(i) and arcgraph.ml(i) into the main library, where they are
-; the modules Fungi.Adjgraph and Fungi.Arcgraph. Building fungi therefore needs Rocq.
+; Extract.v runs extraction here; ../applic/internals/dune copies the generated
+; adjgraph.ml(i), arcgraph.ml(i) and ugraph.ml(i) into the main library, as
+; the modules Fungi.Adjgraph, Fungi.Arcgraph and Fungi.Ugraph. Building fungi therefore needs Rocq.
 ;
 ; Keep this directory free of OCaml stanzas: rocq.extraction binds the whole
 ; directory tree.
 
+; Stepping through Extract.v in an editor writes its output here, where it
+; would clash with the rule below: ignore it.
+(files :standard \ *.ml *.mli)
+
 (rocq.extraction
  (prelude Extract)
- (extracted_modules adjgraph arcgraph)
+ (extracted_modules adjgraph arcgraph ugraph)
  (theories Stdlib Fungi))

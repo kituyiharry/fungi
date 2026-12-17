@@ -111,3 +111,23 @@ Proof.
   apply edge_gr_vertex in Hw; [| exact Hwf]. destruct Hw as (_ & Hx & Hy).
   destruct Hxy; contradiction.
 Qed.
+
+(** Removing an edge keeps every other weight. The removed edge loses its own:
+    see [weight_gr_edge_removed]. *)
+Class WeightedRemoveEdgeLaws (V W G : Type) `{GraphOps V G} `{GraphWf G} `{Weighted V W G}
+      `{GraphRemoveEdge V G} : Prop := {
+  weight_gr_edge : forall (g : G) u v x y, wf g -> ~ (x = u /\ y = v) ->
+                      weight (gr_edge u v g) x y = weight g x y
+}.
+
+(** The removed edge has no weight, so adding it again does not bring the old
+    one back. *)
+Lemma weight_gr_edge_removed {V W G : Type} `{WeightedLaws V W G} `{GraphRemoveEdge V G}
+      `{!GraphRemoveEdgeLaws V G} (g : G) u v :
+  wf g -> weight (gr_edge u v g) u v = None.
+Proof.
+  intro Hwf. destruct (weight (gr_edge u v g) u v) as [w|] eqn:Hw; [| reflexivity].
+  exfalso. apply weight_edge in Hw; [| apply wf_gr_edge, Hwf].
+  apply edge_gr_edge in Hw; [| exact Hwf]. destruct Hw as [_ Hn].
+  apply Hn. split; reflexivity.
+Qed.

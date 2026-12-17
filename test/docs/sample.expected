@@ -7,6 +7,15 @@
       verbatim { text }
     v} *)
 
+(**/**)
+
+type __ = Obj.t
+
+type 'a sig0 = 'a
+  (* singleton inductive, whose constructor was exist *)
+
+(**/**)
+
 val twice : int
 
 (** From the spec. *)

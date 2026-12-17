@@ -11,16 +11,20 @@
     - [gc_uedge] / [gc_uweight]: undirected constructions, defined from
       [gc_edge] / [gc_weight] for every representation, with laws (proved
       from the directed ones) that they keep a graph undirected;
+    - [gr_uedge]: undirected edge removal, from [gr_edge] in the same way;
     - [ugc_run]: undirected construction scripts;
+    - [uedges]: the edges, each listed once rather than as two arcs;
     - [ugraph G]: the undirected graphs of a lawful representation [G], a
-      representation of its own, and an instance of [Undirected].
+      representation of its own, and an instance of [Undirected]. UGraph.v
+      (src/theory/model) makes a module of it, for extraction.
 
     Undirected construction has laws of its own: [gc_uedge] adds two arcs,
     so it does not satisfy [edge_gc_edge], and [ugraph G] is deliberately
     not an instance of [GraphCons]: theorems about directed construction
-    must not apply to it. *)
+    must not apply to it. Nor, for the same reason, of [GraphRemoveEdge]. *)
 
 From Stdlib Require Import List Setoid.
+From Stdlib Require FinFun.
 Import ListNotations.
 From Fungi.spec Require Export Graph GraphCons GraphWeight GraphEquiv.
 
@@ -120,6 +124,39 @@ Section URemoveLaws.
   Qed.
 End URemoveLaws.
 
+(** Removes the undirected edge [u - v]: both arcs. *)
+Definition gr_uedge {V G : Type} `{GraphRemoveEdge V G} (u v : V) (g : G) : G :=
+  gr_edge v u (gr_edge u v g).
+
+Section URemoveEdgeLaws.
+  Context {V G : Type} `{GraphRemoveEdgeLaws V G}.
+
+  Lemma wf_gr_uedge (g : G) u v : wf g -> wf (gr_uedge u v g).
+  Proof. intro Hwf. apply wf_gr_edge, wf_gr_edge, Hwf. Qed.
+
+  Lemma vertex_gr_uedge (g : G) u v x : wf g -> vertex (gr_uedge u v g) x <-> vertex g x.
+  Proof.
+    intro Hwf. unfold gr_uedge.
+    rewrite (vertex_gr_edge _ v u x (wf_gr_edge _ u v Hwf)). apply vertex_gr_edge, Hwf.
+  Qed.
+
+  Lemma edge_gr_uedge (g : G) u v x y : wf g ->
+    edge (gr_uedge u v g) x y <-> edge g x y /\ ~ (x = u /\ y = v \/ x = v /\ y = u).
+  Proof.
+    intro Hwf. unfold gr_uedge.
+    rewrite (edge_gr_edge _ v u x y (wf_gr_edge _ u v Hwf)), (edge_gr_edge _ u v x y Hwf).
+    tauto.
+  Qed.
+
+  (** [gr_edge] alone breaks symmetry: see Counterexamples.v. *)
+  Lemma undirected_gr_uedge (g : G) u v : wf g -> undirected g -> undirected (gr_uedge u v g).
+  Proof.
+    intros Hwf Hs x y He. apply (edge_gr_uedge _ u v _ _ Hwf) in He.
+    apply (edge_gr_uedge _ u v _ _ Hwf). destruct He as [He Hn].
+    split; [apply Hs, He | tauto].
+  Qed.
+End URemoveEdgeLaws.
+
 Section UPreds.
   Context {V G : Type} `{PredLaws V G}.
 
@@ -197,9 +234,10 @@ Qed.
 Section UWeightLaws.
   Context {V W G : Type} {dec : DecEq V}
           `{GraphOps V G} `{GraphWf G} `{Weighted V W G}
-          `{GraphCons V G} `{WeightedCons V W G} `{GraphRemove V G}
+          `{GraphCons V G} `{WeightedCons V W G} `{GraphRemove V G} `{GraphRemoveEdge V G}
           `{!WeightedLaws V W G} `{!GraphConsLaws V G} `{!WeightedConsLaws V W G}
-          `{!GraphRemoveLaws V G} `{!WeightedRemoveLaws V W G}.
+          `{!GraphRemoveLaws V G} `{!WeightedRemoveLaws V W G}
+          `{!GraphRemoveEdgeLaws V G} `{!WeightedRemoveEdgeLaws V W G}.
 
   Lemma vertex_gc_uweight (g : G) w u v x : wf g -> vertex (gc_uweight w u v g) x <-> vertex g x.
   Proof.
@@ -320,22 +358,170 @@ Section UWeightLaws.
       reflexivity.
     - rewrite (weight_gr_vertex g v x y Hwf Nx Ny), (weight_gr_vertex g v y x Hwf Ny Nx). apply Hws.
   Qed.
+
+  (** Both arcs lose their weight, and every other weight is kept. *)
+  Lemma weight_gr_uedge_removed (g : G) u v x y :
+    wf g -> x = u /\ y = v \/ x = v /\ y = u -> weight (gr_uedge u v g) x y = None.
+  Proof.
+    intros Hwf Hxy. destruct (weight (gr_uedge u v g) x y) as [w|] eqn:Hw; [| reflexivity].
+    exfalso. apply weight_edge in Hw; [| apply wf_gr_uedge, Hwf].
+    apply (edge_gr_uedge _ u v _ _ Hwf) in Hw. exact (proj2 Hw Hxy).
+  Qed.
+
+  Lemma weight_gr_uedge (g : G) u v x y :
+    wf g -> ~ (x = u /\ y = v \/ x = v /\ y = u) ->
+    weight (gr_uedge u v g) x y = weight g x y.
+  Proof.
+    intros Hwf Hn. unfold gr_uedge.
+    rewrite (weight_gr_edge _ v u x y (wf_gr_edge _ u v Hwf)) by tauto.
+    apply weight_gr_edge; [exact Hwf | tauto].
+  Qed.
+
+  Lemma wundirected_gr_uedge (g : G) u v :
+    wf g -> wundirected g -> wundirected (gr_uedge u v g).
+  Proof.
+    intros Hwf [Hs Hws]. split; [apply undirected_gr_uedge; assumption |].
+    intros x y.
+    assert (D : {x = u /\ y = v \/ x = v /\ y = u} + {~ (x = u /\ y = v \/ x = v /\ y = u)}).
+    { destruct (dec_eq x u), (dec_eq y v), (dec_eq x v), (dec_eq y u);
+        first [left; tauto | right; tauto]. }
+    destruct D as [Hh | Hn].
+    - rewrite (weight_gr_uedge_removed g u v x y Hwf Hh),
+              (weight_gr_uedge_removed g u v y x Hwf) by tauto.
+      reflexivity.
+    - rewrite (weight_gr_uedge g u v x y Hwf Hn), (weight_gr_uedge g u v y x Hwf) by tauto.
+      apply Hws.
+  Qed.
 End UWeightLaws.
+
+(** ** Listing each undirected edge once
+
+    [edges] lists both arcs of every edge. [uedges] lists one: it takes the
+    vertices in turn, lists the edges at each, and removes it, so that none
+    of them is listed again from its other end. *)
+
+Fixpoint uedges_from {V G : Type} `{GraphOps V G} `{GraphRemove V G} (vs : list V) (g : G)
+  : list (V * V) :=
+  match vs with
+  | []      => []
+  | u :: vs => map (fun v => (u, v)) (succs g u) ++ uedges_from vs (gr_vertex u g)
+  end.
+
+Definition uedges {V G : Type} `{GraphOps V G} `{GraphRemove V G} (g : G) : list (V * V) :=
+  uedges_from (vertices g) g.
+
+Section UEdges.
+  Context {V G : Type} {dec : DecEq V} `{GraphOps V G} `{GraphWf G} `{GraphRemove V G}
+          `{!GraphLaws V G} `{!GraphRemoveLaws V G}.
+
+  (** [vs] lists the vertices of [g], each once. *)
+  Definition covers (g : G) (vs : list V) : Prop := NoDup vs /\ forall x, vertex g x <-> In x vs.
+
+  Lemma covers_vertices (g : G) : wf g -> covers g (vertices g).
+  Proof. intro Hwf. split; [exact (vertices_nodup g Hwf) | intro x; reflexivity]. Qed.
+
+  Lemma covers_step (g : G) u vs : wf g -> covers g (u :: vs) -> covers (gr_vertex u g) vs.
+  Proof.
+    intros Hwf [Hn Hv]. apply NoDup_cons_iff in Hn as [Hu Hn]. split; [exact Hn |].
+    intro x. rewrite (vertex_gr_vertex g u x Hwf), Hv. cbn. split.
+    - intros [[E | Hin] Hx]; [congruence | exact Hin].
+    - intro Hin. split; [right; exact Hin | intros ->; contradiction].
+  Qed.
+
+  (** The edges listed at [u], while [u] is still there. *)
+  Lemma in_uedges_at (g : G) u vs x y : covers g (u :: vs) ->
+    In (x, y) (map (fun v => (u, v)) (succs g u)) <-> x = u /\ edge g u y.
+  Proof.
+    intros [_ Hv]. rewrite in_map_iff. split.
+    - intros [b [E Hb]]. injection E as <- <-. split; [reflexivity |].
+      split; [apply Hv; left; reflexivity | exact Hb].
+    - intros [-> [_ Hy]]. exists y. split; [reflexivity | exact Hy].
+  Qed.
+
+  Lemma in_uedges_from vs : forall (g : G) x y, wf g -> undirected g -> covers g vs ->
+    edge g x y <-> In (x, y) (uedges_from vs g) \/ In (y, x) (uedges_from vs g).
+  Proof.
+    induction vs as [| u vs IH]; intros g x y Hwf Hs Hc.
+    - cbn. split; [intros [Hx _]; apply Hc in Hx; destruct Hx | tauto].
+    - pose proof (IH (gr_vertex u g) x y (wf_gr_vertex g u Hwf)
+                     (undirected_gr_vertex g u Hwf Hs) (covers_step g u vs Hwf Hc)) as E.
+      rewrite (edge_gr_vertex g u x y Hwf) in E.
+      cbn [uedges_from]. rewrite !in_app_iff, !(in_uedges_at g u vs) by exact Hc.
+      pose proof (Hs x y) as Sxy. pose proof (Hs y x) as Syx.
+      destruct (dec_eq x u) as [-> | Nx]; [| destruct (dec_eq y u) as [-> | Ny]].
+      + split; [tauto |]. intros [[[_ He] | He] | [[-> He] | He]]; tauto.
+      + split; [tauto |]. intros [[[-> He] | He] | [[_ He] | He]]; tauto.
+      + tauto.
+  Qed.
+
+  (** What is listed after [u] does not touch it. *)
+  Lemma uedges_from_avoid (g : G) u vs x y : wf g -> undirected g -> covers g (u :: vs) ->
+    In (x, y) (uedges_from vs (gr_vertex u g)) -> x <> u /\ y <> u.
+  Proof.
+    intros Hwf Hs Hc Hin.
+    apply (edge_gr_vertex g u x y Hwf).
+    apply (in_uedges_from vs (gr_vertex u g) x y (wf_gr_vertex g u Hwf)
+             (undirected_gr_vertex g u Hwf Hs) (covers_step g u vs Hwf Hc)).
+    left. exact Hin.
+  Qed.
+
+  Lemma uedges_from_once vs : forall (g : G) x y, wf g -> undirected g -> covers g vs ->
+    In (x, y) (uedges_from vs g) -> In (y, x) (uedges_from vs g) -> x = y.
+  Proof.
+    induction vs as [| u vs IH]; intros g x y Hwf Hs Hc; cbn [uedges_from]; [contradiction |].
+    rewrite !in_app_iff, !(in_uedges_at g u vs) by exact Hc.
+    intros [[-> _] | Hxy] [[-> _] | Hyx].
+    - reflexivity.
+    - destruct (uedges_from_avoid g u vs _ _ Hwf Hs Hc Hyx) as [_ E]. contradiction.
+    - destruct (uedges_from_avoid g u vs _ _ Hwf Hs Hc Hxy) as [_ E]. contradiction.
+    - exact (IH _ x y (wf_gr_vertex g u Hwf) (undirected_gr_vertex g u Hwf Hs)
+                (covers_step g u vs Hwf Hc) Hxy Hyx).
+  Qed.
+
+  Lemma uedges_from_nodup vs : forall g : G, wf g -> undirected g -> covers g vs ->
+    NoDup (uedges_from vs g).
+  Proof.
+    induction vs as [| u vs IH]; intros g Hwf Hs Hc; cbn [uedges_from]; [constructor |].
+    apply NoDup_app.
+    - apply FinFun.Injective_map_NoDup; [intros a b E; injection E as ->; reflexivity |].
+      apply (succs_nodup g u Hwf). apply Hc. left. reflexivity.
+    - exact (IH _ (wf_gr_vertex g u Hwf) (undirected_gr_vertex g u Hwf Hs)
+                (covers_step g u vs Hwf Hc)).
+    - intros [x y] Hat Hrest. apply (in_uedges_at g u vs x y Hc) in Hat as [-> _].
+      destruct (uedges_from_avoid g u vs _ _ Hwf Hs Hc Hrest) as [E _]. contradiction.
+  Qed.
+
+  (** Every edge is listed, in one direction or the other... *)
+  Theorem in_uedges (g : G) x y : wf g -> undirected g ->
+    edge g x y <-> In (x, y) (uedges g) \/ In (y, x) (uedges g).
+  Proof. intros Hwf Hs. apply in_uedges_from; [exact Hwf | exact Hs | apply covers_vertices, Hwf]. Qed.
+
+  (** ...but not in both, unless it joins a vertex to itself... *)
+  Theorem uedges_once (g : G) x y : wf g -> undirected g ->
+    In (x, y) (uedges g) -> In (y, x) (uedges g) -> x = y.
+  Proof. intros Hwf Hs. apply uedges_from_once; [exact Hwf | exact Hs | apply covers_vertices, Hwf]. Qed.
+
+  (** ...and only once. *)
+  Theorem uedges_nodup (g : G) : wf g -> undirected g -> NoDup (uedges g).
+  Proof. intros Hwf Hs. apply uedges_from_nodup; [exact Hwf | exact Hs | apply covers_vertices, Hwf]. Qed.
+End UEdges.
 
 (** ** [ugraph G]: the undirected graphs of [G]
 
     A graph of [G] with a proof that it is well formed and symmetric, with
     symmetric weights. The proof is erased by extraction: at run time a
-    [ugraph G] is a [G]. Reading and removal are [G]'s; construction is
-    undirected, through [uempty], [uvertex], [uedge] and [uweight]. *)
+    [ugraph G] is a [G]. Reading and vertex removal are [G]'s; construction
+    and edge removal are undirected, through [uempty], [uvertex], [uedge],
+    [uweight] and [uremove_edge]. *)
 
 Section UGraph.
   Context {V W G : Type} {dec : DecEq V}
           `{GraphOps V G} `{GraphWf G} `{PredOps V G} `{Weighted V W G}
-          `{GraphCons V G} `{WeightedCons V W G} `{GraphRemove V G}
+          `{GraphCons V G} `{WeightedCons V W G} `{GraphRemove V G} `{GraphRemoveEdge V G}
           `{!GraphLaws V G} `{!PredLaws V G} `{!WeightedLaws V W G}
           `{!GraphConsLaws V G} `{!WeightedConsLaws V W G}
-          `{!GraphRemoveLaws V G} `{!WeightedRemoveLaws V W G}.
+          `{!GraphRemoveLaws V G} `{!WeightedRemoveLaws V W G}
+          `{!GraphRemoveEdgeLaws V G} `{!WeightedRemoveEdgeLaws V W G}.
 
   Definition uok (g : G) : Prop := wf g /\ wundirected g.
 
@@ -396,6 +582,9 @@ Section UGraph.
   Lemma uok_remove v (g : G) : uok g -> uok (gr_vertex v g).
   Proof. intros [Hwf Hu]. split; [apply wf_gr_vertex | apply wundirected_gr_vertex]; assumption. Qed.
 
+  Lemma uok_remove_edge u v (g : G) : uok g -> uok (gr_uedge u v g).
+  Proof. intros [Hwf Hu]. split; [apply wf_gr_uedge | apply wundirected_gr_uedge]; assumption. Qed.
+
   Definition uempty : ugraph                         := exist _ _ uok_empty.
   Definition uvertex v (ug : ugraph) : ugraph        := exist _ _ (uok_vertex v _ (proj2_sig ug)).
   Definition uedge u v (ug : ugraph) : ugraph        := exist _ _ (uok_edge u v _ (proj2_sig ug)).
@@ -455,7 +644,7 @@ Section UGraph.
     rewrite <- proj1_urun in E. exact E.
   Qed.
 
-  (** *** Removal: [G]'s, which keeps a graph undirected *)
+  (** *** Removing a vertex: [G]'s, which keeps a graph undirected *)
 
   #[export] Instance ugrem : GraphRemove V ugraph := uremove.
 
@@ -469,6 +658,33 @@ Section UGraph.
 
   #[export] Instance uweighted_remove_laws : WeightedRemoveLaws V W ugraph.
   Proof. constructor. intros [g [Hwf Hu]] v x y _ Hx Hy. exact (weight_gr_vertex g v x y Hwf Hx Hy). Qed.
+
+  (** *** Removing an undirected edge
+
+      Both arcs go, so [uremove_edge] does not satisfy [edge_gr_edge] and is
+      not an instance of [GraphRemoveEdge]; its laws are these. *)
+
+  Definition uremove_edge u v (ug : ugraph) : ugraph := exist _ _ (uok_remove_edge u v _ (proj2_sig ug)).
+
+  Lemma vertex_uremove_edge (ug : ugraph) u v x : vertex (uremove_edge u v ug) x <-> vertex ug x.
+  Proof. destruct ug as [g [Hwf Hp]]. exact (vertex_gr_uedge g u v x Hwf). Qed.
+
+  Lemma edge_uremove_edge (ug : ugraph) u v x y :
+    edge (uremove_edge u v ug) x y <-> edge ug x y /\ ~ (x = u /\ y = v \/ x = v /\ y = u).
+  Proof. destruct ug as [g [Hwf Hp]]. exact (edge_gr_uedge g u v x y Hwf). Qed.
+
+  Lemma weight_uremove_edge_removed (ug : ugraph) u v :
+    weight (uremove_edge u v ug) u v = None /\ weight (uremove_edge u v ug) v u = None.
+  Proof.
+    destruct ug as [g [Hwf Hp]]. split.
+    - exact (weight_gr_uedge_removed g u v u v Hwf (or_introl (conj eq_refl eq_refl))).
+    - exact (weight_gr_uedge_removed g u v v u Hwf (or_intror (conj eq_refl eq_refl))).
+  Qed.
+
+  Lemma weight_uremove_edge (ug : ugraph) u v x y :
+    ~ (x = u /\ y = v \/ x = v /\ y = u) ->
+    weight (uremove_edge u v ug) x y = weight ug x y.
+  Proof. destruct ug as [g [Hwf Hp]]. exact (weight_gr_uedge g u v x y Hwf). Qed.
 End UGraph.
 
 (** Name the representation: [ugraph nat nat (NatGraph.graph nat)]. *)
