@@ -1,0 +1,26 @@
+; extract_docs: the doc comments of sample.v, copied into an interface and an
+; implementation.
+;
+; After an intended change: dune promote
+
+(rule
+ (with-stdout-to
+  sample.actual
+  (run ../../scripts/extract_docs.exe %{dep:sample.interface} %{dep:spec.v}
+   %{dep:sample.v})))
+
+(rule
+ (with-stdout-to
+  impl.actual
+  (run ../../scripts/extract_docs.exe %{dep:sample.impl} %{dep:spec.v}
+   %{dep:sample.v})))
+
+(rule
+ (alias runtest)
+ (action
+  (diff sample.expected sample.actual)))
+
+(rule
+ (alias runtest)
+ (action
+  (diff impl.expected impl.actual)))

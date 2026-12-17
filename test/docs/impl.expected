@@ -1,0 +1,71 @@
+
+(** A title.
+
+    A paragraph, with \{braces\}, an \@at sign and [code {as it is} @here].
+
+    {v
+      verbatim { text }
+    v} *)
+
+(** val shared : int **)
+
+(** From the spec. *)
+let shared =
+  let add = 0 in
+  add
+
+(** val add : int **)
+
+(** The top-level [add]. *)
+let add =
+  0
+
+(** val in_section :
+    int -> int **)
+
+(** In a section, which OCaml does not see. *)
+let rec in_section n =
+  let in_section = n in
+  in_section
+
+(** A module type. *)
+module type Sig =
+ sig
+  (** Its type. *)
+  type t
+ end
+
+(** A functor. *)
+module Make =
+ functor (K:Sig) ->
+ struct
+  (** val add : int **)
+
+  (** The [add] of [Make]. *)
+  let add =
+    0
+
+  (** The record. *)
+  type 'a rec_ = { trailing : 'a; before : 'a list; bare : 'a }
+
+  (** val trailing : 'a1 rec_ -> 'a1 **)
+
+  (** After its field. *)
+  let trailing r =
+    r.trailing
+
+  module Inner =
+   struct
+    (** val add : int **)
+
+    (** The [add] of [Make.Inner]. *)
+    let add =
+      0
+   end
+
+  (** val last : unit **)
+
+  (** After an inner module. *)
+  let last =
+    ()
+ end

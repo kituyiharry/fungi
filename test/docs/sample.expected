@@ -1,0 +1,74 @@
+
+(** A title.
+
+    A paragraph, with \{braces\}, an \@at sign and [code {as it is} @here].
+
+    {v
+      verbatim { text }
+    v} *)
+
+val twice : int
+
+(** From the spec. *)
+val shared : int
+
+val plain : int
+
+val headed : int
+
+val floating : int
+
+(** A nested (* comment *) and a "string *) with a. full stop". *)
+val nested : string
+
+(** A type: its name starts with a capital in Rocq.
+
+      Indented further,
+    and code over [two {
+    lines}]. *)
+type ('a, 'b) shape =
+| A of 'a
+| B of 'b
+
+(** The top-level [add]. *)
+val add : int
+
+(** In a section, which OCaml does not see. *)
+val in_section : int -> int
+
+val from_elsewhere : int
+
+(** A module type. *)
+module type Sig =
+ sig
+  (** Its type. *)
+  type t
+ end
+
+(** A functor. *)
+module Make :
+ functor (K:Sig) ->
+ sig
+  (** The [add] of [Make]. *)
+  val add : int
+
+  (** The record. *)
+  type 'a rec_ = { trailing : 'a; before : 'a list; bare : 'a }
+
+  (** After its field. *)
+  val trailing : 'a1 rec_ -> 'a1
+
+  (** Before its field. *)
+  val before : 'a1 rec_ -> 'a1 list
+
+  val bare : 'a1 rec_ -> 'a1
+
+  module Inner :
+   sig
+    (** The [add] of [Make.Inner]. *)
+    val add : int
+   end
+
+  (** After an inner module. *)
+  val last : unit
+ end

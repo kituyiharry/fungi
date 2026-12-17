@@ -15,6 +15,10 @@
       [String], [Int], ... match: [Arcgraph.Make (String)]. Every query scans
       lists; use it as an oracle or for small graphs.
 
+    Extraction drops comments. src/applic/dune puts the doc comments back:
+    each [(** ... *)] directly above a definition in the model is copied to
+    the .ml and .mli, so write it for OCaml readers too.
+
     To extract more code: [Require] it below and add an [Extraction] command
     for it, then list the new module in [extracted_modules] in ./dune and
     copy it in src/applic/dune. *)

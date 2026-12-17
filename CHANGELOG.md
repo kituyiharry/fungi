@@ -60,6 +60,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `add_weight`, `remove_vertex`, `vertices_of`, `edges_of`, `weight_of`, ...).
   Every query scans lists, so it suits oracles and small graphs.
   `ListImpl.NatArcGraph` instantiates it in Rocq.
+- **Docs in the extracted files.** Extraction drops comments, so the build
+  now copies the models' doc comments into `adjgraph.ml(i)` and
+  `arcgraph.ml(i)` (`scripts/extract_docs.ml`, run by `src/applic/dune`),
+  where editors and odoc show them. Each `(** ... *)` directly above a definition,
+  module or record field goes above the item of the same module path. Every
+  item of the two models now has a comment.
 - **The models agree, by proof.** Construction scripts (`gc_op`, `gc_run`
   in `GraphCons.v`) list `gc_vertex`/`gc_edge` steps; `gequiv_gc_run`
   proves that any two lawful representations running the same script build

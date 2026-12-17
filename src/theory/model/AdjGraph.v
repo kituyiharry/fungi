@@ -19,7 +19,7 @@
       is. Those are trusted to meet the specs, which they do when the
       vertex [compare] is a total order whose equality is [=].
     - Rocq: [ListImpl] implements the specs with lists, so they are
-      consistent (the axioms below have a model). *)
+      consistent (their axioms have a model). *)
 
 From   Stdlib Require Import List Bool Setoid.
 Import ListNotations.
@@ -32,13 +32,21 @@ From   Fungi.spec Require Import Graph GraphCons GraphWeight.
 
 (** Finite sets of [elt]. *)
 Module Type SetSig.
+  (** The elements: the graph's vertices. *)
   Parameter elt : Type.
+  (** A set. *)
   Parameter t   : Type.
 
+  (** The set with no elements. *)
   Parameter empty      : t.
+  (** [add x s]: [s] with [x]. *)
   Parameter add        : elt -> t -> t.
+  (** [remove x s]: [s] without [x]. *)
   Parameter remove     : elt -> t -> t.
+  (** [mem x s]: whether [x] is in [s]. *)
   Parameter mem        : elt -> t -> bool.
+  (** The elements, each once. Their order is the order in which the graph
+      lists successors and predecessors. *)
   Parameter elements   : t -> list elt.
 
   Axiom mem_empty      : forall x, mem x empty = false.
@@ -50,13 +58,21 @@ End SetSig.
 
 (** Finite maps from [key], polymorphic in the value type. *)
 Module Type MapSig.
+  (** The keys: the graph's vertices. *)
   Parameter key : Type.
+  (** A map from [key] to the type it is given. *)
   Parameter t   : Type -> Type.
 
+  (** The map with no bindings. *)
   Parameter empty       : forall {A : Type}, t A.
+  (** [add k v m]: [m] with [k] bound to [v], replacing any binding of [k]. *)
   Parameter add         : forall {A : Type}, key -> A -> t A -> t A.
+  (** [remove k m]: [m] without the binding of [k]. *)
   Parameter remove      : forall {A : Type}, key -> t A -> t A.
+  (** [find_opt k m]: what [k] is bound to in [m]; [None] if nothing. *)
   Parameter find_opt    : forall {A : Type}, key -> t A -> option A.
+  (** The bindings, one for each key. Their order is the order in which the
+      graph lists vertices. *)
   Parameter bindings    : forall {A : Type}, t A -> list (key * A).
 
   Axiom find_empty      : forall A k, find_opt k (@empty A) = None.
@@ -70,6 +86,10 @@ End MapSig.
 
 (** ** The representation *)
 
+(** The graph over a set [S] of vertices and a map [M] from them. Build one
+    from [empty] with [add_vertex], [add_edge], [add_weight] and
+    [remove_vertex]; these keep the invariant [inv], so every graph built
+    this way satisfies the spec's laws, as proved in the Rocq model. *)
 Module Make (S : SetSig) (M : MapSig with Definition key := S.elt).
 
   (** *** Derived from the interfaces *)
@@ -89,14 +109,15 @@ Module Make (S : SetSig) (M : MapSig with Definition key := S.elt).
   Lemma keys_nodup A (m : M.t A) : NoDup (keys m).
   Proof. apply M.bindings_nodup. Qed.
 
-  (** Decidable equality on vertices, from the set: [x] is in [{y}] iff
-      [x = y]. Only [DecEq] uses it at run time. *)
+  (* [x] is in [{y}] iff [x = y]: vertex equality, from the set *)
   Lemma mem_single x y : S.mem x (S.add y S.empty) = true <-> x = y.
   Proof.
     rewrite S.mem_add, S.mem_empty.
     split; [intros [H | H]; [exact H | discriminate] | intro H; left; exact H].
   Qed.
 
+  (** Equality of vertices, decided by the set: [x] is in [{y}] iff [x = y].
+      Only [deceq] uses it. *)
   Definition eq_dec (x y : S.elt) : {x = y} + {x <> y} :=
     match S.mem x (S.add y S.empty) as b return S.mem x (S.add y S.empty) = b -> _ with
     | true  => fun H => left (proj1 (mem_single x y) H)
@@ -104,43 +125,59 @@ Module Make (S : SetSig) (M : MapSig with Definition key := S.elt).
                                  (eq_trans (eq_sym H) (proj2 (mem_single x y) E)))
     end eq_refl.
 
+  (** What the graph stores for a vertex: its predecessors [inc], its
+      successors [out], and the weights [edg] of its outgoing edges, by
+      target. *)
   Record adj (W : Type) := mkadj {
-    inc : S.t;     (* predecessors *)
-    out : S.t;     (* successors *)
-    edg : M.t W    (* weights of outgoing edges *)
+    inc : S.t;     (** The predecessors. *)
+    out : S.t;     (** The successors. *)
+    edg : M.t W    (** The weights of the outgoing edges, by target. *)
   }.
   Arguments mkadj {W}.
   Arguments inc {W}. Arguments out {W}. Arguments edg {W}.
 
-  (** A graph with edge weights of type [W]. *)
+  (** A graph with edge weights of type [W]. An edge need not have a weight. *)
   Definition graph (W : Type) : Type := M.t (adj W).
 
   Section Repr.
     Context {W : Type}.
     Implicit Types (g : graph W) (u v x y : S.elt) (w : W) (ow : option W).
 
+    (** A vertex with no edges. *)
     Definition noadj : adj W := mkadj S.empty S.empty M.empty.
 
+    (** [has_vertex g v]: whether [v] is a vertex. *)
     Definition has_vertex g v : bool :=
       match M.find_opt v g with Some _ => true | None => false end.
 
-    (** successor / predecessor set; empty for a missing vertex *)
+    (** [outs g u]: the successors of [u], as a set; empty if [u] is not a
+        vertex. *)
     Definition outs g u : S.t := match M.find_opt u g with Some a => out a | None => S.empty end.
+    (** [ins g v]: the predecessors of [v], as a set; empty if [v] is not a
+        vertex. *)
     Definition ins  g v : S.t := match M.find_opt v g with Some a => inc a | None => S.empty end.
 
+    (** [wgt g u v]: the weight of the edge [u -> v]; [None] if it has no
+        weight or there is no such edge. *)
     Definition wgt g u v : option W :=
       match M.find_opt u g with Some a => M.find_opt v (edg a) | None => None end.
 
+    (** [has_edge g u v]: whether [u -> v] is an edge. *)
     Definition has_edge g u v : bool := S.mem v (outs g u).
 
     (** *** Construction *)
 
+    (** The graph with no vertices. *)
     Definition empty : graph W := M.empty.
 
+    (** [add_vertex v g]: [g] with the vertex [v]. If [v] is already there, [g]
+        is unchanged: [v] keeps its edges. *)
     Definition add_vertex v g : graph W :=
       if has_vertex g v then g else M.add v noadj g.
 
-    (* [v] into [u]'s successors (with weight [ow], if any) *)
+    (** [add_out ow u v g] puts [v] in [u]'s successors, with the weight [ow]
+        if there is one. This is half of [link], and breaks the invariant on
+        its own. *)
     Definition add_out ow u v g : graph W :=
       match M.find_opt u g with
       | Some a =>
@@ -149,42 +186,59 @@ Module Make (S : SetSig) (M : MapSig with Definition key := S.elt).
       | None => g
       end.
 
-    (* [u] into [v]'s predecessors *)
+    (** [add_in u v g] puts [u] in [v]'s predecessors. This is half of [link],
+        and breaks the invariant on its own. *)
     Definition add_in u v g : graph W :=
       match M.find_opt v g with
       | Some b => M.add v (mkadj (S.add u (inc b)) (out b) (edg b)) g
       | None   => g
       end.
 
+    (** [link ow u v g] adds the edge [u -> v], with the weight [ow] if there
+        is one. Both must be vertices: [add_edge] and [add_weight] check it. *)
     Definition link ow u v g : graph W := add_in u v (add_out ow u v g).
 
+    (** [add_edge u v g]: [g] with the edge [u -> v]. If [u] or [v] is not a
+        vertex, [g] is unchanged. A new edge has no weight; an existing one
+        keeps its own. *)
     Definition add_edge u v g : graph W :=
       if has_vertex g u && has_vertex g v then link None u v g else g.
 
+    (** [add_weight w u v g]: [g] with the edge [u -> v] of weight [w],
+        replacing any weight it had. If [u] or [v] is not a vertex, [g] is
+        unchanged. *)
     Definition add_weight w u v g : graph W :=
       if has_vertex g u && has_vertex g v then link (Some w) u v g else g.
 
     (** *** Removal *)
 
-    (* [v] out of [u]'s successors, with its weight *)
+    (** [del_out v g u] takes [v] out of [u]'s successors, with the weight of
+        [u -> v]. This is a step of [unlink], and breaks the invariant on its
+        own. *)
     Definition del_out v g u : graph W :=
       match M.find_opt u g with
       | Some a => M.add u (mkadj (inc a) (S.remove v (out a)) (M.remove v (edg a))) g
       | None   => g
       end.
 
-    (* [v] out of [x]'s predecessors *)
+    (** [del_in v g x] takes [v] out of [x]'s predecessors. This is a step of
+        [unlink], and breaks the invariant on its own. *)
     Definition del_in v g x : graph W :=
       match M.find_opt x g with
       | Some b => M.add x (mkadj (S.remove v (inc b)) (out b) (edg b)) g
       | None   => g
       end.
 
-    (* [v] out of the sets of its neighbours: only they mention it *)
+    (** [unlink v g] takes [v] out of the sets of its neighbours, the only ones
+        that mention it. [v]'s own sets stay, so this breaks the invariant
+        until [remove_vertex] drops them. *)
     Definition unlink v g : graph W :=
       fold_left (del_in v) (S.elements (outs g v))
         (fold_left (del_out v) (S.elements (ins g v)) g).
 
+    (** [remove_vertex v g]: [g] without [v] and every edge into or out of it.
+        If [v] is not a vertex, [g] is unchanged. Only [v]'s neighbours are
+        updated. *)
     Definition remove_vertex v g : graph W :=
       if has_vertex g v then M.remove v (unlink v g) else g.
 
@@ -197,10 +251,15 @@ Module Make (S : SetSig) (M : MapSig with Definition key := S.elt).
       (forall u v, S.mem v (outs g u) = true <-> S.mem u (ins g v) = true) /\
       (forall u v w, wgt g u v = Some w -> S.mem v (outs g u) = true).
 
+    (** [wkeys g u]: the targets of [u]'s weighted edges; [[]] if [u] is not a
+        vertex. *)
     Definition wkeys g u : list S.elt :=
       match M.find_opt u g with Some a => keys (edg a) | None => [] end.
 
-    (** [inv], decided (see [invb_spec]) *)
+    (** Whether the graph satisfies the invariant: successors and predecessors
+        agree, and only edges have weights. It is [true] of every graph built
+        from [empty] with [add_vertex], [add_edge], [add_weight] and
+        [remove_vertex]. *)
     Definition invb g : bool :=
       forallb (fun u =>
         forallb (fun v => S.mem u (ins g v)) (S.elements (outs g u))
@@ -211,20 +270,27 @@ Module Make (S : SetSig) (M : MapSig with Definition key := S.elt).
 
   (** ** Instances of the spec *)
 
+  (** The spec's [GraphOps]: vertices and successors. *)
   #[export] Instance ops {W : Type} : GraphOps S.elt (graph W) := {
     vertices g := keys g;
     succs g u  := S.elements (outs g u)
   }.
   #[export] Instance gwf   {W : Type} : GraphWf (graph W)          := inv.
+  (** The spec's [PredOps]: predecessors. *)
   #[export] Instance pops  {W : Type} : PredOps S.elt (graph W)    := fun g v => S.elements (ins g v).
+  (** The spec's [Weighted]: [wgt]. *)
   #[export] Instance wops  {W : Type} : Weighted S.elt W (graph W) := wgt.
+  (** The spec's [GraphCons]: [empty], [add_vertex] and [add_edge]. *)
   #[export] Instance gcons {W : Type} : GraphCons S.elt (graph W)  := {
     gc_empty  := empty;
     gc_vertex := add_vertex;
     gc_edge   := add_edge
   }.
+  (** The spec's [WeightedCons]: [add_weight]. *)
   #[export] Instance wcons {W : Type} : WeightedCons S.elt W (graph W) := add_weight.
+  (** The spec's [GraphRemove]: [remove_vertex]. *)
   #[export] Instance grem  {W : Type} : GraphRemove  S.elt (graph W)   := remove_vertex.
+  (** The spec's [DecEq]: [eq_dec]. *)
   #[export] Instance deceq : DecEq S.elt := eq_dec.
 
   (** ** Proofs *)
@@ -976,9 +1042,18 @@ Module Make (S : SetSig) (M : MapSig with Definition key := S.elt).
 
   (** ** For extraction: the spec's operations at this representation *)
 
+  (** The vertices, each once, in the order of [M.bindings]. *)
   Definition vertices_of {W} (g : graph W) : list S.elt := vertices g.
+  (** [succs_of g u]: the successors of [u], each once, in the order of
+      [S.elements]; [[]] if [u] is not a vertex. *)
   Definition succs_of  {W} (g : graph W) (u : S.elt) : list S.elt := succs g u.
+  (** [preds_of g v]: the predecessors of [v], each once, in the order of
+      [S.elements]; [[]] if [v] is not a vertex. As cheap as [succs_of]. *)
   Definition preds_of  {W} (g : graph W) (v : S.elt) : list S.elt := preds g v.
+  (** The edges [(u, v)], each once: for each [u] in [vertices_of], its
+      successors in turn. *)
   Definition edges_of  {W} (g : graph W) : list (S.elt * S.elt) := edges g.
+  (** The weighted edges [((u, v), w)], in the order of [edges_of]. Edges
+      without a weight are left out. *)
   Definition wedges_of {W} (g : graph W) : list (S.elt * S.elt * W) := wedges g.
 End Make.

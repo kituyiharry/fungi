@@ -1,0 +1,52 @@
+
+(** val shared : int **)
+
+let shared =
+  let add = 0 in
+  add
+
+(** val add : int **)
+
+let add =
+  0
+
+(** val in_section :
+    int -> int **)
+
+let rec in_section n =
+  let in_section = n in
+  in_section
+
+module type Sig =
+ sig
+  type t
+ end
+
+module Make =
+ functor (K:Sig) ->
+ struct
+  (** val add : int **)
+
+  let add =
+    0
+
+  type 'a rec_ = { trailing : 'a; before : 'a list; bare : 'a }
+
+  (** val trailing : 'a1 rec_ -> 'a1 **)
+
+  let trailing r =
+    r.trailing
+
+  module Inner =
+   struct
+    (** val add : int **)
+
+    let add =
+      0
+   end
+
+  (** val last : unit **)
+
+  let last =
+    ()
+ end

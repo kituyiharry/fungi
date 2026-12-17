@@ -1,0 +1,406 @@
+(* Copies the doc comments of Rocq sources into an extracted OCaml file.
+
+     extract_docs FILE.ml[i] SPEC.v ... MODEL.v
+
+   prints FILE.ml[i] with the [(** ... *)] comment directly above each Rocq
+   definition, module or record field placed above the OCaml item extracted
+   from it. Extraction itself drops every comment. The opening comment of the
+   last source (the module being extracted) becomes the file's own.
+
+   An item is found by its module path, so [add_edge] and [Make.add_edge] each
+   get their own comment. Plain [(* ... *)] comments and section headings are
+   not copied. A path defined more than once across the sources is left without
+   a comment: extraction renames one of the two, and no comment is better than
+   the wrong one.
+
+   Only lines holding comments are added; the code is never changed. Fields of
+   a record that extracts to an OCaml record type get no comment of their own:
+   describe them in the record's. *)
+
+let is_space c = c = ' ' || c = '\t' || c = '\n' || c = '\r'
+
+let is_ident c =
+  match c with
+  | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | '\'' -> true
+  | c -> Char.code c >= 128
+
+let is_blank s = String.trim s = ""
+
+let read_file path = In_channel.with_open_bin path In_channel.input_all
+
+(* ---- Rocq sources ---- *)
+
+(* A sentence is its text, with each comment and string blanked out, and the
+   doc comments inside it with their offsets in that text. *)
+type token =
+  | Doc of string
+  | Sentence of string * (int * string) list
+
+(* The end of the string literal that starts at [i]; [""] escapes a quote. *)
+let skip_string s i =
+  let n = String.length s in
+  let rec go i =
+    if i >= n then n
+    else if s.[i] <> '"' then go (i + 1)
+    else if i + 1 < n && s.[i + 1] = '"' then go (i + 2)
+    else i + 1
+  in
+  go (i + 1)
+
+(* The end of the comment that starts at [i]; comments nest. *)
+let skip_comment s i =
+  let n = String.length s in
+  let rec go depth i =
+    if i + 1 >= n then failwith "unterminated comment"
+    else if s.[i] = '"' then go depth (skip_string s i)
+    else if s.[i] = '(' && s.[i + 1] = '*' then go (depth + 1) (i + 2)
+    else if s.[i] = '*' && s.[i + 1] = ')' then
+      if depth = 1 then i + 2 else go (depth - 1) (i + 2)
+    else go depth (i + 1)
+  in
+  go 1 (i + 2)
+
+(* The text of the comment [s.[i..j)] if it is a doc comment. *)
+let doc_text s i j =
+  if j - i > 5 && s.[i + 2] = '*' && is_space s.[i + 3] then
+    Some (String.sub s (i + 3) (j - i - 5))
+  else None
+
+let is_heading doc =
+  let doc = String.trim doc in
+  doc <> "" && doc.[0] = '*'
+
+(* Only a comment directly above a sentence documents it: one followed by a
+   blank line, or by another comment, is dropped. *)
+let tokenize s =
+  let n = String.length s in
+  let buf = Buffer.create 256 in
+  let tokens = ref [] and inner = ref [] in
+  let blank_line i =
+    let rec go newlines i =
+      if i < n && is_space s.[i] then
+        go (if s.[i] = '\n' then newlines + 1 else newlines) (i + 1)
+      else newlines >= 2
+    in
+    go 0 i
+  in
+  let rec go i =
+    if i < n then
+      if s.[i] = '(' && i + 1 < n && s.[i + 1] = '*' then begin
+        let j = skip_comment s i in
+        let outside = is_blank (Buffer.contents buf) in
+        (match doc_text s i j with
+         | Some d when outside && not (blank_line j) -> tokens := Doc d :: !tokens
+         | Some d when not outside -> inner := (Buffer.length buf, d) :: !inner
+         | _ -> ());
+        go j
+      end
+      else if s.[i] = '"' then begin
+        Buffer.add_string buf "\"\"";
+        go (skip_string s i)
+      end
+      else if s.[i] = '.' && (i + 1 = n || is_space s.[i + 1]) then begin
+        tokens := Sentence (Buffer.contents buf, List.rev !inner) :: !tokens;
+        Buffer.clear buf;
+        inner := [];
+        go (i + 1)
+      end
+      else begin
+        Buffer.add_char buf s.[i];
+        go (i + 1)
+      end
+  in
+  go 0;
+  List.rev !tokens
+
+let ident_at s i =
+  let n = String.length s in
+  let rec stop j = if j < n && is_ident s.[j] then stop (j + 1) else j in
+  let j = stop i in
+  if j = i then None else Some (String.sub s i (j - i), j)
+
+let rec skip_spaces s i =
+  if i < String.length s && is_space s.[i] then skip_spaces s (i + 1) else i
+
+(* The identifier at or after the spaces at [i], with the offset after it. *)
+let next_ident s i = ident_at s (skip_spaces s i)
+
+(* Past the attributes ([#[export]]) that start a sentence. *)
+let rec skip_attributes s i =
+  let i = skip_spaces s i in
+  if i + 1 < String.length s && s.[i] = '#' && s.[i + 1] = '[' then
+    match String.index_from_opt s i ']' with
+    | Some j -> skip_attributes s (j + 1)
+    | None -> i
+  else i
+
+(* Whether [:=] occurs in [s] outside parentheses. *)
+let has_body s =
+  let n = String.length s in
+  let rec go depth i =
+    if i + 1 >= n then false
+    else
+      match s.[i] with
+      | '(' -> go (depth + 1) (i + 1)
+      | ')' -> go (depth - 1) (i + 1)
+      | ':' when depth = 0 && s.[i + 1] = '=' -> true
+      | _ -> go depth (i + 1)
+  in
+  go 0 0
+
+(* The fields of a record, with the offset of each name. *)
+let fields s =
+  let n = String.length s in
+  let rec go depth i acc =
+    if i >= n then List.rev acc
+    else
+      match s.[i] with
+      | '{' when depth = 0 -> field 1 (i + 1) acc
+      | ';' when depth = 1 -> field 1 (i + 1) acc
+      | '{' | '(' | '[' -> go (depth + 1) (i + 1) acc
+      | '}' | ')' | ']' -> go (depth - 1) (i + 1) acc
+      | _ -> go depth (i + 1) acc
+  and field depth i acc =
+    match next_ident s i with
+    | Some (x, j) -> go depth j ((x, j - String.length x) :: acc)
+    | None -> go depth i acc
+  in
+  (* from [:=], so that implicit binders are not taken for fields *)
+  let rec start i =
+    if i + 1 >= n then n
+    else if s.[i] = ':' && s.[i + 1] = '=' then i + 2
+    else start (i + 1)
+  in
+  go 0 (start 0) []
+
+(* A comment in a record body is about the field it follows on the same line,
+   or else about the next one. *)
+let field_docs text inner =
+  let fields = fields text in
+  let owner offset =
+    let before, after = List.partition (fun (_, o) -> o < offset) fields in
+    let line =
+      match String.rindex_from_opt text (offset - 1) '\n' with
+      | Some i -> i + 1
+      | None -> 0
+    in
+    let trailing = not (is_blank (String.sub text line (offset - line))) in
+    match List.rev before, after with
+    | (x, _) :: _, _ when trailing -> Some x
+    | _, (x, _) :: _ -> Some x
+    | _, [] -> None
+  in
+  let docs =
+    List.filter_map (fun (o, d) -> Option.map (fun x -> (x, d)) (owner o)) inner
+  in
+  List.map (fun (x, _) -> (x, List.assoc_opt x docs)) fields
+
+let modifiers =
+  [ "Global"; "Local"; "Program"; "Polymorphic"; "Monomorphic"; "Cumulative";
+    "NonCumulative"; "Private" ]
+
+let definitions =
+  [ "Definition"; "Fixpoint"; "CoFixpoint"; "Function"; "Let"; "Instance";
+    "Inductive"; "CoInductive"; "Variant"; "Parameter"; "Parameters"; "Axiom";
+    "Axioms"; "Conjecture"; "Lemma"; "Theorem"; "Corollary"; "Proposition";
+    "Remark"; "Fact"; "Example" ]
+
+let records = [ "Record"; "Structure"; "Class" ]
+
+type key = Module of string list | Item of string list
+
+(* Every definition in [source], with the doc comment above it, if any. *)
+let scan source =
+  let defs = ref [] in
+  (* innermost first; sections are not part of an OCaml path *)
+  let scopes = ref [] in
+  let path x = List.filter_map Fun.id (Some x :: !scopes) in
+  let item doc x = defs := (Item (path (String.uncapitalize_ascii x)), doc) :: !defs in
+  let modul doc x = defs := (Module (path x), doc) :: !defs in
+  let rec sentence doc text inner i =
+    match next_ident text i with
+    | Some (m, j) when List.mem m modifiers -> sentence doc text inner j
+    | Some (("Section" | "Module" | "End") as k, j) -> scope k doc text j
+    | Some (k, j) when List.mem k definitions ->
+        Option.iter (fun (x, _) -> item doc x) (next_ident text j)
+    | Some (k, j) when List.mem k records ->
+        Option.iter (fun (x, _) -> item doc x) (next_ident text j);
+        List.iter (fun (x, d) -> item d x) (field_docs text inner)
+    | _ -> ()
+  and scope kind doc text i =
+    match kind, next_ident text i with
+    | "Module", Some (("Type" | "Import" | "Export"), j) -> scope kind doc text j
+    | "Module", Some (x, _) ->
+        modul doc x;
+        if not (has_body text) then scopes := Some x :: !scopes
+    | "Section", _ -> scopes := None :: !scopes
+    | _ -> scopes := (match !scopes with [] -> [] | _ :: rest -> rest)
+  in
+  let rec go = function
+    | Doc d :: (Sentence (text, inner) :: rest) ->
+        sentence (if is_heading d then None else Some d) text inner
+          (skip_attributes text 0);
+        go rest
+    | Sentence (text, inner) :: rest ->
+        sentence None text inner (skip_attributes text 0);
+        go rest
+    | Doc _ :: rest -> go rest
+    | [] -> ()
+  in
+  go (tokenize source);
+  !defs
+
+(* The comment a source opens with, its heading made a first sentence. *)
+let opening source =
+  let i = skip_spaces source 0 in
+  if i + 1 < String.length source && source.[i] = '(' && source.[i + 1] = '*' then
+    let doc = doc_text source i (skip_comment source i) in
+    Option.map
+      (fun doc ->
+        let doc = String.trim doc in
+        if not (is_heading doc) then doc
+        else
+          let stop = Option.value (String.index_opt doc '\n') ~default:(String.length doc) in
+          let rec title i = if doc.[i] = '*' then title (i + 1) else i in
+          let start = title 0 in
+          let title = String.trim (String.sub doc start (stop - start)) in
+          let title = if String.ends_with ~suffix:"." title then title else title ^ "." in
+          title ^ String.sub doc stop (String.length doc - stop))
+      doc
+  else None
+
+(* ---- coqdoc to odoc ---- *)
+
+(* Both write inline code as [x]. Elsewhere, braces and [@] are markup to odoc
+   but plain text to coqdoc. [depth] is how many brackets are open: code may
+   span lines. *)
+let escape depth line =
+  let buf = Buffer.create (String.length line) in
+  String.iter
+    (fun c ->
+      (match c with
+       | '[' -> incr depth
+       | ']' -> decr depth
+       | ('{' | '}' | '@') when !depth <= 0 -> Buffer.add_char buf '\\'
+       | _ -> ());
+      Buffer.add_char buf c)
+    line;
+  Buffer.contents buf
+
+(* [<< >>] and [[[ ]]], on lines of their own, hold verbatim text and code. *)
+let markup lines =
+  let depth = ref 0 in
+  let rec go block = function
+    | [] -> []
+    | line :: rest ->
+        let indent = String.sub line 0 (skip_spaces line 0) in
+        (match block, String.trim line with
+         | None, "<<" -> (indent ^ "{v") :: go (Some ">>") rest
+         | None, "[[" -> (indent ^ "{[") :: go (Some "]]") rest
+         | Some ">>", ">>" -> (indent ^ "v}") :: go None rest
+         | Some "]]", "]]" -> (indent ^ "]}") :: go None rest
+         | Some _, _ -> line :: go block rest
+         | None, _ -> let line = escape depth line in
+             line :: go block rest)
+  in
+  go None lines
+
+(* [doc] as a comment whose lines start with [indent]. *)
+let comment indent doc =
+  let rec strip l =
+    let n = String.length l in
+    if n > 0 && is_space l.[n - 1] then strip (String.sub l 0 (n - 1)) else l
+  in
+  let lines = List.map strip (String.split_on_char '\n' (String.trim doc)) in
+  let margin =
+    List.fold_left
+      (fun m l -> if l = "" then m else min m (skip_spaces l 0))
+      max_int (List.tl lines)
+  in
+  let continue l =
+    if l = "" then "" else indent ^ "    " ^ String.sub l margin (String.length l - margin)
+  in
+  match markup lines with
+  | [] -> ""
+  | first :: rest ->
+      String.concat "\n" ((indent ^ "(** " ^ first) :: List.map continue rest) ^ " *)"
+
+(* ---- The extracted file ---- *)
+
+(* Past the type parameters at [i]: ['a], or [('a, 'b)]. *)
+let skip_params s i =
+  let i = skip_spaces s i in
+  if i >= String.length s then i
+  else if s.[i] = '(' then
+    Option.fold ~none:i ~some:succ (String.index_from_opt s i ')')
+  else if s.[i] = '\'' then Option.fold ~none:i ~some:snd (ident_at s i)
+  else i
+
+(* The name in the [(** val x : ... **)] that extraction writes above the
+   definition of [x] in an implementation. *)
+let announced line =
+  let prefix = "(** val " in
+  if String.starts_with ~prefix (String.trim line) then
+    Option.map fst (next_ident line (skip_spaces line 0 + String.length prefix))
+  else None
+
+(* What a line of the file declares: extraction starts each item on its own
+   line. [value] is the last name announced, which tells the definition of a
+   value from a [let] inside one. *)
+let declared value line =
+  match next_ident line 0 with
+  | Some ("val", i) -> Option.map (fun (x, _) -> `Item x) (next_ident line i)
+  | Some ("let", i) ->
+      let i = match next_ident line i with Some ("rec", j) -> j | _ -> i in
+      (match next_ident line i with
+       | Some (x, _) when value = Some x -> Some (`Item x)
+       | _ -> None)
+  | Some (("type" | "and"), i) ->
+      Option.map (fun (x, _) -> `Item x) (next_ident line (skip_params line i))
+  | Some ("module", i) ->
+      (match next_ident line i with
+       | Some ("type", j) -> Option.map (fun (x, _) -> `Module x) (next_ident line j)
+       | x -> Option.map (fun (x, _) -> `Module x) x)
+  | _ -> None
+
+let document find lines =
+  let rec go path pending value = function
+    | [] -> []
+    | line :: rest ->
+        let indent = String.sub line 0 (skip_spaces line 0) in
+        let with_doc key =
+          match find key with
+          | Some doc -> [ comment indent doc; line ]
+          | None -> [ line ]
+        in
+        (match declared value line, String.trim line with
+         | Some (`Item x), _ ->
+             with_doc (Item (x :: path)) @ go path pending None rest
+         | Some (`Module x), _ -> with_doc (Module (x :: path)) @ go path x None rest
+         | None, ("sig" | "struct") ->
+             line :: go (pending :: path) pending None rest
+         | None, "end" ->
+             line :: go (match path with [] -> [] | _ :: p -> p) pending None rest
+         | None, _ ->
+             let value = match announced line with None -> value | x -> x in
+             line :: go path pending value rest)
+  in
+  go [] "" None lines
+
+let () =
+  match List.tl (Array.to_list Sys.argv) with
+  | file :: (_ :: _ as sources) ->
+      let sources = List.map read_file sources in
+      let docs = Hashtbl.create 256 in
+      List.iter
+        (fun (key, doc) ->
+          Hashtbl.replace docs key (if Hashtbl.mem docs key then None else doc))
+        (List.concat_map scan sources);
+      let find key = Option.join (Hashtbl.find_opt docs key) in
+      let model = List.nth sources (List.length sources - 1) in
+      Option.iter (fun d -> print_string ("\n" ^ comment "" d ^ "\n")) (opening model);
+      let lines = String.split_on_char '\n' (read_file file) in
+      print_string (String.concat "\n" (document find lines))
+  | _ ->
+      prerr_endline "usage: extract_docs FILE.ml[i] SOURCE.v ...";
+      exit 2

@@ -1,0 +1,48 @@
+
+val twice : int
+
+val shared : int
+
+val plain : int
+
+val headed : int
+
+val floating : int
+
+val nested : string
+
+type ('a, 'b) shape =
+| A of 'a
+| B of 'b
+
+val add : int
+
+val in_section : int -> int
+
+val from_elsewhere : int
+
+module type Sig =
+ sig
+  type t
+ end
+
+module Make :
+ functor (K:Sig) ->
+ sig
+  val add : int
+
+  type 'a rec_ = { trailing : 'a; before : 'a list; bare : 'a }
+
+  val trailing : 'a1 rec_ -> 'a1
+
+  val before : 'a1 rec_ -> 'a1 list
+
+  val bare : 'a1 rec_ -> 'a1
+
+  module Inner :
+   sig
+    val add : int
+   end
+
+  val last : unit
+ end

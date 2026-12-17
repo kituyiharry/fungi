@@ -22,6 +22,9 @@ From   Stdlib Require Import List Bool Setoid.
 Import ListNotations.
 From   Fungi.spec Require Import Graph GraphCons GraphWeight.
 
+(** A graph over vertices [V] with edge weights of type [W]: its vertices
+    [verts], its edges [arcs] and their weights [wts], as described above.
+    An edge need not have a weight. *)
 Record arcgraph (V W : Type) := mkg {
   verts : list V;
   arcs  : list (V * V);
@@ -34,38 +37,57 @@ Section Ops.
   Context {V W : Type} {dec : DecEq V}.
   Implicit Types (g : arcgraph V W) (u v x y : V) (w : W).
 
+  (** Whether two vertices are equal. *)
   Definition eqb x y : bool := if dec_eq x y then true else false.
 
-  (** [x] is not [v] *)
+  (** [keep v x]: whether [x] is not [v]. *)
   Definition keep v x : bool := negb (eqb x v).
 
+  (** [has_vertex g v]: whether [v] is a vertex. *)
   Definition has_vertex g v : bool := if in_dec dec_eq v (verts g) then true else false.
 
+  (** [succs_of g u]: the successors of [u], each once; [[]] if [u] is not a
+      vertex. *)
   Definition succs_of g u : list V :=
     nodup dec_eq (map snd (filter (fun a => eqb (fst a) u) (arcs g))).
 
+  (** [preds_of g v]: the predecessors of [v], each once; [[]] if [v] is not a
+      vertex. *)
   Definition preds_of g v : list V :=
     nodup dec_eq (map fst (filter (fun a => eqb (snd a) v) (arcs g))).
 
+  (** [wgt g u v]: the weight of the edge [u -> v], the last one given to it;
+      [None] if it has no weight or there is no such edge. *)
   Definition wgt g u v : option W :=
     option_map snd (find (fun t => eqb (fst (fst t)) u && eqb (snd (fst t)) v) (wts g)).
 
   (** *** Construction *)
 
+  (** The graph with no vertices. *)
   Definition empty : arcgraph V W := mkg [] [] [].
 
+  (** [add_vertex v g]: [g] with the vertex [v]. If [v] is already there, it
+      keeps its edges. *)
   Definition add_vertex v g : arcgraph V W := mkg (v :: verts g) (arcs g) (wts g).
 
+  (** [add_edge u v g]: [g] with the edge [u -> v]. If [u] or [v] is not a
+      vertex, [g] is unchanged. A new edge has no weight; an existing one
+      keeps its own. *)
   Definition add_edge u v g : arcgraph V W :=
     if has_vertex g u && has_vertex g v
     then mkg (verts g) ((u, v) :: arcs g) (wts g) else g.
 
+  (** [add_weight w u v g]: [g] with the edge [u -> v] of weight [w],
+      replacing any weight it had. If [u] or [v] is not a vertex, [g] is
+      unchanged. *)
   Definition add_weight w u v g : arcgraph V W :=
     if has_vertex g u && has_vertex g v
     then mkg (verts g) ((u, v) :: arcs g) ((u, v, w) :: wts g) else g.
 
   (** *** Removal *)
 
+  (** [remove_vertex v g]: [g] without [v] and every edge into or out of it,
+      with their weights. If [v] is not a vertex, nothing is removed. *)
   Definition remove_vertex v g : arcgraph V W :=
     mkg (filter (keep v) (verts g))
         (filter (fun a => keep v (fst a) && keep v (snd a)) (arcs g))
@@ -81,12 +103,15 @@ End Ops.
 
 (** ** Instances of the spec *)
 
+(** The spec's [GraphOps]: vertices and successors. *)
 #[export] Instance ops {V W : Type} `{DecEq V} : GraphOps V (arcgraph V W) := {
   vertices g := nodup dec_eq (verts g);
   succs      := succs_of
 }.
 #[export] Instance gwf  {V W : Type} `{DecEq V} : GraphWf (arcgraph V W)        := inv.
+(** The spec's [PredOps]: [preds_of]. *)
 #[export] Instance pops {V W : Type} `{DecEq V} : PredOps V (arcgraph V W)      := preds_of.
+(** The spec's [Weighted]: [wgt]. *)
 #[export] Instance wops {V W : Type} `{DecEq V} : Weighted V W (arcgraph V W)   := wgt.
 #[export] Instance gcons {V W : Type} `{DecEq V} : GraphCons V (arcgraph V W)   := {
   gc_empty  := empty;
@@ -395,14 +420,21 @@ Qed.
     like [Adjgraph]: OCaml's [String], [Int], ... match [EqSig] as they
     are, and [Arcgraph.Make (String)] is a arcgraph of strings. *)
 
+(** A type with a boolean equality: what [Make] needs of the vertices. *)
 Module Type EqSig.
+  (** The vertices. *)
   Parameter t     : Type.
+  (** Whether two vertices are equal. *)
   Parameter equal : t -> t -> bool.
 
   Axiom equal_spec : forall x y, equal x y = true <-> x = y.
 End EqSig.
 
+(** The graph over the vertex type [K.t]. Build one from [empty] with
+    [add_vertex], [add_edge], [add_weight] and [remove_vertex]. Every query
+    scans lists: use it for small graphs, or to check another graph against. *)
 Module Make (K : EqSig).
+  (** Equality of vertices: [K.equal]. *)
   Definition eq_dec (x y : K.t) : {x = y} + {x <> y} :=
     match K.equal x y as b return K.equal x y = b -> _ with
     | true  => fun H => left (proj1 (K.equal_spec x y) H)
@@ -410,22 +442,48 @@ Module Make (K : EqSig).
                                  (eq_trans (eq_sym H) (proj2 (K.equal_spec x y) E)))
     end eq_refl.
 
+  (** The spec's [DecEq]: [eq_dec]. *)
   #[export] Instance deceq : DecEq K.t := eq_dec.
 
-  (** Each operation refers to the definition above it of the same name. *)
+  (* Each operation is the one of the same name above, at [K.t]. *)
+
+  (** A graph with edge weights of type [W]. An edge need not have a weight. *)
   Definition graph (W : Type) : Type := arcgraph K.t W.
 
+  (** The graph with no vertices. *)
   Definition empty         {W} : graph W                       := empty.
+  (** [add_vertex v g]: [g] with the vertex [v]. If [v] is already there, it
+      keeps its edges. *)
   Definition add_vertex    {W} : K.t -> graph W -> graph W      := add_vertex.
+  (** [add_edge u v g]: [g] with the edge [u -> v]. If [u] or [v] is not a
+      vertex, [g] is unchanged. A new edge has no weight; an existing one
+      keeps its own. *)
   Definition add_edge      {W} : K.t -> K.t -> graph W -> graph W := add_edge.
+  (** [add_weight w u v g]: [g] with the edge [u -> v] of weight [w],
+      replacing any weight it had. If [u] or [v] is not a vertex, [g] is
+      unchanged. *)
   Definition add_weight    {W} : W -> K.t -> K.t -> graph W -> graph W := add_weight.
+  (** [remove_vertex v g]: [g] without [v] and every edge into or out of it.
+      If [v] is not a vertex, nothing is removed. *)
   Definition remove_vertex {W} : K.t -> graph W -> graph W       := remove_vertex.
 
+  (** [has_vertex g v]: whether [v] is a vertex. *)
   Definition has_vertex {W} (g : graph W) (v : K.t) : bool       := has_vertex g v.
+  (** The vertices, each once. *)
   Definition vertices_of{W} (g : graph W) : list K.t             := vertices g.
+  (** [succs_of g u]: the successors of [u], each once; [[]] if [u] is not a
+      vertex. *)
   Definition succs_of   {W} (g : graph W) (u : K.t) : list K.t   := succs g u.
+  (** [preds_of g v]: the predecessors of [v], each once; [[]] if [v] is not
+      a vertex. *)
   Definition preds_of   {W} (g : graph W) (v : K.t) : list K.t   := preds g v.
+  (** [weight_of g u v]: the weight of the edge [u -> v]; [None] if it has no
+      weight or there is no such edge. *)
   Definition weight_of  {W} (g : graph W) (u v : K.t) : option W := weight g u v.
+  (** The edges [(u, v)], each once: for each [u] in [vertices_of], its
+      successors in turn. *)
   Definition edges_of   {W} (g : graph W) : list (K.t * K.t)     := edges g.
+  (** The weighted edges [((u, v), w)], in the order of [edges_of]. Edges
+      without a weight are left out. *)
   Definition wedges_of  {W} (g : graph W) : list (K.t * K.t * W) := wedges g.
 End Make.
