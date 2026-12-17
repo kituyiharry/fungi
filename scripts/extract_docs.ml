@@ -315,10 +315,19 @@ let comment indent doc =
     if n > 0 && is_space l.[n - 1] then strip (String.sub l 0 (n - 1)) else l
   in
   let lines = List.map strip (String.split_on_char '\n' (String.trim doc)) in
+  (* coqdoc wants these in the first column, so they say nothing about how far
+     the comment is indented: they get the margin of the other lines *)
+  let is_marker l = List.mem (String.trim l) [ "<<"; ">>"; "[["; "]]" ] in
   let margin =
     List.fold_left
-      (fun m l -> if l = "" then m else min m (skip_spaces l 0))
+      (fun m l -> if l = "" || is_marker l then m else min m (skip_spaces l 0))
       max_int (List.tl lines)
+  in
+  let margin = if margin = max_int then 0 else margin in
+  let lines =
+    List.mapi
+      (fun i l -> if i > 0 && is_marker l then String.make margin ' ' ^ String.trim l else l)
+      lines
   in
   let continue l =
     if l = "" then "" else indent ^ "    " ^ String.sub l margin (String.length l - margin)

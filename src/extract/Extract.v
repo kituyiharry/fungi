@@ -2,8 +2,8 @@
 
     Each [Extraction] command below writes one OCaml module;
     src/applic/internals/dune copies each into the main library
-    ([Fungi.Adjgraph], [Fungi.Arcgraph], [Fungi.Ugraph]), so the modules in
-    src/applic can use them directly. Each file is self-contained: the spec's
+    ([Fungi.Adjgraph], [Fungi.Arcgraph], [Fungi.Ugraph], [Fungi.Adjarc]), so
+    the modules in src/applic can use them directly. Each file is self-contained: the spec's
     types they share are copied into each that uses them.
 
     - [AdjGraph.Make] -> [adjgraph.ml]: the adjacency-set graph, as a
@@ -18,6 +18,8 @@
     - [UGraph.Make] -> [ugraph.ml]: the undirected graph over a directed one,
       as a functor over either of the above: [Ugraph.Make (Arcgraph.Make
       (String))].
+    - [AdjArc.Make] -> [adjarc.ml]: the conversions between the first two,
+      [adj_to_arc] and [arc_to_adj], as a functor over both.
 
     Extraction drops comments. src/applic/internals/dune puts the doc ones back:
     each [(** ... *)] directly above a definition in the model is copied to
@@ -33,6 +35,7 @@ Set Warnings "-extraction-default-directory".
 From Stdlib Require Extraction.
 From Stdlib Require Import ExtrOcamlBasic List.
 From Fungi.model Require AdjGraph ArcGraph UGraph.
+From Fungi.transform Require AdjArc.
 
 (** ** Rocq's list functions as OCaml's [List]
 
@@ -68,3 +71,4 @@ Extract Inlined Constant option_map => "Option.map".
 Extraction "adjgraph.ml" AdjGraph.Make.
 Extraction "arcgraph.ml" ArcGraph.Make.
 Extraction "ugraph.ml"   UGraph.Make.
+Extraction "adjarc.ml"   AdjArc.Make.

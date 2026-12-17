@@ -1,4 +1,5 @@
-(* The interface, with the documentation, is in ordgraph.mli. *)
+(* A summary of how to use each functor is above it. The full documentation is
+   in ordgraph.mli. *)
 
 module type S = sig
     type elt
@@ -24,8 +25,30 @@ module type S = sig
     val wedges_of     : 'w graph -> ((elt * elt) * 'w) list
 end
 
+(** A directed graph, from a vertex order. Usage:
+
+    {[
+      module Net = Ordgraph.Make_ord (String)
+
+      let g = Net.(empty |> add_vertex "a" |> add_vertex "b" |> add_weight 3 "a" "b")
+      let s = Net.succs_of g "a"       (* ["b"] *)
+      let w = Net.weight_of g "a" "b"  (* Some 3 *)
+    ]}
+
+    Add the vertices first: an edge to a missing vertex is ignored. For arc
+    lists, see {!Convert}. *)
 module Make_ord (O : Set.OrderedType) =
     Adjgraph.Make (Set.Make (O)) (Map.Make (O))
 
+(** An undirected graph, from a vertex order. Usage:
+
+    {[
+      module Roads = Ordgraph.Make_undirected (String)
+
+      let r = Roads.(empty |> add_vertex "a" |> add_vertex "b" |> add_weight 3 "a" "b")
+      let n = Roads.neighbours_of r "b"  (* ["a"] *)
+      let w = Roads.weight_of r "b" "a"  (* Some 3 *)
+      let d = Roads.to_directed r        (* a graph of Ordgraph.Make_ord (String) *)
+    ]} *)
 module Make_undirected (O : Set.OrderedType) =
     Ugraph.Make (Make_ord (O))

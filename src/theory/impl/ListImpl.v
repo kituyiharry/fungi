@@ -12,6 +12,8 @@
     [NatArcGraph] does the same for [ArcGraph.Make], whose interface
     [EqSig] is a boolean equality.
 
+    [NatAdjArc] converts between the two (AdjArc.v).
+
     [NatUGraph] and [NatArcUGraph] are their undirected graphs ([ugraph],
     GraphUndirected.v), with the same check. *)
 
@@ -21,6 +23,7 @@ Import ListNotations.
 From Fungi.spec  Require Import Graph GraphEquiv GraphUndirected.
 From Fungi.model Require Import AdjGraph.
 From Fungi.model Require        ArcGraph UGraph.
+From Fungi.transform Require    AdjArc.
 
 (** The list implementations need decidable equality on elements. *)
 Module Type Key.
@@ -177,6 +180,10 @@ Module NatArcGraph := ArcGraph.Make NatEq.
     models are a [DirectedSig]. *)
 Module NatUndirected    := UGraph.Make NatGraph.
 Module NatArcUndirected := UGraph.Make NatArcGraph.
+
+(** The conversions between the two models, which commute with every
+    operation. *)
+Module NatAdjArc := AdjArc.Make NatGraph NatArcGraph.
 
 (** The two models agree: the same construction script builds equivalent
     graphs with each, by [gequiv_gc_run]. *)

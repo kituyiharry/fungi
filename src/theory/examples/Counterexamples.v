@@ -169,3 +169,19 @@ Proof.
   intros [_ Hw]. assert (He : edge road5 1 2) by (apply in_edges; solve_in).
   specialize (Hw 1 2 He). vm_compute in Hw. discriminate.
 Qed.
+
+(** ** Converting a graph that is not well formed
+
+    [dangling] has an arc to [2], which is no vertex. Adjacency sets cannot
+    hold it, so [arc_to_adj] drops it: without [wf], a converted graph need
+    not be the same graph. *)
+Example dangling_convert : edges (NatAdjArc.arc_to_adj dangling) = [].
+Proof. vm_compute. reflexivity. Qed.
+
+Example dangling_not_wequiv : ~ wequiv dangling (NatAdjArc.arc_to_adj dangling).
+Proof.
+  intros [[_ He] _].
+  assert (Hin : In (1, 2) (edges (NatAdjArc.arc_to_adj dangling))).
+  { apply in_edges, He. exact (proj1 dangling_edge). }
+  revert Hin. solve_not_in.
+Qed.

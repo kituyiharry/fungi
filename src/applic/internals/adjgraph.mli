@@ -128,7 +128,19 @@ module type MapSig =
     which neighbours are the same, and removing a vertex can leave edges to
     it or drop edges to another. [invb] does not reliably detect this. In
     OCaml, [Ordgraph.Make_ord] rules it out by building both from one
-    [compare]. *)
+    [compare].
+
+    Usage, from OCaml:
+    {[
+      (* the usual way: one order, and only the safe operations *)
+      module Net = Ordgraph.Make_ord (String)
+
+      (* with a set and a map of your own, which must use the same order *)
+      module Own = Adjgraph.Make (Set.Make (String)) (Map.Make (String))
+
+      let g = Net.(empty |> add_vertex "a" |> add_vertex "b" |> add_weight 3 "a" "b")
+      let w = Net.weight_of g "a" "b"  (* Some 3 *)
+    ]} *)
 module Make :
  functor (S:SetSig) ->
  functor (M:MapSig with type key = S.elt) ->

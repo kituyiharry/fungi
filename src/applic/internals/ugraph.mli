@@ -28,10 +28,9 @@ type 'a sig0 = 'a
 
 (**/**)
 
-(** A directed graph: what [Make] needs of one. [Adjgraph.Make],
-    [Arcgraph.Make] and [Ordgraph.Make_ord] all provide it. Its operations
-    are specified by the laws of the spec, which those graphs are proved to
-    satisfy. *)
+(** A directed graph. [Adjgraph.Make], [Arcgraph.Make] and
+    [Ordgraph.Make_ord] all provide one. Its operations are specified by the
+    laws of the spec, which those graphs are proved to satisfy. *)
 module type DirectedSig =
  sig
   (** The vertices. *)
@@ -88,7 +87,19 @@ module type DirectedSig =
     [G].
 
     The type [graph] is abstract, so a directed graph is never mistaken for
-    an undirected one; [to_directed] goes the other way. *)
+    an undirected one; [to_directed] goes the other way.
+
+    Usage, from OCaml:
+    {[
+      (* the usual way: over adjacency sets, from one order *)
+      module Roads = Ordgraph.Make_undirected (String)
+
+      (* over another directed graph *)
+      module Arc_roads = Ugraph.Make (Arcgraph.Make (String))
+
+      let r = Roads.(empty |> add_vertex "a" |> add_vertex "b" |> add_weight 3 "a" "b")
+      let w = Roads.weight_of r "b" "a"  (* Some 3 *)
+    ]} *)
 module Make :
  functor (G:DirectedSig) ->
  sig

@@ -40,13 +40,14 @@ Ltac solve_not_in :=
 
 (** ** A diamond
 
-    <<
+<<
           1
          / \
         2   3
          \ /
           4
-    >> *)
+>>
+*)
 
 Definition diamond : list (gc_op nat) :=
   [GcVertex 1; GcVertex 2; GcVertex 3; GcVertex 4;
@@ -252,3 +253,36 @@ Example roads_remove_road :
   wedges (uremove_edge 2 1 roads) = [(2, 3, 9); (3, 2, 9)] /\
   vertex (uremove_edge 2 1 roads) 1.
 Proof. split; [vm_compute; reflexivity | solve_in]. Qed.
+
+(** ** Converting between the models
+
+    [NatAdjArc] (transform/AdjArc.v) converts a graph from one model to the
+    other. *)
+
+Import NatAdjArc.
+
+(** The diamond with a weight on one edge. *)
+Definition adj_wdiamond : Adj := gc_weight 7 1 2 adj_diamond.
+
+(** The same edges and weight, in another order. *)
+Example wdiamond_convert :
+  edges adj_wdiamond               = [(2, 4); (1, 3); (1, 2); (3, 4)] /\
+  edges (adj_to_arc adj_wdiamond)  = [(3, 4); (1, 2); (1, 3); (2, 4)] /\
+  wedges (adj_to_arc adj_wdiamond) = [(1, 2, 7)].
+Proof. repeat split; vm_compute; reflexivity. Qed.
+
+(** Removing [2] and then converting, or converting and then removing [2],
+    gives the same graph ([adj_to_arc_remove_vertex]). *)
+Example wdiamond_square :
+  wequiv (adj_to_arc (gr_vertex 2 adj_wdiamond)) (gr_vertex 2 (adj_to_arc adj_wdiamond)).
+Proof. apply adj_to_arc_remove_vertex. apply wf_gc_weight, wf_gc_run. Qed.
+
+(** It need not be the same value. This arc list holds [1] twice; the round
+    trip gives an equivalent graph ([arc_to_adj_to_arc]) that holds it once. *)
+Definition twice : Arc := gc_vertex 1 (gc_vertex 1 gc_empty).
+
+Example twice_round_trip : wequiv (adj_to_arc (arc_to_adj twice)) twice.
+Proof. apply arc_to_adj_to_arc. apply wf_gc_vertex, wf_gc_vertex, wf_gc_empty. Qed.
+
+Example twice_round_trip_value : adj_to_arc (arc_to_adj twice) <> twice.
+Proof. vm_compute. discriminate. Qed.

@@ -2,9 +2,10 @@
 
     A paragraph, with {braces}, an @at sign and [code {as it is} @here].
 
-    <<
+<<
       verbatim { text }
-    >> *)
+>>
+*)
 
 From Stdlib Require Import List.
 

@@ -146,5 +146,18 @@ It is `Ugraph.Make`, which makes an undirected graph from any of the verified
 directed ones. `Roads.to_directed r` gives the directed graph, with both arcs
 of each edge, to run the algorithms on.
 
+`Convert.Make` converts between this graph and `Arcgraph`, the arc-list one. The
+conversions are proved to keep the vertices, edges and weights, and to commute
+with every operation:
+
+```ocaml
+    module Arcs = Arcgraph.Make(String);;
+    module Conv = Convert.Make(Net)(Arcs);;
+
+    let arcs = Conv.adj_to_arc g;;
+    Arcs.weight_of arcs "A" "B";;                        (* Some 2. *)
+    Net.weight_of (Conv.arc_to_adj arcs) "A" "B";;       (* Some 2. *)
+```
+
 `examples/ordgraph/flights.ml` is a complete program, including how to run the
 algorithms above on it.

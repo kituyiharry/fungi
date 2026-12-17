@@ -93,6 +93,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   where editors and odoc show them. Each `(** ... *)` directly above a definition,
   module or record field goes above the item of the same module path. Every
   item of the two models now has a comment.
+- **Conversions between the models** (`src/theory/transform/`).
+  `convert` (`Convert.v`) rebuilds a graph in another lawful representation.
+  It is proved to keep the vertices, edges and weights, and to commute with
+  every operation, so with any sequence of them (`convert_run`); converting
+  back gives the same graph. `AdjArc.Make` (`AdjArc.v`) is `adj_to_arc` and
+  `arc_to_adj` between `AdjGraph` and `ArcGraph`, and `run_agree` shows that
+  any operations, weights and removals included, build the same graph in
+  both. `ListImpl.NatAdjArc` is the instance for `nat`. `GraphEquiv.v` gains
+  the lemmas this rests on: every operation respects `wequiv`
+  (`wequiv_gc_weight`, ...), and equivalent graphs list the same things
+  (`wequiv_vertices`, ...).
+- **`Convert`: the conversions, in OCaml.** `Convert.Make (Adj) (Arc)` gives
+  `adj_to_arc` and `arc_to_adj`, for instance over `Ordgraph.Make_ord
+  (String)` and `Arcgraph.Make (String)`. It wraps the extracted `Adjarc`.
+  `test/graph/convert_tests.ml` checks the theorems on random graphs. The
+  interface both functors take, `DirectedSig`, moves from `UGraph.v` to
+  `src/theory/model/Directed.v`.
+- **Scripts with every operation** (`src/theory/spec/GraphScript.v`).
+  `graph_op` lists the operations of the spec, weights and removal included,
+  and `graph_run` applies a list of them. A script keeps a graph well formed
+  (`wf_graph_run`) and equivalent graphs equivalent (`wequiv_graph_run`).
+  `graph_run_of_gc_op` shows that a `gc_op` script is one of these.
 - **The models agree, by proof.** Construction scripts (`gc_op`, `gc_run`
   in `GraphCons.v`) list `gc_vertex`/`gc_edge` steps; `gequiv_gc_run`
   proves that any two lawful representations running the same script build

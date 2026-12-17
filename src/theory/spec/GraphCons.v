@@ -34,7 +34,10 @@ Class GraphConsLaws (V G : Type) `{GraphOps V G} `{GraphWf G} `{GraphCons V G} :
 
     A script lists the constructions to apply to [gc_empty], in order.
     Every representation runs the same script the same way, so a script
-    names "the same graph" across representations (see [gequiv_gc_run]). *)
+    names "the same graph" across representations (see [gequiv_gc_run]).
+
+    [graph_op] (GraphScript.v) is the larger version, with weights and
+    removal. *)
 Inductive gc_op (V : Type) :=
 | GcVertex (v : V)
 | GcEdge   (u v : V).

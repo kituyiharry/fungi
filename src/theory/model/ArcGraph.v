@@ -2,11 +2,11 @@
 
     A graph as three lists, newest first:
 
-    <<
+<<
       verts : vertices                   (duplicates allowed)
       arcs  : (u, v) for each edge u -> v (duplicates allowed)
       wts   : (u, v, w) for each weight given to u -> v; the first one counts
-    >>
+>>
 
     Every query scans the lists, so the model is slow but evidently right:
     it is the reference that implementations are tested against (see
@@ -501,7 +501,21 @@ End EqSig.
 (** The graph over the vertex type [K.t]. Build one from [empty] with
     [add_vertex], [add_edge], [add_weight], [remove_vertex] and
     [remove_edge]. Every query scans lists: use it for small graphs, or to
-    check another graph against. *)
+    check another graph against.
+
+    Usage, from OCaml:
+[[
+      module Arcs = Arcgraph.Make (String)
+
+      let g = Arcs.(empty |> add_vertex "a" |> add_vertex "b" |> add_weight 3 "a" "b")
+
+      (* to and from the adjacency-set graph *)
+      module Net  = Ordgraph.Make_ord (String)
+      module Conv = Convert.Make (Net) (Arcs)
+
+      let w = Net.weight_of (Conv.arc_to_adj g) "a" "b"  (* Some 3 *)
+]]
+*)
 Module Make (K : EqSig).
   (** Equality of vertices: [K.equal]. *)
   Definition eq_dec (x y : K.t) : {x = y} + {x <> y} :=
@@ -566,7 +580,7 @@ Module Make (K : EqSig).
 
   (** *** The laws again, at [K.t]
 
-      With these, [Make K] is a [DirectedSig] (UGraph.v), so it has an
+      With these, [Make K] is a [DirectedSig] (Directed.v), so it has an
       undirected counterpart. *)
 
   Definition inv {W} (g : graph W) : Prop := inv g.
