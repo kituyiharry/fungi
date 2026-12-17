@@ -9,6 +9,8 @@
       convert between adjacency sets, arc lists and matrices, you get the same
       graph.
 
+    UndirectedMatrix.v does the same for undirected graphs.
+
     Each theorem has its diagram above it, drawn as in AdjArc.v: an arrow is a
     function, a dot is the graph that it gives, and [==] marks where two ways
     round meet. *)
@@ -38,22 +40,12 @@ Module Conversions (Mat : MatSig) (G : DirectedSig).
     Mat.make (G.vertices_of g)
       (fun u v => if G.has_edge g u v then Edge (G.weight_of g u v) else NoEdge).
 
-  (** [entries m]: the edges of [m] with their weights, row by row. *)
-  Definition entries {V W : Type} (m : Mat.t V W) : list (V * V * option W) :=
-    let vs := index_from 0 (Mat.vertices_of m) in
-    flat_map (fun iu =>
-      flat_map (fun jv =>
-        match Mat.get m (fst iu) (fst jv) with
-        | Edge ow => [(snd iu, snd jv, ow)]
-        | NoEdge  => []
-        end) vs) vs.
-
   (** [of_matrix m]: the graph with the vertices, edges and weights of [m]. [m]
       must not have a vertex twice; the matrix of a graph never does. *)
   Definition of_matrix {W : Type} (m : Mat.t G.elt W) : G.graph W :=
     Eval cbv beta iota delta
       [build copy_entry copy_vertices gc_empty gc_vertex gc_edge gc_weight]
-    in build (Mat.vertices_of m) (entries m).
+    in build (Mat.vertices_of m) (entries (Mat.vertices_of m) (Mat.get m)).
 End Conversions.
 
 (** ** It is the same graph *)
@@ -134,28 +126,11 @@ Module Laws (Mat : MatSig) (G : DirectedSig).
 
     (** *** From a matrix to its graph *)
 
-    Lemma in_entries m u v ow :
-      mat_wf m -> In (u, v, ow) (entries m) <-> edge m u v /\ weight m u v = ow.
-    Proof.
-      intro Hm. rewrite <- at_edge. unfold entries. rewrite in_flat_map. split.
-      - intros ([i x] & Hi & Hin). apply in_flat_map in Hin as ([j y] & Hj & Hin).
-        apply in_index_from in Hi as (i' & -> & Hi), Hj as (j' & -> & Hj). cbn in Hin.
-        destruct (Mat.get m i' j') as [| c] eqn:Hc; [contradiction |].
-        destruct Hin as [[= -> -> ->] | []].
-        rewrite (at_index m i' j' u v Hm Hi Hj). exact Hc.
-      - unfold at_. destruct (index_of u _) as [i|] eqn:Hi; [| discriminate].
-        destruct (index_of v _) as [j|] eqn:Hj; [| discriminate]. intro Hc.
-        apply index_of_some in Hi, Hj.
-        exists (i, u). split; [apply in_index_from; exists i; auto |].
-        apply in_flat_map. exists (j, v). split; [apply in_index_from; exists j; auto |].
-        cbn. rewrite Hc. left. reflexivity.
-    Qed.
-
     Lemma of_matrix_spec m : mat_wf m -> G.inv (of_matrix m) /\ m == of_matrix m.
     Proof.
       intro Hm.
       refine (build_spec (L1 := MatView.laws) (G2 := G.graph W) m
-                (Mat.vertices_of m) (entries m) Hm _ _).
+                (Mat.vertices_of m) (entries (Mat.vertices_of m) (Mat.get m)) Hm _ _).
       - intro v. reflexivity.
       - intros u v ow. apply in_entries, Hm.
     Qed.

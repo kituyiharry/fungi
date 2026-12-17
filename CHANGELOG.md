@@ -115,6 +115,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   implements it over any vector (`VecSig`), which OCaml's `Array` is. Indexes
   are `nat` in Rocq and `int` in OCaml, a mapping that is trusted.
   `examples/matrix/distances.ml` is an example: Floyd–Warshall, with routes.
+- **The matrix of an undirected graph.** `Convert.Make_matrix_undirected (U)`
+  converts an undirected graph to its matrix and back. `of_matrix` takes an
+  equality on weights, and gives `None` for a matrix that is not symmetric or
+  has a vertex twice. `src/theory/transform/UndirectedMatrix.v` proves that the
+  matrix of an undirected graph is symmetric, that converting there and back
+  gives the same graph, and that `of_matrix` gives a graph in exactly the
+  other cases. `UGraph.UndirectedSig` is the interface it needs: what
+  `UndirectedOf` had, without the directed graph underneath.
 - **`Convert`: the conversions, in OCaml.** `Convert.Make (Adj) (Arc)` gives
   `adj_to_arc` and `arc_to_adj`, for instance over `Ordgraph.Make_ord
   (String)` and `Arcgraph.Make (String)`. It wraps the extracted `Adjarc`.

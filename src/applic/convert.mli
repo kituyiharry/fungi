@@ -14,12 +14,14 @@
     ]}
 
     {!Make_matrix} converts either one to a {!Matrix} and back, for algorithms
-    that work by index.
+    that work by index. {!Make_matrix_undirected} does so for an undirected
+    graph.
 
     {1 What is proved}
 
-    The conversions are extracted from Rocq ([AdjArc.v] and [GraphMatrix.v] in
-    [src/theory/transform]), where these are proved for every well-formed graph:
+    The conversions are extracted from Rocq ([AdjArc.v], [GraphMatrix.v] and
+    [UndirectedMatrix.v] in [src/theory/transform]), where these are proved for
+    every well-formed graph:
 
     - {b The same graph.} A converted graph has the same vertices, edges and
       weights, and is well formed.
@@ -40,6 +42,9 @@
       started with.
     - {b The way round does not matter.} Between the three formats, converting
       through a third one gives the same graph as converting directly.
+    - {b Undirected graphs stay undirected.} The matrix of one is symmetric, and
+      a matrix converts to one exactly when it is symmetric and has no vertex
+      twice.
 
     {1 What to watch for}
 
@@ -85,4 +90,34 @@ module Make_matrix (G : Adjarc.DirectedSig) : sig
     (** [of_matrix m]: the graph with the vertices, edges and weights of [m]. [m]
         must not have a vertex twice; the matrix of a graph never does. *)
     val of_matrix : (G.elt, 'w) Matrix.t -> 'w G.graph
+end
+
+(** The conversions between [U], an undirected graph, and its {!Matrix}. Use
+    {!Ordgraph.Make_undirected} for [U], or {!Ugraph.Make}:
+
+    {[
+      module Roads = Ordgraph.Make_undirected (String)
+      module Conv  = Convert.Make_matrix_undirected (Roads)
+
+      let r = Roads.(empty |> add_vertex "a" |> add_vertex "b" |> add_weight 3 "a" "b")
+      let m = Conv.to_matrix r
+
+      let same = Matrix.get m 0 1 = Matrix.get m 1 0  (* true *)
+      let back = Conv.of_matrix Int.equal m           (* Some graph *)
+    ]} *)
+module Make_matrix_undirected (U : Graphmatrix.UndirectedSig) : sig
+
+    (** [to_matrix g]: the matrix of [g]. It is symmetric: an edge between two
+        vertices is in both of their cells, with its weight. Its indexes follow
+        [U.vertices_of g]. It looks up every pair of vertices in [g]. *)
+    val to_matrix : 'w U.graph -> (U.elt, 'w) Matrix.t
+
+    (** [of_matrix equal m]: the undirected graph with the vertices, edges and
+        weights of [m]. It is [None] if [m] is not symmetric, or has a vertex
+        twice, since no undirected graph has that matrix.
+
+        [equal] compares two weights, such as [Int.equal] or [Float.equal]. The
+        proofs assume that it is true only for weights that are the same. With a
+        looser one, such as a tolerance, an edge gets one of its two weights. *)
+    val of_matrix : ('w -> 'w -> bool) -> (U.elt, 'w) Matrix.t -> 'w U.graph option
 end

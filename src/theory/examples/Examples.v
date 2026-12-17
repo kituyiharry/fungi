@@ -311,4 +311,27 @@ Section Matrix.
   Example wdiamond_matrix_arcs :
     wequiv (matrix_to_arc (adj_to_matrix adj_wdiamond)) (NatAdjArc.adj_to_arc adj_wdiamond).
   Proof. apply adj_to_matrix_then_matrix_to_arc. apply wf_gc_weight, wf_gc_run. Qed.
+
+  (** The undirected path [1 - 2 - 3]. Its type is abstract, so its matrix
+      can't be computed here; the theorems say what is needed. *)
+  Definition path_123 : NatUndirected.graph nat :=
+    let vs := fold_right NatUndirected.add_vertex NatUndirected.empty [1; 2; 3] in
+    NatUndirected.add_edge 2 3 (NatUndirected.add_weight 7 1 2 vs).
+
+  (** Its matrix is symmetric, so it converts back... *)
+  Example path_123_matrix :
+    let m := NatUndirectedMatrix.to_matrix path_123 in
+    NatUndirectedMatrix.symmetric m /\
+    exists g, NatUndirectedMatrix.of_matrix Nat.eqb m = Some g.
+  Proof.
+    split; [apply NatUndirectedMatrix.to_matrix_sym |].
+    destruct (NatUndirectedMatrix.of_to_matrix Nat.eqb path_123 PeanoNat.Nat.eqb_eq)
+      as [g [Hg _]].
+    exists g. exact Hg.
+  Qed.
+
+  (** ...and the matrix of the directed diamond is not, so it doesn't. *)
+  Example wdiamond_not_undirected :
+    NatUndirectedMatrix.of_matrix Nat.eqb (adj_to_matrix adj_wdiamond) = None.
+  Proof. vm_compute. reflexivity. Qed.
 End Matrix.

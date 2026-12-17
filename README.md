@@ -170,6 +170,20 @@ algorithms that work by index, such as Floyd–Warshall:
     Matrix.get m 0 1;;        (* Edge (Some 2.) *)
 ```
 
+For an undirected graph, `Convert.Make_matrix_undirected` does the same. Its
+matrix is symmetric, and `of_matrix` gives `None` for one that isn't:
+
+```ocaml
+    module Roads = Ordgraph.Make_undirected(String);;
+    module Conv_roads = Convert.Make_matrix_undirected(Roads);;
+
+    let r = Roads.(empty |> add_vertex "A" |> add_vertex "B" |> add_weight 2. "A" "B");;
+    let mr = Conv_roads.to_matrix r;;
+    Matrix.get mr 1 0;;                    (* Edge (Some 2.), as at 0 1 *)
+    Conv_roads.of_matrix Float.equal mr;;  (* Some graph *)
+    Conv_roads.of_matrix Float.equal m;;   (* None: m has A -> B only *)
+```
+
 `examples/ordgraph/flights.ml` is a complete program, including how to run the
 algorithms above on it. `examples/matrix/distances.ml` finds the fastest way
 between every two cities on a `Matrix`.

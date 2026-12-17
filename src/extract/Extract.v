@@ -21,9 +21,10 @@
     - [AdjArc.Make] -> [adjarc.ml]: the conversions between the first two,
       [adj_to_arc] and [arc_to_adj], as a functor over both.
 
-    - [Matrix.Make] and [GraphMatrix.Conversions] -> [graphmatrix.ml]: the
-      matrix of a graph, over a vector such as OCaml's [Array], and the
-      conversions between it and any of the directed graphs.
+    - [Matrix.Make], [GraphMatrix.Conversions] and
+      [UndirectedMatrix.UndirectedConversions] -> [graphmatrix.ml]: the matrix
+      of a graph, over a vector such as OCaml's [Array], and the conversions
+      between it and any of the directed graphs, or undirected ones.
 
     Extraction drops comments. src/applic/internals/dune puts the doc ones back:
     each [(** ... *)] directly above a definition in the model is copied to
@@ -43,7 +44,7 @@ From Stdlib Require Import ExtrOcamlBasic List.
    vertices of a graph in memory, so it stays far below that. *)
 From Stdlib Require Import ExtrOcamlNatInt.
 From Fungi.model Require AdjGraph ArcGraph UGraph Matrix.
-From Fungi.transform Require AdjArc GraphMatrix.
+From Fungi.transform Require AdjArc GraphMatrix UndirectedMatrix.
 
 (** ** Rocq's list functions as OCaml's [List]
 
@@ -67,6 +68,8 @@ Extract Inlined Constant filter     => "List.filter".
 Extract Inlined Constant find       => "List.find_opt".
 Extract Inlined Constant forallb    => "List.for_all".
 Extract Inlined Constant existsb    => "List.exists".
+(* an [int], as [nat] is *)
+Extract Inlined Constant length     => "List.length".
 (* Rocq: fold_left f l a, fold_right f a l; OCaml: fold_left f a l, fold_right f l a *)
 Extract Inlined Constant fold_left  => "(fun f l a -> List.fold_left  f a l)".
 Extract Inlined Constant fold_right => "(fun f a l -> List.fold_right f l a)".
@@ -80,4 +83,5 @@ Extraction "adjgraph.ml" AdjGraph.Make.
 Extraction "arcgraph.ml" ArcGraph.Make.
 Extraction "ugraph.ml"   UGraph.Make.
 Extraction "adjarc.ml"   AdjArc.Make.
-Extraction "graphmatrix.ml" Matrix.Make GraphMatrix.Conversions.
+Extraction "graphmatrix.ml"
+  Matrix.Make GraphMatrix.Conversions UndirectedMatrix.UndirectedConversions.

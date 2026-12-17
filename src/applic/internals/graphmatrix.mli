@@ -13,6 +13,8 @@
       convert between adjacency sets, arc lists and matrices, you get the same
       graph.
 
+    UndirectedMatrix.v does the same for undirected graphs.
+
     Each theorem has its diagram above it, drawn as in AdjArc.v: an arrow is a
     function, a dot is the graph that it gives, and [==] marks where two ways
     round meet. *)
@@ -64,6 +66,39 @@ module type DirectedSig =
 
   (** [weight_of g u v]: the weight of [u -> v], if it has one. *)
   val weight_of : 'a1 graph -> elt -> elt -> 'a1 option
+ end
+
+module type UndirectedSig =
+ sig
+  type elt
+
+  type 'x graph
+
+  val empty : 'a1 graph
+
+  val add_vertex : elt -> 'a1 graph -> 'a1 graph
+
+  val add_edge : elt -> elt -> 'a1 graph -> 'a1 graph
+
+  val add_weight : 'a1 -> elt -> elt -> 'a1 graph -> 'a1 graph
+
+  val remove_vertex : elt -> 'a1 graph -> 'a1 graph
+
+  val remove_edge : elt -> elt -> 'a1 graph -> 'a1 graph
+
+  val has_vertex : 'a1 graph -> elt -> bool
+
+  val has_edge : 'a1 graph -> elt -> elt -> bool
+
+  val weight_of : 'a1 graph -> elt -> elt -> 'a1 option
+
+  val vertices_of : 'a1 graph -> elt list
+
+  val neighbours_of : 'a1 graph -> elt -> elt list
+
+  val edges_of : 'a1 graph -> (elt * elt) list
+
+  val wedges_of : 'a1 graph -> ((elt * elt) * 'a1) list
  end
 
 (** A cell of the matrix: no edge, or an edge with the weight that it has, if
@@ -160,6 +195,11 @@ module Make :
 (** [index_from i vs]: each vertex of [vs] with its index, counting from [i]. *)
 val index_from : int -> 'a1 list -> (int * 'a1) list
 
+(** [entries vs get]: the edges of the matrix with the vertices [vs] and the
+    cells [get i j], with their weights, row by row. *)
+val entries :
+  'a1 list -> (int -> int -> 'a2 cell) -> (('a1 * 'a1) * 'a2 option) list
+
 (** The conversions between the graph [G] and the matrix [Mat]. From OCaml, use
     [Convert.Make_matrix], which is this with [Matrix] for [Mat]. *)
 module Conversions :
@@ -171,10 +211,42 @@ module Conversions :
       when lookups in [g] are, as with adjacency sets. *)
   val to_matrix : 'a1 G.graph -> (G.elt, 'a1) Mat.t
 
-  (** [entries m]: the edges of [m] with their weights, row by row. *)
-  val entries : ('a1, 'a2) Mat.t -> (('a1 * 'a1) * 'a2 option) list
-
   (** [of_matrix m]: the graph with the vertices, edges and weights of [m]. [m]
       must not have a vertex twice; the matrix of a graph never does. *)
   val of_matrix : (G.elt, 'a1) Mat.t -> 'a1 G.graph
+ end
+
+(** [cell_equal equal c d]: whether two cells are the same, with [equal] to
+    compare weights. *)
+val cell_equal : ('a1 -> 'a1 -> bool) -> 'a1 cell -> 'a1 cell -> bool
+
+(** [is_symmetric equal vs get]: whether the matrix with the vertices [vs] and
+    the cells [get i j] has the same cell at [i], [j] as at [j], [i]. *)
+val is_symmetric :
+  ('a2 -> 'a2 -> bool) -> 'a1 list -> (int -> int -> 'a2 cell) -> bool
+
+(** The conversions between the undirected graph [U] and the matrix [Mat]. From
+    OCaml, use [Convert.Make_matrix_undirected], which is this with [Matrix]
+    for [Mat]. *)
+module UndirectedConversions :
+ functor (Mat:MatSig) ->
+ functor (U:UndirectedSig) ->
+ sig
+  (** [to_matrix g]: the matrix of [g], which has every edge both ways. Index
+      [i] is the [i]th vertex of [U.vertices_of g]. It looks up every pair of
+      vertices in [g]. *)
+  val to_matrix : 'a1 U.graph -> (U.elt, 'a1) Mat.t
+
+  (** [add_vertices vs g]: [g] with the vertices [vs]. *)
+  val add_vertices : U.elt list -> 'a1 U.graph -> 'a1 U.graph
+
+  (** [add_entries es g]: [g] with the edges [es], and their weights. *)
+  val add_entries :
+    ((U.elt * U.elt) * 'a1 option) list -> 'a1 U.graph -> 'a1 U.graph
+
+  (** [of_matrix equal m]: the graph with the vertices, edges and weights of
+      [m]. It is [None] if [m] is not symmetric, with [equal] to compare
+      weights, or has a vertex twice: no undirected graph has that matrix. *)
+  val of_matrix :
+    ('a1 -> 'a1 -> bool) -> (U.elt, 'a1) Mat.t -> 'a1 U.graph option
  end

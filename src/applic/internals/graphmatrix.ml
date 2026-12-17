@@ -13,6 +13,8 @@
       convert between adjacency sets, arc lists and matrices, you get the same
       graph.
 
+    UndirectedMatrix.v does the same for undirected graphs.
+
     Each theorem has its diagram above it, drawn as in AdjArc.v: an arrow is a
     function, a dot is the graph that it gives, and [==] marks where two ways
     round meet. *)
@@ -64,6 +66,39 @@ module type DirectedSig =
 
   (** [weight_of g u v]: the weight of [u -> v], if it has one. *)
   val weight_of : 'a1 graph -> elt -> elt -> 'a1 option
+ end
+
+module type UndirectedSig =
+ sig
+  type elt
+
+  type 'x graph
+
+  val empty : 'a1 graph
+
+  val add_vertex : elt -> 'a1 graph -> 'a1 graph
+
+  val add_edge : elt -> elt -> 'a1 graph -> 'a1 graph
+
+  val add_weight : 'a1 -> elt -> elt -> 'a1 graph -> 'a1 graph
+
+  val remove_vertex : elt -> 'a1 graph -> 'a1 graph
+
+  val remove_edge : elt -> elt -> 'a1 graph -> 'a1 graph
+
+  val has_vertex : 'a1 graph -> elt -> bool
+
+  val has_edge : 'a1 graph -> elt -> elt -> bool
+
+  val weight_of : 'a1 graph -> elt -> elt -> 'a1 option
+
+  val vertices_of : 'a1 graph -> elt list
+
+  val neighbours_of : 'a1 graph -> elt -> elt list
+
+  val edges_of : 'a1 graph -> (elt * elt) list
+
+  val wedges_of : 'a1 graph -> ((elt * elt) * 'a1) list
  end
 
 (** A cell of the matrix: no edge, or an edge with the weight that it has, if
@@ -195,6 +230,20 @@ let rec index_from i = function
 | [] -> []
 | v :: vs0 -> (i, v) :: (index_from (Stdlib.Int.succ i) vs0)
 
+(** val entries :
+    'a1 list -> (int -> int -> 'a2 cell) -> (('a1 * 'a1) * 'a2 option) list **)
+
+(** [entries vs get]: the edges of the matrix with the vertices [vs] and the
+    cells [get i j], with their weights, row by row. *)
+let entries vs get0 =
+  let ivs = index_from 0 vs in
+  List.concat_map (fun iu ->
+    List.concat_map (fun jv ->
+      match get0 (fst iu) (fst jv) with
+      | NoEdge -> []
+      | Edge ow -> (((snd iu), (snd jv)), ow) :: []) ivs)
+    ivs
+
 (** The conversions between the graph [G] and the matrix [Mat]. From OCaml, use
     [Convert.Make_matrix], which is this with [Matrix] for [Mat]. *)
 module Conversions =
@@ -210,18 +259,6 @@ module Conversions =
     Mat.make (G.vertices_of g) (fun u v ->
       if G.has_edge g u v then Edge (G.weight_of g u v) else NoEdge)
 
-  (** val entries : ('a1, 'a2) Mat.t -> (('a1 * 'a1) * 'a2 option) list **)
-
-  (** [entries m]: the edges of [m] with their weights, row by row. *)
-  let entries m =
-    let vs = index_from 0 (Mat.vertices_of m) in
-    List.concat_map (fun iu ->
-      List.concat_map (fun jv ->
-        match Mat.get m (fst iu) (fst jv) with
-        | NoEdge -> []
-        | Edge ow -> (((snd iu), (snd jv)), ow) :: []) vs)
-      vs
-
   (** val of_matrix : (G.elt, 'a1) Mat.t -> 'a1 G.graph **)
 
   (** [of_matrix m]: the graph with the vertices, edges and weights of [m]. [m]
@@ -233,7 +270,91 @@ module Conversions =
       (match o with
        | Some w -> G.add_weight w u v r
        | None -> G.add_edge u v r))
-      (entries m)
+      (entries (Mat.vertices_of m) (Mat.get m))
       ((fun f l a -> List.fold_left  f a l) (fun r v -> G.add_vertex v r)
         (Mat.vertices_of m) G.empty)
+ end
+
+(** val cell_equal : ('a1 -> 'a1 -> bool) -> 'a1 cell -> 'a1 cell -> bool **)
+
+(** [cell_equal equal c d]: whether two cells are the same, with [equal] to
+    compare weights. *)
+let cell_equal equal c d =
+  match c with
+  | NoEdge -> (match d with
+               | NoEdge -> true
+               | Edge _ -> false)
+  | Edge w ->
+    (match w with
+     | Some x ->
+       (match d with
+        | NoEdge -> false
+        | Edge w0 -> (match w0 with
+                      | Some y -> equal x y
+                      | None -> false))
+     | None ->
+       (match d with
+        | NoEdge -> false
+        | Edge w0 -> (match w0 with
+                      | Some _ -> false
+                      | None -> true)))
+
+(** val is_symmetric :
+    ('a2 -> 'a2 -> bool) -> 'a1 list -> (int -> int -> 'a2 cell) -> bool **)
+
+(** [is_symmetric equal vs get]: whether the matrix with the vertices [vs] and
+    the cells [get i j] has the same cell at [i], [j] as at [j], [i]. *)
+let is_symmetric equal vs get0 =
+  let ivs = index_from 0 vs in
+  List.for_all (fun iu ->
+    List.for_all (fun jv ->
+      cell_equal equal (get0 (fst iu) (fst jv)) (get0 (fst jv) (fst iu))) ivs)
+    ivs
+
+(** The conversions between the undirected graph [U] and the matrix [Mat]. From
+    OCaml, use [Convert.Make_matrix_undirected], which is this with [Matrix]
+    for [Mat]. *)
+module UndirectedConversions =
+ functor (Mat:MatSig) ->
+ functor (U:UndirectedSig) ->
+ struct
+  (** val to_matrix : 'a1 U.graph -> (U.elt, 'a1) Mat.t **)
+
+  (** [to_matrix g]: the matrix of [g], which has every edge both ways. Index
+      [i] is the [i]th vertex of [U.vertices_of g]. It looks up every pair of
+      vertices in [g]. *)
+  let to_matrix g =
+    Mat.make (U.vertices_of g) (fun u v ->
+      if U.has_edge g u v then Edge (U.weight_of g u v) else NoEdge)
+
+  (** val add_vertices : U.elt list -> 'a1 U.graph -> 'a1 U.graph **)
+
+  (** [add_vertices vs g]: [g] with the vertices [vs]. *)
+  let add_vertices vs g =
+    (fun f l a -> List.fold_left  f a l) (fun g0 v -> U.add_vertex v g0) vs g
+
+  (** val add_entries :
+      ((U.elt * U.elt) * 'a1 option) list -> 'a1 U.graph -> 'a1 U.graph **)
+
+  (** [add_entries es g]: [g] with the edges [es], and their weights. *)
+  let add_entries es g =
+    (fun f l a -> List.fold_left  f a l) (fun g0 e ->
+      match snd e with
+      | Some w -> U.add_weight w (fst (fst e)) (snd (fst e)) g0
+      | None -> U.add_edge (fst (fst e)) (snd (fst e)) g0) es g
+
+  (** val of_matrix :
+      ('a1 -> 'a1 -> bool) -> (U.elt, 'a1) Mat.t -> 'a1 U.graph option **)
+
+  (** [of_matrix equal m]: the graph with the vertices, edges and weights of
+      [m]. It is [None] if [m] is not symmetric, with [equal] to compare
+      weights, or has a vertex twice: no undirected graph has that matrix. *)
+  let of_matrix equal m =
+    let vs = Mat.vertices_of m in
+    if is_symmetric equal vs (Mat.get m)
+    then let g = add_vertices vs U.empty in
+         if (<) (List.length (U.vertices_of g)) (Mat.size m)
+         then None
+         else Some (add_entries (entries vs (Mat.get m)) g)
+    else None
  end

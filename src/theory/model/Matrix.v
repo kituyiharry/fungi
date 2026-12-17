@@ -222,6 +222,18 @@ Proof.
       * right. exists j. split; [lia | exact E].
 Qed.
 
+(** [entries vs get]: the edges of the matrix with the vertices [vs] and the
+    cells [get i j], with their weights, row by row. *)
+Definition entries {V W : Type} (vs : list V) (get : nat -> nat -> cell W)
+  : list (V * V * option W) :=
+  let ivs := index_from 0 vs in
+  flat_map (fun iu =>
+    flat_map (fun jv =>
+      match get (fst iu) (fst jv) with
+      | Edge ow => [(snd iu, snd jv, ow)]
+      | NoEdge  => []
+      end) ivs) ivs.
+
 Section IndexOf.
   Context {V : Type} `{!DecEq V}.
 
@@ -336,6 +348,25 @@ Module View (Mat : MatSig).
       intros Hu Hv. unfold at_. rewrite Mat.vertices_make.
       destruct (index_of_in u vs Hu) as [i Hi], (index_of_in v vs Hv) as [j Hj].
       rewrite Hi, Hj. apply Mat.get_make; apply index_of_some; assumption.
+    Qed.
+
+    Lemma in_entries m u v ow :
+      wf m ->
+      In (u, v, ow) (entries (Mat.vertices_of m) (Mat.get m)) <->
+      edge m u v /\ weight m u v = ow.
+    Proof.
+      intro Hm. rewrite <- at_edge. unfold entries. rewrite in_flat_map. split.
+      - intros ([i x] & Hi & Hin). apply in_flat_map in Hin as ([j y] & Hj & Hin).
+        apply in_index_from in Hi as (i' & -> & Hi), Hj as (j' & -> & Hj). cbn in Hin.
+        destruct (Mat.get m i' j') as [| c] eqn:Hc; [contradiction |].
+        destruct Hin as [[= -> -> ->] | []].
+        rewrite (at_index m i' j' u v Hm Hi Hj). exact Hc.
+      - unfold at_. destruct (index_of u _) as [i|] eqn:Hi; [| discriminate].
+        destruct (index_of v _) as [j|] eqn:Hj; [| discriminate]. intro Hc.
+        apply index_of_some in Hi, Hj.
+        exists (i, u). split; [apply in_index_from; exists i; auto |].
+        apply in_flat_map. exists (j, v). split; [apply in_index_from; exists j; auto |].
+        cbn. rewrite Hc. left. reflexivity.
     Qed.
   End Proofs.
 

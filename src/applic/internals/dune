@@ -114,6 +114,7 @@
    ../../theory/spec/GraphWeight.v
    ../../theory/model/Directed.v
    ../../theory/model/Matrix.v
+   ../../theory/transform/UndirectedMatrix.v
    ../../theory/transform/GraphMatrix.v))
  (action
   (progn

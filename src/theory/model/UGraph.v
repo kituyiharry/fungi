@@ -22,11 +22,11 @@ From Fungi.model Require Export Directed.
 
 (** ** The interface *)
 
-(** The undirected graph over [G]: the operations, and laws that determine
-    what each one reads. They hold of every [graph]: there is no invariant to
-    ask for, as the type has no graph that breaks it. *)
-Module Type UndirectedOf (G : DirectedSig).
-  Definition elt : Type := G.elt.
+(** An undirected graph: the operations, and laws that determine what each one
+    reads. They hold of every [graph]: there is no invariant to ask for, as the
+    type has no graph that breaks it. *)
+Module Type UndirectedSig.
+  Parameter elt : Type.
   Parameter graph : Type -> Type.
 
   Parameter empty         : forall {W : Type}, graph W.
@@ -43,7 +43,6 @@ Module Type UndirectedOf (G : DirectedSig).
   Parameter neighbours_of : forall {W : Type}, graph W -> elt -> list elt.
   Parameter edges_of      : forall {W : Type}, graph W -> list (elt * elt).
   Parameter wedges_of     : forall {W : Type}, graph W -> list (elt * elt * W).
-  Parameter to_directed   : forall {W : Type}, graph W -> G.graph W.
 
   (** *** Edges have no direction, join vertices, and carry the weights *)
 
@@ -122,8 +121,13 @@ Module Type UndirectedOf (G : DirectedSig).
   Axiom edges_of_nodup : forall {W} (g : graph W), NoDup (edges_of g).
   Axiom wedges_of_spec : forall {W} (g : graph W) u v w,
     In (u, v, w) (wedges_of g) <-> In (u, v) (edges_of g) /\ weight_of g u v = Some w.
+End UndirectedSig.
 
-  (** *** The directed graph underneath *)
+(** The undirected graph over [G], which can also be read as a [G.graph]. *)
+Module Type UndirectedOf (G : DirectedSig).
+  Include UndirectedSig with Definition elt := G.elt.
+
+  Parameter to_directed   : forall {W : Type}, graph W -> G.graph W.
 
   Axiom to_directed_inv    : forall {W} (g : graph W), G.inv (to_directed g).
   Axiom to_directed_vertex : forall {W} (g : graph W) v,

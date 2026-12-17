@@ -162,7 +162,7 @@ let same_graph = [
         RArc.contents (MArc.of_matrix (MArc.to_matrix g)) = RArc.contents g);
 ]
 
-(* ---- undirected graphs, through to_directed ---- *)
+(* ---- undirected graphs ---- *)
 
 module Undirected (G : Adjarc.DirectedSig with type elt = int) = struct
     module U = Ugraph.Make (G)
@@ -186,30 +186,70 @@ module Undirected (G : Adjarc.DirectedSig with type elt = int) = struct
         let is = List.init (Matrix.size m) Fun.id in
         List.for_all (fun i -> List.for_all (fun j -> Matrix.get m i j = Matrix.get m j i) is) is
 
+    module UM = Convert.Make_matrix_undirected (U)
+
     let tests name = [
         test (name ^ ", symmetric") (fun ops ->
-            symmetric (M.to_matrix (U.to_directed (run ops))));
+            symmetric (UM.to_matrix (run ops)));
         test (name ^ ", the same graph") (fun ops ->
             let g = run ops in
-            matrix_contents (M.to_matrix (U.to_directed g)) = contents g);
+            matrix_contents (UM.to_matrix g) = contents g);
+        test (name ^ ", there and back") (fun ops ->
+            let g = run ops in
+            match UM.of_matrix Int.equal (UM.to_matrix g) with
+            | Some h -> contents h = contents g
+            | None   -> false);
+        test (name ^ ", through the directed graph") (fun ops ->
+            let g = run ops in
+            let m = UM.to_matrix g and d = M.to_matrix (U.to_directed g) in
+            Matrix.vertices_of m = Matrix.vertices_of d && rows m = rows d);
+        (* the matrix of a directed graph need not be symmetric *)
+        test (name ^ ", only from a symmetric matrix") (fun ops ->
+            let m = MAdj.to_matrix (RAdj.run ops) in
+            match UM.of_matrix Int.equal m with
+            | Some g -> symmetric m && contents g = matrix_contents m
+            | None   -> not (symmetric m));
     ]
 end
 
 module UAdj = Undirected (IAdj)
 module UArc = Undirected (IArc)
 
+module U  = Ordgraph.Make_undirected (String)
+module UM = Convert.Make_matrix_undirected (U)
+
 let undirected_cells () =
-    let module U = Ordgraph.Make_undirected (String) in
     (* a -- b has weight 7, b -- c has none, c has an edge to itself *)
     let g = U.(empty |> add_vertex "a" |> add_vertex "b" |> add_vertex "c"
                |> add_weight 7 "a" "b" |> add_edge "b" "c" |> add_weight 1 "c" "c") in
-    let m = Adj_matrix.to_matrix (U.to_directed g) in
+    let m = UM.to_matrix g in
     check (list string) "vertices" [ "a"; "b"; "c" ] (Matrix.vertices_of m);
     check cells "each edge both ways" Matrix.[
         [ NoEdge;        Edge (Some 7); NoEdge ];
         [ Edge (Some 7); NoEdge;        Edge None ];
         [ NoEdge;        Edge None;     Edge (Some 1) ];
-    ] (rows m)
+    ] (rows m);
+    match UM.of_matrix Int.equal m with
+    | None   -> fail "the matrix is symmetric"
+    | Some h ->
+        check (list (pair string string)) "edges" (U.edges_of g) (U.edges_of h);
+        check (option int) "weight"    (Some 7) (U.weight_of h "b" "a");
+        check (option int) "no weight" None     (U.weight_of h "c" "b")
+
+(* matrices that no undirected graph has *)
+let undirected_refuses () =
+    let refused what m =
+        check bool what true (Option.is_none (UM.of_matrix Int.equal m)) in
+    let of_rows vs rows =
+        Matrix.mapi (fun i j _ -> List.nth (List.nth rows i) j)
+            (Matrix.make vs (fun _ _ -> Matrix.NoEdge)) in
+    let open Matrix in
+    refused "one way"           (of_rows [ "a"; "b" ] [ [ NoEdge; Edge (Some 1) ]; [ NoEdge; NoEdge ] ]);
+    refused "two weights"       (of_rows [ "a"; "b" ] [ [ NoEdge; Edge (Some 1) ]; [ Edge (Some 2); NoEdge ] ]);
+    refused "weight one way"    (of_rows [ "a"; "b" ] [ [ NoEdge; Edge (Some 1) ]; [ Edge None; NoEdge ] ]);
+    refused "a vertex twice"    (of_rows [ "a"; "a" ] [ [ NoEdge; Edge (Some 1) ]; [ Edge (Some 1); NoEdge ] ]);
+    let m = UM.to_matrix U.empty in
+    check bool "the empty matrix is fine" true (Option.is_some (UM.of_matrix Int.equal m))
 
 (* converting through a third format gives what converting directly does *)
 let triangles = [
@@ -277,7 +317,8 @@ let () =
         ]);
         ("the same graph", same_graph);
         ("undirected",
-            test_case "cells" `Quick undirected_cells
+            test_case "cells"           `Quick undirected_cells
+            :: test_case "not symmetric" `Quick undirected_refuses
             :: UAdj.tests "adjacency sets" @ UArc.tests "arc lists");
         ("triangles",      triangles);
         ("Floyd-Warshall", [ shortest_paths ]);

@@ -17,6 +17,8 @@
     [ListVec] implements the vectors of Matrix.v. [NatMatrix] is the matrix
     over it, and [NatAdjMatrix], [NatArcMatrix] and [NatMatrices] are the
     conversions of both graphs to and from it (GraphMatrix.v).
+    [NatUndirectedMatrix] and [NatArcUndirectedMatrix] are those of their
+    undirected graphs (UndirectedMatrix.v).
 
     [NatUGraph] and [NatArcUGraph] are their undirected graphs ([ugraph],
     GraphUndirected.v), with the same check. *)
@@ -27,7 +29,7 @@ Import ListNotations.
 From Fungi.spec  Require Import Graph GraphEquiv GraphUndirected.
 From Fungi.model Require Import AdjGraph.
 From Fungi.model Require        ArcGraph UGraph Matrix.
-From Fungi.transform Require    AdjArc GraphMatrix.
+From Fungi.transform Require    AdjArc GraphMatrix UndirectedMatrix.
 
 (** The list implementations need decidable equality on elements. *)
 Module Type Key.
@@ -239,6 +241,10 @@ Module NatMatrixView := Matrix.View NatMatrix.
 Module NatAdjMatrix  := GraphMatrix.Laws NatMatrix NatGraph.
 Module NatArcMatrix  := GraphMatrix.Laws NatMatrix NatArcGraph.
 Module NatMatrices   := GraphMatrix.AdjArcMatrix NatMatrix NatGraph NatArcGraph.
+
+(** ...and to and from the two undirected ones. *)
+Module NatUndirectedMatrix    := UndirectedMatrix.Laws NatMatrix NatUndirected.
+Module NatArcUndirectedMatrix := UndirectedMatrix.Laws NatMatrix NatArcUndirected.
 
 (** The two models agree: the same construction script builds equivalent
     graphs with each, by [gequiv_gc_run]. *)

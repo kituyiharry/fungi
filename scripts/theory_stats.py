@@ -251,6 +251,7 @@ class FileStats:
     db_uses: Counter = field(default_factory=Counter)
     # (enclosing functor or "", module path in it or qualified module, functor ref)
     instantiations: list = field(default_factory=list)
+    type_includes: list = field(default_factory=list)  # (signature, one that it includes)
     sealed: dict = field(default_factory=dict)          # module or functor -> its signature
     identifiers: Counter = field(default_factory=Counter)
     unsafe: list = field(default_factory=list)            # (what, line)
@@ -334,8 +335,12 @@ def scan_file(root, logical, path):
 
         # [Include F X] puts the contents of F in the enclosing module
         inc = re.match(r"^Include\s+(?!Type\b)([\w.']+)", bare)
-        if inc and not in_proof and not any(k == "type" for k, _ in stack):
-            st.instantiations.append((*instance_path([]), inc.group(1)))
+        if inc and not in_proof:
+            types = [name for kind, name in stack if kind == "type"]
+            if types:
+                st.type_includes.append((types[-1], inc.group(1).split(".")[-1]))
+            else:
+                st.instantiations.append((*instance_path([]), inc.group(1)))
             continue
 
         m = DECL_RE.match(s.text)
@@ -472,6 +477,11 @@ def assumption_queries(all_stats):
         for d in st.decls:
             if d.module_type:
                 public[d.module_type].add(d.name)
+    # a signature also has the names of those it includes
+    includes = [pair for st in all_stats for pair in st.type_includes]
+    for _ in includes:             # enough rounds for the longest chain
+        for outer, inner in includes:
+            public[outer] |= public[inner]
     queries, unchecked, hidden = [], [], []
     for st in all_stats:
         for d in st.decls:
