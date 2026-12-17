@@ -19,7 +19,8 @@ Two passes:
            introduced by a tactic, and constants accepted with a kernel check
            turned off. Declarations inside a functor (e.g. AdjGraph.Make) are
            checked through the modules that instantiate it (e.g.
-           ListImpl.NatGraph); a functor that is never instantiated is
+           ListImpl.NatGraph), also when that happens inside another functor
+           or with [Include]; a functor that is never instantiated is
            reported as unchecked. A module sealed by a signature
            ([Module M : SIG], e.g. UGraph.Make) hides what SIG doesn't
            name, so that can't be asked about by name: it is counted as
@@ -248,7 +249,8 @@ class FileStats:
     decls: list = field(default_factory=list)
     proof_words: Counter = field(default_factory=Counter)
     db_uses: Counter = field(default_factory=Counter)
-    instantiations: list = field(default_factory=list)  # (qualified module, functor ref)
+    # (enclosing functor or "", module path in it or qualified module, functor ref)
+    instantiations: list = field(default_factory=list)
     sealed: dict = field(default_factory=dict)          # module or functor -> its signature
     identifiers: Counter = field(default_factory=Counter)
     unsafe: list = field(default_factory=list)            # (what, line)
@@ -278,6 +280,15 @@ def scan_file(root, logical, path):
 
     def module_path():
         return [name for kind, name in stack if kind == "module"]
+
+    def instance_path(inner):
+        """Where a functor applied here ends up: (enclosing functor, the path
+        below it), or ("", the full path) outside functors."""
+        last = max((i for i, (kind, _) in enumerate(stack) if kind == "functor"), default=None)
+        below = [name for kind, name in stack[0 if last is None else last + 1:] if kind == "module"]
+        if last is None:
+            return "", ".".join([st.logical] + below + inner)
+        return enclosing_functor(), ".".join(below + inner)
 
     def enclosing_functor():
         for i in range(len(stack) - 1, -1, -1):
@@ -321,6 +332,12 @@ def scan_file(root, logical, path):
             close_proof(s, bare.split()[0])
             continue
 
+        # [Include F X] puts the contents of F in the enclosing module
+        inc = re.match(r"^Include\s+(?!Type\b)([\w.']+)", bare)
+        if inc and not in_proof and not any(k == "type" for k, _ in stack):
+            st.instantiations.append((*instance_path([]), inc.group(1)))
+            continue
+
         m = DECL_RE.match(s.text)
         if m and not in_proof:
             kind = " ".join(m.group(1).split())
@@ -336,7 +353,7 @@ def scan_file(root, logical, path):
             if kind == "Module":
                 if has_body:
                     ref = text.split(":=", 1)[1].split()[0].rstrip(".")
-                    st.instantiations.append((".".join([st.logical] + module_path() + [name]), ref))
+                    st.instantiations.append((*instance_path([name]), ref))
                 else:
                     # [Module F (X : T) ...] takes parameters: a functor
                     is_functor = re.match(r"^Module\s+[\w']+\s*\(", s.text) is not None
@@ -427,12 +444,29 @@ def assumption_queries(all_stats):
     """[(query name, Decl)] for every checkable declaration, the declarations
     inside never-instantiated functors, and those hidden by a signature."""
     functors = {d.functor for st in all_stats for d in st.decls if d.functor}
+    # ...and those that declare nothing themselves, only apply other functors
+    functors |= {outer for st in all_stats for outer, _, _ in st.instantiations if outer}
     instances = defaultdict(list)  # functor -> [instantiating module]
+    applied = []                   # (functor, the functor it is applied in, path)
     for st in all_stats:
-        for module, ref in st.instantiations:
-            f = resolve_functor(ref, functors)
+        for outer, path, ref in st.instantiations:
+            # a functor of the same file first
+            local = f"{st.logical}.{ref}"
+            f = local if local in functors else resolve_functor(ref, functors)
             if f:
-                instances[f].append(module)
+                applied.append((f, outer, path))
+    # One applied inside another functor exists in every instance of that one,
+    # which may itself be applied inside a third: repeat until nothing is new.
+    changed = True
+    while changed:
+        changed = False
+        for f, outer, path in applied:
+            found = [path] if not outer else [
+                ".".join(filter(None, [mod, path])) for mod in instances.get(outer, [])]
+            for mod in found:
+                if mod not in instances[f]:
+                    instances[f].append(mod)
+                    changed = True
     public = defaultdict(set)      # signature -> the names in it
     for st in all_stats:
         for d in st.decls:

@@ -104,6 +104,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the lemmas this rests on: every operation respects `wequiv`
   (`wequiv_gc_weight`, ...), and equivalent graphs list the same things
   (`wequiv_vertices`, ...).
+- **The matrix of a graph.** `Matrix` is a graph as a square matrix, read by
+  index in constant time, for algorithms such as Floyd–Warshall.
+  `Convert.Make_matrix (G)` gives `to_matrix` and `of_matrix` for either kind
+  of graph. They are extracted from `src/theory/transform/GraphMatrix.v`,
+  which proves that they keep the vertices, edges and weights, that converting
+  there and back gives the same graph, and that converting between adjacency
+  sets, arc lists and matrices gives the same graph whichever way round.
+  `src/theory/model/Matrix.v` has the interface for algorithms (`MatSig`), and
+  implements it over any vector (`VecSig`), which OCaml's `Array` is. Indexes
+  are `nat` in Rocq and `int` in OCaml, a mapping that is trusted.
+  `examples/matrix/distances.ml` is an example: Floyd–Warshall, with routes.
 - **`Convert`: the conversions, in OCaml.** `Convert.Make (Adj) (Arc)` gives
   `adj_to_arc` and `arc_to_adj`, for instance over `Ordgraph.Make_ord
   (String)` and `Arcgraph.Make (String)`. It wraps the extracted `Adjarc`.
@@ -139,7 +150,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   proves facts about small concrete graphs by computation, and a few
   theorems for every lawful representation. `Counterexamples.v` writes
   graphs that are not well formed and shows a law failing on each, so that
-  each law's `wf` hypothesis is needed. It also shows that equivalent graphs
+  each law's `wf` hypothesis is needed, and that a matrix with a vertex twice
+  need not convert to the same graph. It also shows that equivalent graphs
   can list their edges in different orders, and can carry different weights.
 
 ### Changed (breaking)

@@ -1,4 +1,4 @@
-(** Converting a graph between adjacency sets and arc lists.
+(** Converting a graph between adjacency sets, arc lists and a matrix.
 
     {!Ordgraph.Make_ord} and {!Arcgraph.Make} store the same graphs in different
     ways. {!Make} converts between them:
@@ -13,10 +13,13 @@
       let w    = Arcs.weight_of arcs "a" "b"  (* Some 3 *)
     ]}
 
+    {!Make_matrix} converts either one to a {!Matrix} and back, for algorithms
+    that work by index.
+
     {1 What is proved}
 
-    The conversions are extracted from Rocq ([src/theory/transform/AdjArc.v]),
-    where these are proved for every well-formed graph:
+    The conversions are extracted from Rocq ([AdjArc.v] and [GraphMatrix.v] in
+    [src/theory/transform]), where these are proved for every well-formed graph:
 
     - {b The same graph.} A converted graph has the same vertices, edges and
       weights, and is well formed.
@@ -32,8 +35,11 @@
     .  ---- Arcs.add_edge u v --->  the same graph
     v}
 
+      A matrix has no such operations: change the graph, then convert it.
     - {b Nothing is lost.} Converting there and back gives the graph that you
       started with.
+    - {b The way round does not matter.} Between the three formats, converting
+      through a third one gives the same graph as converting directly.
 
     {1 What to watch for}
 
@@ -44,8 +50,9 @@
     - Every graph built with the operations is well formed. The type of
       {!Arcgraph.Make} is not abstract, though, so an arc list written by hand
       may not be; [arc_to_adj] drops an arc whose end is not a vertex.
-    - An arc list is scanned for every lookup, so both directions are slow on a
-      large graph. *)
+    - An arc list is scanned for every lookup, so converting from or to one is
+      slow on a large graph. For the matrix of a large arc list, convert it to
+      adjacency sets first: the matrix holds the same graph. *)
 
 (** The conversions between [Adj], adjacency sets, and [Arc], arc lists, over
     the same type of vertices.
@@ -66,4 +73,16 @@ module Make
         weight it was given. The lists of [r] are scanned for every vertex and
         every edge. *)
     val arc_to_adj : 'w Arc.graph -> 'w Adj.graph
+end
+
+(** The conversions between [G], a graph of either kind, and its {!Matrix}. *)
+module Make_matrix (G : Adjarc.DirectedSig) : sig
+
+    (** [to_matrix g]: the matrix of [g]. Its indexes follow [G.vertices_of g]. It
+        looks up every pair of vertices in [g]. *)
+    val to_matrix : 'w G.graph -> (G.elt, 'w) Matrix.t
+
+    (** [of_matrix m]: the graph with the vertices, edges and weights of [m]. [m]
+        must not have a vertex twice; the matrix of a graph never does. *)
+    val of_matrix : (G.elt, 'w) Matrix.t -> 'w G.graph
 end

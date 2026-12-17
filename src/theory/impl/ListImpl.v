@@ -14,6 +14,10 @@
 
     [NatAdjArc] converts between the two (AdjArc.v).
 
+    [ListVec] implements the vectors of Matrix.v. [NatMatrix] is the matrix
+    over it, and [NatAdjMatrix], [NatArcMatrix] and [NatMatrices] are the
+    conversions of both graphs to and from it (GraphMatrix.v).
+
     [NatUGraph] and [NatArcUGraph] are their undirected graphs ([ugraph],
     GraphUndirected.v), with the same check. *)
 
@@ -22,8 +26,8 @@ Import ListNotations.
 
 From Fungi.spec  Require Import Graph GraphEquiv GraphUndirected.
 From Fungi.model Require Import AdjGraph.
-From Fungi.model Require        ArcGraph UGraph.
-From Fungi.transform Require    AdjArc.
+From Fungi.model Require        ArcGraph UGraph Matrix.
+From Fungi.transform Require    AdjArc GraphMatrix.
 
 (** The list implementations need decidable equality on elements. *)
 Module Type Key.
@@ -184,6 +188,57 @@ Module NatArcUndirected := UGraph.Make NatArcGraph.
 (** The conversions between the two models, which commute with every
     operation. *)
 Module NatAdjArc := AdjArc.Make NatGraph NatArcGraph.
+
+(** Vectors as lists. *)
+Module ListVec <: Matrix.VecSig.
+  Definition t (A : Type) : Type := list A.
+
+  Definition length {A : Type} (v : t A) : nat := List.length v.
+  Definition get {A : Type} (v : t A) (i : nat) (H : i < length v) : A :=
+    match nth_error v i as o return nth_error v i = o -> A with
+    | Some x => fun _ => x
+    | None   => fun E => False_rect A (proj2 (nth_error_Some v i) H E)
+    end eq_refl.
+  Definition init {A : Type} (n : nat) (f : nat -> A) : t A := map f (seq 0 n).
+  Definition of_list {A : Type} (l : list A) : t A := l.
+  Definition to_list {A : Type} (v : t A) : list A := v.
+
+  Lemma length_init A n (f : nat -> A) : length (init n f) = n.
+  Proof. unfold length, init. rewrite length_map. apply length_seq. Qed.
+
+  Lemma to_list_of_list A (l : list A) : to_list (of_list l) = l.
+  Proof. reflexivity. Qed.
+
+  Lemma length_to_list A (v : t A) : List.length (to_list v) = length v.
+  Proof. reflexivity. Qed.
+
+  Lemma get_to_list A (v : t A) i H : nth_error (to_list v) i = Some (get v i H).
+  Proof.
+    assert (K : forall o (E : nth_error v i = o),
+              o = Some (match o as o return nth_error v i = o -> A with
+                        | Some x => fun _ => x
+                        | None   => fun E => False_rect A (proj2 (nth_error_Some v i) H E)
+                        end E)).
+    { intros [x |] E; [reflexivity |]. exfalso. exact (proj2 (nth_error_Some v i) H E). }
+    exact (K _ eq_refl).
+  Qed.
+
+  Lemma get_init A n (f : nat -> A) i H : get (init n f) i H = f i.
+  Proof.
+    pose proof (get_to_list A (init n f) i H) as E. unfold to_list, init in E.
+    rewrite nth_error_map in E.
+    assert (Hi : i < n) by (rewrite <- (length_init A n f); exact H).
+    rewrite (nth_error_nth' _ 0) in E by (rewrite length_seq; exact Hi).
+    rewrite (seq_nth _ _ Hi) in E. cbn in E. injection E as E. symmetry. exact E.
+  Qed.
+End ListVec.
+
+(** The matrix over lists, and its conversions to and from the two graphs. *)
+Module NatMatrix     := Matrix.Make ListVec.
+Module NatMatrixView := Matrix.View NatMatrix.
+Module NatAdjMatrix  := GraphMatrix.Laws NatMatrix NatGraph.
+Module NatArcMatrix  := GraphMatrix.Laws NatMatrix NatArcGraph.
+Module NatMatrices   := GraphMatrix.AdjArcMatrix NatMatrix NatGraph NatArcGraph.
 
 (** The two models agree: the same construction script builds equivalent
     graphs with each, by [gequiv_gc_run]. *)

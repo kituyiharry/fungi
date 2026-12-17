@@ -16,13 +16,16 @@
     Then: one directed edge breaks symmetry, so the directed models are
     not [Undirected].
 
-    The last sections show what [gequiv] does not say: that the lists a view
-    returns are equal, or that the weights agree. *)
+    Two sections show what [gequiv] does not say: that the lists a view
+    returns are equal, or that the weights agree.
+
+    The last two convert what is not well formed, an arc list and a matrix:
+    the result need not be the same graph. *)
 
 From Stdlib Require Import List Setoid.
 Import ListNotations.
 From Fungi.spec     Require Import Graph GraphCons GraphWeight GraphEquiv GraphUndirected.
-From Fungi.model    Require ArcGraph.
+From Fungi.model    Require ArcGraph Matrix.
 From Fungi.impl     Require Import ListImpl.
 From Fungi.examples Require Import Examples.
 Import ArcGraph NatGraph NatArcGraph.
@@ -185,3 +188,45 @@ Proof.
   { apply in_edges, He. exact (proj1 dangling_edge). }
   revert Hin. solve_not_in.
 Qed.
+
+(** ** Converting a matrix with a vertex twice
+
+    A matrix is well formed when it has no vertex twice. [to_matrix] never
+    gives one that does, but [make] takes any list of vertices. *)
+
+Section Matrix.
+  Import Matrix NatMatrixView NatMatrices.
+
+  (** Vertex [1] has the indexes 0 and 2, and the two rows disagree: only the
+      last has the edge to [2].
+
+<<
+                1        2          1
+      1      NoEdge   NoEdge     NoEdge
+      2      NoEdge   NoEdge     NoEdge
+      1      NoEdge   Edge 5     NoEdge
+>>
+*)
+  Definition doubled : NatMatrix.t nat nat :=
+    NatMatrix.mapi
+      (fun i j _ => match i, j with 2, 1 => Edge (Some 5) | _, _ => NoEdge end)
+      (NatMatrix.make [1; 2; 1] (fun _ _ => @NoEdge nat)).
+
+  Example doubled_not_wf : ~ wf doubled.
+  Proof.
+    intro H. change (NoDup [1; 2; 1]) in H. inversion H as [| x l Hn _]. apply Hn. solve_in.
+  Qed.
+
+  (** Looking up [1 -> 2] finds the first row of [1], so there is no edge;
+      converting goes through every row, so the graph has one. *)
+  Example doubled_edge : ~ edge doubled 1 2 /\ edge (matrix_to_adj doubled) 1 2.
+  Proof. split; [rewrite <- in_edges; solve_not_in | apply in_edges; solve_in]. Qed.
+
+  (** So [of_matrix_equiv] needs [wf]. *)
+  Example of_matrix_equiv_needs_wf :
+    ~ (forall m : NatMatrix.t nat nat, wequiv m (matrix_to_adj m)).
+  Proof.
+    intro H. destruct doubled_edge as [Hn Hy]. destruct (H doubled) as [[_ He] _].
+    exact (Hn (proj2 (He 1 2) Hy)).
+  Qed.
+End Matrix.

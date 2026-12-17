@@ -1,16 +1,18 @@
 ; The OCaml library. Supporting data structures (treeset, heap, unionfind) live
 ; in structures/, and the verified graphs extracted from Rocq (adjgraph,
-; arcgraph, ugraph) and the conversions between them (adjarc) in internals/,
+; arcgraph, ugraph) and their conversions (adjarc, graphmatrix) in internals/,
 ; which has the rules that generate them.
 ; include_subdirs unqualified keeps all of them top-level modules of the library
 ; (Fungi.Heap, not Fungi.Structures.Heap).
 ;
-; Ordgraph, the verified graph to use from OCaml, and Convert, the conversions,
-; are handwritten wrappers over the modules in internals/.
+; Ordgraph, the verified graph to use from OCaml, Matrix, a graph as a matrix, and
+; Convert, the conversions, are handwritten wrappers over the modules in
+; internals/.
 
 (include_subdirs unqualified)
 
 (library
   (name fungi)
   (public_name fungi)
-  (modules treeset graph adjgraph arcgraph ugraph adjarc ordgraph convert heap axiom unionfind))
+  (modules treeset graph adjgraph arcgraph ugraph adjarc graphmatrix ordgraph
+   matrix convert heap axiom unionfind))

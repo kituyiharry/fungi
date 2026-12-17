@@ -17,7 +17,7 @@
 From Stdlib Require Import List.
 Import ListNotations.
 From Fungi.spec  Require Import Graph GraphCons GraphWeight GraphEquiv GraphUndirected.
-From Fungi.model Require ArcGraph.
+From Fungi.model Require ArcGraph Matrix.
 From Fungi.impl  Require Import ListImpl.
 (* for their instances *)
 Import ArcGraph NatGraph NatArcGraph.
@@ -286,3 +286,29 @@ Proof. apply arc_to_adj_to_arc. apply wf_gc_vertex, wf_gc_vertex, wf_gc_empty. Q
 
 Example twice_round_trip_value : adj_to_arc (arc_to_adj twice) <> twice.
 Proof. vm_compute. discriminate. Qed.
+
+(** ** The matrix of a graph
+
+    [NatMatrices] (transform/GraphMatrix.v) converts both models to and from a
+    matrix. *)
+
+Section Matrix.
+  Import Matrix NatMatrices.
+
+  (** The vertices give the order of the rows and columns. *)
+  Example wdiamond_matrix :
+    let m := adj_to_matrix adj_wdiamond in
+    NatMatrix.vertices_of m = [2; 1; 4; 3] /\
+    map (fun i => map (NatMatrix.get m i) [0; 1; 2; 3]) [0; 1; 2; 3] =
+      [ (*        2              1       4          3       *)
+        (* 2 *) [NoEdge;        NoEdge; Edge None; NoEdge];
+        (* 1 *) [Edge (Some 7); NoEdge; NoEdge;    Edge None];
+        (* 4 *) [NoEdge;        NoEdge; NoEdge;    NoEdge];
+        (* 3 *) [NoEdge;        NoEdge; Edge None; NoEdge]].
+  Proof. split; vm_compute; reflexivity. Qed.
+
+  (** Back to a graph, as arc lists this time. *)
+  Example wdiamond_matrix_arcs :
+    wequiv (matrix_to_arc (adj_to_matrix adj_wdiamond)) (NatAdjArc.adj_to_arc adj_wdiamond).
+  Proof. apply adj_to_matrix_then_matrix_to_arc. apply wf_gc_weight, wf_gc_run. Qed.
+End Matrix.

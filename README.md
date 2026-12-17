@@ -159,5 +159,17 @@ with every operation:
     Net.weight_of (Conv.arc_to_adj arcs) "A" "B";;       (* Some 2. *)
 ```
 
+`Convert.Make_matrix` converts either graph to a `Matrix` and back, for
+algorithms that work by index, such as Floyd–Warshall:
+
+```ocaml
+    module Conv_matrix = Convert.Make_matrix(Net);;
+
+    let m = Conv_matrix.to_matrix g;;
+    Matrix.vertices_of m;;    (* ["A"; "B"]: indexes 0 and 1 *)
+    Matrix.get m 0 1;;        (* Edge (Some 2.) *)
+```
+
 `examples/ordgraph/flights.ml` is a complete program, including how to run the
-algorithms above on it.
+algorithms above on it. `examples/matrix/distances.ml` finds the fastest way
+between every two cities on a `Matrix`.

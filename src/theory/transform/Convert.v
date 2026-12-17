@@ -21,7 +21,8 @@
     the graph that it gives, and [==] marks where two ways round meet: both
     give the same graph there, up to [wequiv].
 
-    AdjArc.v applies this to [AdjGraph] and [ArcGraph]. *)
+    AdjArc.v applies this to [AdjGraph] and [ArcGraph]. GraphMatrix.v uses
+    [build] for a matrix, which lists its edges by itself. *)
 
 From Stdlib Require Import List Permutation.
 Import ListNotations.
@@ -49,6 +50,19 @@ Section Convert.
   (** [convert g]: the graph [g], in the representation [G2]. *)
   Definition convert (g : G1) : G2 :=
     fold_left (copy_edge g) (edges g) (copy_vertices (vertices g) gc_empty).
+
+  (** [copy_entry r (u, v, ow)]: [r] with the edge [u -> v], of weight [ow] if it
+      is not [None]. *)
+  Definition copy_entry (r : G2) (e : V * V * option W) : G2 :=
+    match e with
+    | (u, v, Some w) => gc_weight w u v r
+    | (u, v, None)   => gc_edge u v r
+    end.
+
+  (** [build vs es]: the graph with the vertices [vs] and the edges [es], for a
+      source that lists its edges with their weights. *)
+  Definition build (vs : list V) (es : list (V * V * option W)) : G2 :=
+    fold_left copy_entry es (copy_vertices vs gc_empty).
 End Convert.
 
 (** ** It is the same graph *)
@@ -124,22 +138,50 @@ Section Equiv.
       split; [intros [[K | [-> ->]] | K] | intros [K | [[= -> ->] | K]]]; auto.
   Qed.
 
-  Lemma convert_spec g : wf g -> wf (convert g : G2) /\ wequiv g (convert g : G2).
+  (* Any lists of the vertices and the edges of [g] will do. *)
+  Lemma copy_spec g vs es :
+    wf g -> (forall v, In v vs <-> vertex g v) -> (forall u v, In (u, v) es <-> edge g u v) ->
+    let r := fold_left (copy_edge g) es (copy_vertices vs gc_empty) : G2 in
+    wf r /\ wequiv g r.
   Proof.
-    intro Hg. unfold convert.
-    destruct (copy_vertices_spec (vertices g) gc_empty wf_gc_empty) as (Hr & Hv & He).
-    destruct (copy_edges_spec g (edges g) (copy_vertices (vertices g) gc_empty))
-      as (Hwf & HV & HE & HA).
+    intros Hg Hvs Hes r. subst r.
+    destruct (copy_vertices_spec vs gc_empty wf_gc_empty) as (Hr & Hv & He).
+    destruct (copy_edges_spec g es (copy_vertices vs gc_empty)) as (Hwf & HV & HE & HA).
     - exact Hr.
     - intros x y Hxy. apply He in Hxy as [Hx _]. exfalso. exact (vertex_gc_empty x Hx).
-    - intros u v Hin. apply in_edges in Hin. rewrite !Hv.
+    - intros u v Hin. apply Hes in Hin. rewrite !Hv, !Hvs.
       split; right; [exact (edge_vertex_l g u v Hin) | exact (edge_vertex_r g u v Hg Hin)].
     - split; [exact Hwf |]. split; [split |].
-      + intro x. rewrite HV, Hv. split; [auto |].
+      + intro x. rewrite HV, Hv, Hvs. split; [auto |].
         intros [K | K]; [exfalso; exact (vertex_gc_empty x K) | exact K].
-      + intros x y. rewrite HE, He, in_edges. split; [auto |].
+      + intros x y. rewrite HE, He, Hes. split; [auto |].
         intros [[K _] | K]; [exfalso; exact (vertex_gc_empty x K) | exact K].
-      + intros x y Hxy. symmetry. apply HA, HE. right. apply in_edges, Hxy.
+      + intros x y Hxy. symmetry. apply HA, HE. right. apply Hes, Hxy.
+  Qed.
+
+  Lemma convert_spec g : wf g -> wf (convert g : G2) /\ wequiv g (convert g : G2).
+  Proof.
+    intro Hg. apply (copy_spec g (vertices g) (edges g) Hg); [reflexivity |].
+    intros u v. apply in_edges.
+  Qed.
+
+  (** [build] gives the graph whose vertices and weighted edges it is given. *)
+  Theorem build_spec g vs es :
+    wf g -> (forall v, In v vs <-> vertex g v) ->
+    (forall u v ow, In (u, v, ow) es <-> edge g u v /\ weight g u v = ow) ->
+    wf (build vs es : G2) /\ wequiv g (build vs es : G2).
+  Proof.
+    intros Hg Hvs Hes.
+    assert (E : forall es' r, (forall u v ow, In (u, v, ow) es' -> weight g u v = ow) ->
+                fold_left copy_entry es' r = fold_left (copy_edge g) (map fst es') r).
+    { induction es' as [| [[u v] ow] es' IH]; intros r Hw; [reflexivity |]. cbn.
+      rewrite IH by (intros; apply Hw; right; assumption). f_equal.
+      unfold copy_edge. cbn. rewrite (Hw u v ow (or_introl eq_refl)). reflexivity. }
+    unfold build. rewrite E by (intros u v ow Hin; apply Hes, Hin).
+    apply (copy_spec g vs (map fst es) Hg Hvs).
+    intros u v. rewrite in_map_iff. split.
+    - intros [[[x y] ow] [[= -> ->] Hin]]. apply (Hes u v ow), Hin.
+    - intro He. exists (u, v, weight g u v). split; [reflexivity | apply Hes; auto].
   Qed.
 
   (** [convert g] is well formed. *)

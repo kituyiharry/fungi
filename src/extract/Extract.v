@@ -2,8 +2,8 @@
 
     Each [Extraction] command below writes one OCaml module;
     src/applic/internals/dune copies each into the main library
-    ([Fungi.Adjgraph], [Fungi.Arcgraph], [Fungi.Ugraph], [Fungi.Adjarc]), so
-    the modules in src/applic can use them directly. Each file is self-contained: the spec's
+    ([Fungi.Adjgraph], [Fungi.Arcgraph], [Fungi.Ugraph], [Fungi.Adjarc],
+    [Fungi.Graphmatrix]), so the modules in src/applic can use them directly. Each file is self-contained: the spec's
     types they share are copied into each that uses them.
 
     - [AdjGraph.Make] -> [adjgraph.ml]: the adjacency-set graph, as a
@@ -21,6 +21,10 @@
     - [AdjArc.Make] -> [adjarc.ml]: the conversions between the first two,
       [adj_to_arc] and [arc_to_adj], as a functor over both.
 
+    - [Matrix.Make] and [GraphMatrix.Conversions] -> [graphmatrix.ml]: the
+      matrix of a graph, over a vector such as OCaml's [Array], and the
+      conversions between it and any of the directed graphs.
+
     Extraction drops comments. src/applic/internals/dune puts the doc ones back:
     each [(** ... *)] directly above a definition in the model is copied to
     the .ml and .mli, so write it for OCaml readers too.
@@ -34,8 +38,12 @@ Set Warnings "-extraction-default-directory".
 
 From Stdlib Require Extraction.
 From Stdlib Require Import ExtrOcamlBasic List.
-From Fungi.model Require AdjGraph ArcGraph UGraph.
-From Fungi.transform Require AdjArc.
+(* [nat] as OCaml's [int], for the indexes of a matrix: the only numbers here.
+   This is trusted, and right for numbers up to [max_int]. An index counts the
+   vertices of a graph in memory, so it stays far below that. *)
+From Stdlib Require Import ExtrOcamlNatInt.
+From Fungi.model Require AdjGraph ArcGraph UGraph Matrix.
+From Fungi.transform Require AdjArc GraphMatrix.
 
 (** ** Rocq's list functions as OCaml's [List]
 
@@ -72,3 +80,4 @@ Extraction "adjgraph.ml" AdjGraph.Make.
 Extraction "arcgraph.ml" ArcGraph.Make.
 Extraction "ugraph.ml"   UGraph.Make.
 Extraction "adjarc.ml"   AdjArc.Make.
+Extraction "graphmatrix.ml" Matrix.Make GraphMatrix.Conversions.
