@@ -5,7 +5,9 @@ module type S = sig
     type elt
     type 'w graph
 
-    val eq_dec : elt -> elt -> bool
+    val eq_dec  : elt -> elt -> bool
+    val compare : elt -> elt -> int
+    val kind    : View.kind
 
     val empty         : 'w graph
     val add_vertex    : elt -> 'w graph -> 'w graph
@@ -37,8 +39,12 @@ end
 
     Add the vertices first: an edge to a missing vertex is ignored. For arc
     lists, see {!Convert}. *)
-module Make_ord (O : Set.OrderedType) =
-    Adjgraph.Make (Set.Make (O)) (Map.Make (O))
+module Make_ord (O : Set.OrderedType) = struct
+    include Adjgraph.Make (Set.Make (O)) (Map.Make (O))
+
+    let compare = O.compare
+    let kind    = View.Directed
+end
 
 (** An undirected graph, from a vertex order. Usage:
 
@@ -50,5 +56,10 @@ module Make_ord (O : Set.OrderedType) =
       let w = Roads.weight_of r "b" "a"  (* Some 3 *)
       let d = Roads.to_directed r        (* a graph of Ordgraph.Make_ord (String) *)
     ]} *)
-module Make_undirected (O : Set.OrderedType) =
-    Ugraph.Make (Make_ord (O))
+module Make_undirected (O : Set.OrderedType) = struct
+    include Ugraph.Make (Make_ord (O))
+
+    let compare  = O.compare
+    let kind     = View.Undirected
+    let succs_of = neighbours_of
+end

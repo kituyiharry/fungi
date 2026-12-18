@@ -1,0 +1,132 @@
+(** * The view of a graph that an algorithm reads
+
+    An algorithm should not depend on how a graph is stored. So it is written
+    over a view: a few operations that any graph has, and laws that say what
+    they mean. A graph that provides them can run every algorithm written over
+    them, and the proofs hold for it.
+
+    - [ViewSig] has the operations. It is what is extracted.
+    - [LawfulViewSig] adds the laws, which the proofs use.
+    - [DirectedView] and [UndirectedView] show that every directed and every
+      undirected model has such a view.
+
+    The view is [GraphOps] of the spec, as a module, with the [kind] of the
+    graph: whether it is directed or undirected. An algorithm that needs more,
+    such as the weights, can extend it with [Include]. *)
+
+From Stdlib Require Import List.
+From Fungi.spec  Require Import Graph GraphUndirected.
+From Fungi.model Require Import Directed.
+From Fungi.model Require UGraph.
+
+(* no induction principle: it would be extracted *)
+#[local] Unset Elimination Schemes.
+
+(** How the arcs [u -> v] and [v -> u] are related. [OneWay]: they are two
+    edges, and the graph is directed. [TwoWay]: they are one edge, [u - v], and
+    the graph is undirected. The arcs are the same in both cases, so this can't
+    be worked out from them: the graph has to say. *)
+Inductive kind : Type :=
+| OneWay
+| TwoWay.
+
+(** ** The operations *)
+
+(** What an algorithm reads of a graph. From OCaml, use [View.S], which also
+    has an order on the vertices. *)
+Module Type ViewSig.
+  (** The vertices. *)
+  Parameter elt : Type.
+  (** A graph with edge weights of the type it is given. *)
+  Parameter graph : Type -> Type.
+
+  (** Whether the graphs are directed or undirected. *)
+  Parameter kind : kind.
+
+  (** The vertices, each once. *)
+  Parameter vertices_of : forall {W : Type}, graph W -> list elt.
+  (** [succs_of g u]: the vertices that [u] has an edge to, each once, and each
+      a vertex of [g]. In an undirected graph, they are the neighbours of
+      [u]. *)
+  Parameter succs_of    : forall {W : Type}, graph W -> elt -> list elt.
+End ViewSig.
+
+(** ** The laws *)
+
+Module Type LawfulViewSig.
+  Include ViewSig.
+
+  (** Which values are graphs. *)
+  Parameter inv : forall {W : Type}, graph W -> Prop.
+
+  (* the spec's class, at the operations above *)
+  #[local] Notation ops W := (@Build_GraphOps elt (graph W) (@vertices_of W) (@succs_of W)).
+
+  Axiom laws : forall {W}, @GraphLaws elt (graph W) (ops W) (@inv W).
+  (** In an undirected graph, every edge goes both ways. *)
+  Axiom two_way : forall {W} (g : graph W),
+    kind = TwoWay -> inv g -> @undirected elt (graph W) (ops W) g.
+End LawfulViewSig.
+
+(** ** Every model has one *)
+
+Module DirectedView (G : DirectedSig) <: LawfulViewSig with Definition elt := G.elt.
+  Definition elt           := G.elt.
+  Definition graph         := G.graph.
+  Definition kind          := OneWay.
+  Definition vertices_of   := @G.vertices_of.
+  Definition succs_of      := @G.succs_of.
+  Definition inv           := @G.inv.
+
+  Arguments vertices_of {W}.
+  Arguments succs_of {W}.
+  Arguments inv {W}.
+
+  Definition laws {W} : @GraphLaws elt (graph W)
+    (@Build_GraphOps elt (graph W) (@vertices_of W) (@succs_of W)) (@inv W) := @G.laws W.
+
+  Lemma two_way {W} (g : graph W) : kind = TwoWay -> inv g ->
+    @undirected elt (graph W)
+      (@Build_GraphOps elt (graph W) (@vertices_of W) (@succs_of W)) g.
+  Proof. discriminate. Qed.
+End DirectedView.
+
+Module UndirectedView (U : UGraph.UndirectedSig) <: LawfulViewSig with Definition elt := U.elt.
+  Definition elt           := U.elt.
+  Definition graph         := U.graph.
+  Definition kind          := TwoWay.
+  Definition vertices_of   := @U.vertices_of.
+  Definition succs_of      := @U.neighbours_of.
+  (** Every [U.graph] is one: its type has no other values. *)
+  Definition inv {W : Type} (_ : graph W) : Prop := True.
+
+  Arguments vertices_of {W}.
+  Arguments succs_of {W}.
+
+  Section Laws.
+    Context {W : Type}.
+
+    #[local] Instance ops : GraphOps elt (graph W) :=
+      @Build_GraphOps elt (graph W) (@vertices_of W) (@succs_of W).
+    #[local] Instance gwf : GraphWf (graph W) := @inv W.
+
+    Lemma edge_iff (g : graph W) u v : edge g u v <-> U.has_edge g u v = true.
+    Proof.
+      unfold edge, vertex. cbn. unfold vertices_of, succs_of.
+      rewrite U.neighbours_of_spec, U.vertices_of_spec.
+      split; [tauto |]. intro He. split; [apply (U.has_edge_vertex g u v He) | exact He].
+    Qed.
+
+    Lemma laws : GraphLaws elt (graph W).
+    Proof.
+      constructor.
+      - intros g _. apply U.vertices_of_nodup.
+      - intros g u _ _. apply U.neighbours_of_nodup.
+      - intros g u v _ _ Hin. apply U.vertices_of_spec.
+        apply U.neighbours_of_spec in Hin. apply (U.has_edge_vertex g u v Hin).
+    Qed.
+
+    Lemma two_way (g : graph W) : kind = TwoWay -> inv g -> undirected g.
+    Proof. intros _ _ u v. rewrite !edge_iff, (U.has_edge_sym g u v). auto. Qed.
+  End Laws.
+End UndirectedView.

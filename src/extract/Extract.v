@@ -1,10 +1,16 @@
 (** * Extraction of verified code from the [Fungi] theory to OCaml
 
-    Each [Extraction] command below writes one OCaml module;
-    src/applic/internals/dune copies each into the main library
-    ([Fungi.Adjgraph], [Fungi.Arcgraph], [Fungi.Ugraph], [Fungi.Adjarc],
-    [Fungi.Graphmatrix]), so the modules in src/applic can use them directly. Each file is self-contained: the spec's
-    types they share are copied into each that uses them.
+    Each [Extraction] command below writes one OCaml module, which a dune rule
+    copies into the main library, so that the modules in src/applic can use it
+    directly:
+    - src/applic/internals/dune has the rules for the graphs and their
+      conversions: [Fungi.Adjgraph], [Fungi.Arcgraph], [Fungi.Ugraph],
+      [Fungi.Adjarc] and [Fungi.Graphmatrix];
+    - src/applic/algorithms has those for the algorithms, each in a directory of
+      its own: acyclic/dune for [Fungi.Findcycle].
+
+    Each file is self-contained: the spec's types they share are copied into
+    each that uses them. What each has:
 
     - [AdjGraph.Make] -> [adjgraph.ml]: the adjacency-set graph, as a
       functor over a set and a map (module types [SetSig], [MapSig]). These
@@ -25,14 +31,16 @@
       [UndirectedMatrix.UndirectedConversions] -> [graphmatrix.ml]: the matrix
       of a graph, over a vector such as OCaml's [Array], and the conversions
       between it and any of the directed graphs, or undirected ones.
+    - [FindCycle.Cycles] -> [findcycle.ml]: finding a cycle, as a functor over
+      a set of vertices and the view of a graph.
 
-    Extraction drops comments. src/applic/internals/dune puts the doc ones back:
-    each [(** ... *)] directly above a definition in the model is copied to
+    Extraction drops comments. The same rules put the doc ones back: each [(** ... *)] directly above a definition in the model is copied to
     the .ml and .mli, so write it for OCaml readers too.
 
     To extract more code: [Require] it below and add an [Extraction] command
-    for it, then list the new module in [extracted_modules] in ./dune and
-    copy it in src/applic/internals/dune. *)
+    for it, then list the new module in [extracted_modules] in ./dune, add a
+    rule that copies it, in one of the places above, and list it in [modules]
+    in src/applic/dune. *)
 
 (* dune collects the output from this directory *)
 Set Warnings "-extraction-default-directory".
@@ -43,8 +51,9 @@ From Stdlib Require Import ExtrOcamlBasic List.
    This is trusted, and right for numbers up to [max_int]. An index counts the
    vertices of a graph in memory, so it stays far below that. *)
 From Stdlib Require Import ExtrOcamlNatInt.
-From Fungi.model Require AdjGraph ArcGraph UGraph Matrix.
+From Fungi.model Require AdjGraph ArcGraph UGraph Matrix View.
 From Fungi.transform Require AdjArc GraphMatrix UndirectedMatrix.
+From Fungi.algo.acyclic Require FindCycle.
 
 (** ** Rocq's list functions as OCaml's [List]
 
@@ -79,9 +88,15 @@ Extract Inlined Constant fst        => "fst".
 Extract Inlined Constant snd        => "snd".
 Extract Inlined Constant option_map => "Option.map".
 
+(* The kind of a graph is the type in src/applic/algorithms/view.ml, so that the algorithms
+   share it, though each is extracted into a file of its own. The constructors
+   must be in the same order as in View.v: [OneWay], then [TwoWay]. *)
+Extract Inductive View.kind => "View.kind" [ "View.Directed" "View.Undirected" ].
+
 Extraction "adjgraph.ml" AdjGraph.Make.
 Extraction "arcgraph.ml" ArcGraph.Make.
 Extraction "ugraph.ml"   UGraph.Make.
 Extraction "adjarc.ml"   AdjArc.Make.
 Extraction "graphmatrix.ml"
   Matrix.Make GraphMatrix.Conversions UndirectedMatrix.UndirectedConversions.
+Extraction "findcycle.ml" FindCycle.Cycles.

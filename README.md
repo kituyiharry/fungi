@@ -184,6 +184,36 @@ matrix is symmetric, and `of_matrix` gives `None` for one that isn't:
     Conv_roads.of_matrix Float.equal m;;   (* None: m has A -> B only *)
 ```
 
+`Acyclic` tells whether a graph has a cycle, and finds one. The search is
+extracted from Rocq, with proofs that what it finds is a cycle, and that there is
+none if it finds nothing. It takes directed and undirected graphs. In an
+undirected one, going along an edge and back is not a cycle:
+
+```ocaml
+    module Net_cycle = Acyclic.Make(Net);;
+
+    Net_cycle.is_acyclic g;;                           (* true *)
+    Net_cycle.find_cycle (Net.add_edge "B" "A" g);;    (* Some ["A"; "B"] *)
+
+    module Roads_cycle = Acyclic.Make(Roads);;
+
+    Roads_cycle.is_acyclic r;;                         (* true: one edge *)
+```
+
+It reads a graph only through `View.S`: an order on the vertices, whether the
+graph is directed, its vertices, and the successors of each. `Ordgraph` graphs
+have this already. Any other graph can be given it:
+
+```ocaml
+    module Arc_cycle = Acyclic.Make(struct
+        include Arcs
+        let compare = String.compare
+        let kind    = View.Directed
+    end);;
+
+    Arc_cycle.is_acyclic arcs;;                        (* true *)
+```
+
 `examples/ordgraph/flights.ml` is a complete program, including how to run the
 algorithms above on it. `examples/matrix/distances.ml` finds the fastest way
 between every two cities on a `Matrix`.

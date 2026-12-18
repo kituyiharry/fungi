@@ -20,8 +20,10 @@
 From Stdlib Require Import List Arith Bool.
 Import ListNotations.
 From QuickChick Require Import QuickChick.
-From Fungi.spec Require Import Graph GraphCons GraphWeight.
+From Fungi.spec Require Import Graph GraphCons GraphWeight GraphUndirected.
 From Fungi.model Require Import ArcGraph.
+From Fungi.algo.acyclic Require Import Cycle.
+From Fungi.impl Require ListImpl.
 
 #[export] Instance nat_deceq : DecEq nat := Nat.eq_dec.
 
@@ -184,3 +186,38 @@ Definition prop_remove_edges_agree
 
 Definition check_remove_edges_agree : Checker :=
   forAllShrink gen_edge_removal (fun _ => []) prop_remove_edges_agree.
+
+(** ** Finding a cycle *)
+
+(** [ref_vertices n], then each undirected edge, as two arcs *)
+Definition ref_ubuild (n : nat) (es : list (nat * nat)) : Ref :=
+  fold_left (fun g '(u, v) => gc_uedge u v g) es (ref_vertices n).
+
+(** Like [gen_arcs], with at most [n + 1] arcs, so that many of the graphs have
+    no cycle. *)
+Definition gen_few_arcs : G (nat * list (nat * nat)) :=
+  bindGen (choose (1, 8)) (fun n =>
+  bindGen (choose (0, n + 1)) (fun k =>
+  bindGen (vectorOf k (bindGen (choose (0, n)) (fun u =>
+                       bindGen (choose (0, n)) (fun v =>
+                       returnGen (u, v))))) (fun es =>
+  returnGen (n, es)))).
+
+(** [fungi_find_cycle directed n arcs]: build a graph as [fungi_edges] does,
+    directed or not, and look for a cycle with [Acyclic]. *)
+Parameter fungi_find_cycle : bool -> nat -> list (nat * nat) -> option (list nat).
+
+(** What is found is a cycle of the reference graph, by the definition
+    ([cycleb_spec]). If nothing is found, the reference has none
+    ([is_acyclic_spec]). *)
+Definition prop_cycle_right (directed : bool) (p : nat * list (nat * nat)) : bool :=
+  let '(n, es) := p in
+  let k := if directed then OneWay else TwoWay in
+  let g := if directed then ref_build n es else ref_ubuild n es in
+  match fungi_find_cycle directed n es with
+  | Some c => cycleb k g c
+  | None   => ListImpl.NatSearch.is_acyclic k g
+  end.
+
+Definition check_cycle_right (directed : bool) : Checker :=
+  forAllShrink gen_few_arcs (fun _ => []) (prop_cycle_right directed).

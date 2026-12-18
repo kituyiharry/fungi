@@ -3,3 +3,4 @@ _build/
 *.swp
 .ocamlinit
 *.install
+src/theory/.lia.cache

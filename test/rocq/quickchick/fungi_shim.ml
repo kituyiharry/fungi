@@ -25,3 +25,23 @@ let remove_edges n arcs rs =
   let g = List.fold_left (fun g ((u, v), w) -> G.add_weight w u v g) (vertices n) arcs in
   let g = List.fold_left (fun g (u, v) -> G.remove_edge u v g) g rs in
   (((G.invb g, G.vertices_of g), G.edges_of g), G.wedges_of g)
+
+module U = Ugraph.Make (G)
+module Cycle = Acyclic.Make (struct
+  include G
+  let compare = Int.compare
+  let kind    = View.Directed
+end)
+module Ucycle = Acyclic.Make (struct
+  include U
+  let compare  = Int.compare
+  let kind     = View.Undirected
+  let succs_of = neighbours_of
+end)
+
+let find_cycle directed n arcs =
+  if directed then
+    Cycle.find_cycle (List.fold_left (fun g (u, v) -> G.add_edge u v g) (vertices n) arcs)
+  else
+    let g = List.fold_left (Fun.flip U.add_vertex) U.empty (List.init n Fun.id) in
+    Ucycle.find_cycle (List.fold_left (fun g (u, v) -> U.add_edge u v g) g arcs)

@@ -107,7 +107,7 @@ open Axiom;;
 
 (** {2:views Views}
 
-    Algorithms read a graph through a {!View}: anything that can enumerate
+    Algorithms read a graph through a {!module-type-View}: anything that can enumerate
     its vertices, the successors and predecessors of a vertex, and the
     weight of an edge. This mirrors [GraphOps], [PredOps] and [Weighted] in
     the Rocq specification (src/theory/spec/Graph.v).
@@ -150,7 +150,7 @@ module type View = sig
     val weight:        elt -> elt -> t -> edge option
 end
 
-(** What the algorithms consume: a {!View} plus the operations they call in
+(** What the algorithms consume: a {!module-type-View} plus the operations they call in
     inner loops. Get one from a [View] with [Derive], or implement it
     directly when the representation answers these faster (as the
     adjacency-set graph does). *)
@@ -396,7 +396,9 @@ module type AlgoImpl = sig
     (** toposort (happens-before), assuming a DAG *)
     val toposort:   graph -> elt list
 
-    (** acyclic if no cycle can be formed from any element *)
+    (** acyclic if no cycle can be formed from any element, for directed graphs
+        only: in an undirected graph, any edge counts as a cycle, as it goes both
+        ways. {!Acyclic} handles both kinds. *)
     val is_acyclic: graph -> bool
 
     module Scc: SccImpl with
@@ -614,7 +616,7 @@ module type Graph = sig
 
     (** {3 Other representations} *)
 
-    (** A representation's minimal interface: see {!View} *)
+    (** A representation's minimal interface: see {!module-type-View} *)
     module type VIEW   = View   with type elt := elt and type edge := edge
 
     (** What the algorithms consume: see {!Access} *)
@@ -867,7 +869,9 @@ module type Graph = sig
     (** whether edge from f to t exists in nodeMap *)
     val has_edge:    elt -> elt -> adj NodeMap.t -> bool
 
-    (** acyclic if i cant form a cycle from each element *)
+    (** acyclic if i cant form a cycle from each element, for directed graphs
+        only: in an undirected graph, any edge counts as a cycle, as it goes both
+        ways. {!Acyclic} handles both kinds. *)
     val is_acyclic : adj NodeMap.t -> bool
 end
 

@@ -2,11 +2,17 @@
 ; in structures/, and the verified graphs extracted from Rocq (adjgraph,
 ; arcgraph, ugraph) and their conversions (adjarc, graphmatrix) in internals/,
 ; which has the rules that generate them.
+;
+; The verified algorithms live in algorithms/, each in a directory of its own with
+; the code extracted for it, the rule that generates it, and the module to use
+; from OCaml: acyclic/ has findcycle, extracted, and Acyclic. They read a graph
+; through View (algorithms/view.ml).
+;
 ; include_subdirs unqualified keeps all of them top-level modules of the library
 ; (Fungi.Heap, not Fungi.Structures.Heap).
 ;
-; Ordgraph, the verified graph to use from OCaml, Matrix, a graph as a matrix, and
-; Convert, the conversions, are handwritten wrappers over the modules in
+; Ordgraph, the verified graph to use from OCaml, Matrix, a graph as a matrix,
+; and Convert, the conversions, are handwritten wrappers over the modules in
 ; internals/.
 
 (include_subdirs unqualified)
@@ -14,5 +20,5 @@
 (library
   (name fungi)
   (public_name fungi)
-  (modules treeset graph adjgraph arcgraph ugraph adjarc graphmatrix ordgraph
-   matrix convert heap axiom unionfind))
+  (modules treeset graph adjgraph arcgraph ugraph adjarc graphmatrix findcycle
+   view ordgraph matrix convert acyclic heap axiom unionfind))

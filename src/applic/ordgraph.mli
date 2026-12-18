@@ -26,6 +26,13 @@ module type S = sig
     (** Equality of vertices. *)
     val eq_dec : elt -> elt -> bool
 
+    (** The order on vertices that the graph was made from. *)
+    val compare : elt -> elt -> int
+
+    (** [View.Directed]. With this and [compare], the graph is a {!View.S}, so the
+        verified algorithms, such as {!Acyclic}, take it as it is. *)
+    val kind : View.kind
+
     (** {1 Construction} *)
 
     (** The graph with no vertices. *)
@@ -115,5 +122,20 @@ module Make_ord (O : Set.OrderedType) : S with type elt = O.t
     See {!Ugraph.Make} for its operations, and {!Make_ord} for what the
     proofs assume of [O.compare]. Its [to_directed] gives a graph of
     [Make_ord (O)]. *)
-module Make_undirected (O : Set.OrderedType) :
-    module type of struct include Ugraph.Make (Make_ord (O)) end
+module Make_undirected (O : Set.OrderedType) : sig
+    include module type of struct include Ugraph.Make (Make_ord (O)) end
+
+    (** {1 The view}
+
+        With these, the graph is a {!View.S}, so the verified algorithms, such as
+        {!Acyclic}, take it as it is. *)
+
+    (** The order on vertices that the graph was made from. *)
+    val compare : elt -> elt -> int
+
+    (** [View.Undirected]. *)
+    val kind : View.kind
+
+    (** The same as [neighbours_of]. *)
+    val succs_of : 'w graph -> elt -> elt list
+end

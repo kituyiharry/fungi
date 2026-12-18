@@ -20,6 +20,11 @@
     [NatUndirectedMatrix] and [NatArcUndirectedMatrix] are those of their
     undirected graphs (UndirectedMatrix.v).
 
+    [NatView], [NatArcView] and [NatUndirectedView] are the views of three of
+    these graphs (View.v), and [NatCycles], [NatArcCycles] and
+    [NatUndirectedCycles] are the functions that find a cycle through each
+    (algo/acyclic/FindCycle.v). [NatSearch] finds one in any graph.
+
     [NatUGraph] and [NatArcUGraph] are their undirected graphs ([ugraph],
     GraphUndirected.v), with the same check. *)
 
@@ -28,8 +33,9 @@ Import ListNotations.
 
 From Fungi.spec  Require Import Graph GraphEquiv GraphUndirected.
 From Fungi.model Require Import AdjGraph.
-From Fungi.model Require        ArcGraph UGraph Matrix.
+From Fungi.model Require        ArcGraph UGraph Matrix View.
 From Fungi.transform Require    AdjArc GraphMatrix UndirectedMatrix.
+From Fungi.algo.acyclic Require FindCycle.
 
 (** The list implementations need decidable equality on elements. *)
 Module Type Key.
@@ -245,6 +251,18 @@ Module NatMatrices   := GraphMatrix.AdjArcMatrix NatMatrix NatGraph NatArcGraph.
 (** ...and to and from the two undirected ones. *)
 Module NatUndirectedMatrix    := UndirectedMatrix.Laws NatMatrix NatUndirected.
 Module NatArcUndirectedMatrix := UndirectedMatrix.Laws NatMatrix NatArcUndirected.
+
+(** The views that algorithms read the graphs through. *)
+Module NatView           := View.DirectedView NatGraph.
+Module NatArcView        := View.DirectedView NatArcGraph.
+Module NatUndirectedView := View.UndirectedView NatUndirected.
+
+(** Finding cycles: in any representation with vertices in [nat], and in each of
+    the graphs above. *)
+Module NatSearch           := FindCycle.SearchLaws NatSet.
+Module NatCycles           := FindCycle.CyclesLaws NatSet NatView.
+Module NatArcCycles        := FindCycle.CyclesLaws NatSet NatArcView.
+Module NatUndirectedCycles := FindCycle.CyclesLaws NatSet NatUndirectedView.
 
 (** The two models agree: the same construction script builds equivalent
     graphs with each, by [gequiv_gc_run]. *)

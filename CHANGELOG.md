@@ -89,7 +89,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Docs in the extracted files.** Extraction drops comments, so the build
   now copies the models' doc comments into `adjgraph.ml(i)` and
   `arcgraph.ml(i)` (`scripts/extract_docs.ml`, run by
-  `src/applic/internals/dune`, where the extracted files now live),
+  `src/applic/internals/dune`, where the extracted graphs now live),
   where editors and odoc show them. Each `(** ... *)` directly above a definition,
   module or record field goes above the item of the same module path. Every
   item of the two models now has a comment.
@@ -123,6 +123,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gives the same graph, and that `of_matrix` gives a graph in exactly the
   other cases. `UGraph.UndirectedSig` is the interface it needs: what
   `UndirectedOf` had, without the directed graph underneath.
+- **`View`: what a verified algorithm reads of a graph.** `View.S` is an order on
+  the vertices, the `kind` of the graph (`Directed` or `Undirected`), its
+  vertices, and the successors of each. A verified algorithm is a functor over
+  it. `Ordgraph` graphs are a `View.S` as they are: both gain `compare` and
+  `kind`, and the undirected one `succs_of`. `src/theory/model/View.v` has the
+  laws of a view (`LawfulViewSig`), and proves that every directed and
+  undirected model has one. It is separate from `Graph.View`, which the
+  algorithms in `Graph` use. It is in `src/applic/algorithms/`, where each
+  verified algorithm has a directory with its extracted code and the module to
+  use from OCaml.
+- **`Acyclic`: whether a graph has a cycle, and finding one.** `Acyclic.Make (G)`
+  takes any `View.S`, directed or undirected. It is one depth-first search,
+  extracted from `src/theory/algo/acyclic/FindCycle.v`, which proves that what it
+  finds is a cycle, that there is none if it finds nothing, and that two
+  representations of the same graph get the same answer. `Cycle.v` defines a
+  cycle, and checks the definition against two others: a directed graph is
+  acyclic exactly when no vertex reaches itself, and a graph of either kind is
+  when there is no way to leave a vertex and come back without using an edge
+  twice. `Graph.is_acyclic` is unchanged: it is right for directed graphs, but
+  any edge of an undirected one counts as a cycle.
 - **`Convert`: the conversions, in OCaml.** `Convert.Make (Adj) (Arc)` gives
   `adj_to_arc` and `arc_to_adj`, for instance over `Ordgraph.Make_ord
   (String)` and `Arcgraph.Make (String)`. It wraps the extracted `Adjarc`.

@@ -27,6 +27,7 @@ Import ListNotations.
 From Fungi.spec     Require Import Graph GraphCons GraphWeight GraphEquiv GraphUndirected.
 From Fungi.model    Require ArcGraph Matrix.
 From Fungi.impl     Require Import ListImpl.
+From Fungi.algo.acyclic Require Import Cycle.
 From Fungi.examples Require Import Examples.
 Import ArcGraph NatGraph NatArcGraph.
 
@@ -230,3 +231,49 @@ Section Matrix.
     exact (Hn (proj2 (He 1 2) Hy)).
   Qed.
 End Matrix.
+
+(** ** Cycles: the kind of graph matters
+
+    The arcs do not say whether a graph is directed or undirected, so
+    [find_cycle] has to be told, and told correctly. *)
+Section Cycles.
+  Import NatSearch.
+
+  (** The undirected edge [1 - 2] is a tree. Searched as a directed graph, it
+      has a cycle, [1 -> 2 -> 1] ([undirected_one_way]). *)
+  Example one_edge_one_way :
+    find_cycle TwoWay one_edge = None /\ find_cycle OneWay one_edge = Some [1; 2].
+  Proof. split; vm_compute; reflexivity. Qed.
+
+  (** A directed graph searched as an undirected one can hide a cycle. Here it is
+      [1 -> 3 -> 2 -> 1]:
+<<
+            1 <--> 2
+              \    ^
+               v  /
+                3
+>>
+      The search goes from [1] to [2], passes over [2 -> 1] as the edge that it
+      came along, and is done with [2] before it gets to [3]. *)
+  Definition hidden : Arc :=
+    gc_run [GcVertex 3; GcVertex 2; GcVertex 1;
+            GcEdge 1 3; GcEdge 3 2; GcEdge 2 1; GcEdge 1 2].
+
+  Example hidden_not_found : find_cycle TwoWay hidden = None.
+  Proof. vm_compute. reflexivity. Qed.
+
+  Example hidden_cycle : cycle TwoWay hidden [1; 3; 2].
+  Proof.
+    split; [| split].
+    - repeat split; solve_in.
+    - repeat constructor; solve_not_in.
+    - discriminate.
+  Qed.
+
+  (** So [find_cycle_complete] needs [undirected]. *)
+  Example find_cycle_complete_needs_undirected :
+    ~ (forall g : Arc, wf g -> find_cycle TwoWay g = None -> acyclic TwoWay g).
+  Proof.
+    intro H. exact (H hidden (wf_gc_run _) hidden_not_found [1; 3; 2] hidden_cycle).
+  Qed.
+End Cycles.

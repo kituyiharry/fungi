@@ -2,7 +2,7 @@
 ; Ordgraph (../ordgraph.ml) wraps, and their conversions (adjarc, graphmatrix) that
 ; Matrix and Convert (../matrix.ml, ../convert.ml) wrap. Use those three, unless
 ; you need to choose the set and the map, the arc lists, or a graph's
-; representation.
+; representation. The extracted algorithms are in ../algorithms.
 ;
 ; The files are copied in, with OCaml's warnings off, since extracted code isn't
 ; written for them. The copy is promoted: each build also writes them here, so

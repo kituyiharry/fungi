@@ -19,6 +19,7 @@ Import ListNotations.
 From Fungi.spec  Require Import Graph GraphCons GraphWeight GraphEquiv GraphUndirected.
 From Fungi.model Require ArcGraph Matrix.
 From Fungi.impl  Require Import ListImpl.
+From Fungi.algo.acyclic Require Import Cycle.
 (* for their instances *)
 Import ArcGraph NatGraph NatArcGraph.
 
@@ -335,3 +336,61 @@ Section Matrix.
     NatUndirectedMatrix.of_matrix Nat.eqb (adj_to_matrix adj_wdiamond) = None.
   Proof. vm_compute. reflexivity. Qed.
 End Matrix.
+
+(** ** Cycles
+
+    [NatSearch] (algo/acyclic/FindCycle.v) finds a cycle in any of the graphs
+    here. [OneWay] is for a directed graph and [TwoWay] for an undirected
+    one. *)
+
+Section Cycles.
+  Import NatMatrixView NatMatrices NatSearch.
+
+  (** The arrows of the diamond all point down, so there is no way back up. *)
+  Example diamond_acyclic : acyclic OneWay adj_diamond.
+  Proof. apply (is_acyclic_spec OneWay adj_diamond wf_adj_diamond); [discriminate | vm_compute; reflexivity]. Qed.
+
+  (** With an edge back to the top there is one, and the search finds it. *)
+  Example diamond_back : find_cycle OneWay (gc_edge 4 1 adj_diamond) = Some [1; 3; 4].
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** The same shape with undirected edges has a cycle: down one side and up the
+      other. *)
+  Example udiamond_cycle : find_cycle TwoWay (ugc_run diamond : Adj) = Some [3; 4; 2; 1].
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** One undirected edge is not a cycle, though it is stored as two arcs. *)
+  Definition one_edge : Adj := ugc_run [GcVertex 1; GcVertex 2; GcEdge 1 2].
+
+  Lemma wf_one_edge : wf one_edge.
+  Proof. apply wf_ugc_run. Qed.
+
+  Example one_edge_acyclic : acyclic TwoWay one_edge.
+  Proof.
+    apply (is_acyclic_spec TwoWay one_edge wf_one_edge); [| vm_compute; reflexivity].
+    intros _. apply undirected_ugc_run.
+  Qed.
+
+  (** An edge from a vertex to itself is a cycle in a graph of either kind. *)
+  Example loop_cycle k : cycle k (gc_edge 1 1 one_edge) [1].
+  Proof.
+    split; [| split].
+    - split; [apply in_edges; solve_in | exact I].
+    - constructor; [auto | constructor].
+    - discriminate.
+  Qed.
+
+  (** It does not matter how the graph is stored: as arc lists... *)
+  Example diamond_arcs : is_acyclic OneWay arc_diamond = is_acyclic OneWay adj_diamond.
+  Proof.
+    apply is_acyclic_gequiv;
+      [exact wf_arc_diamond | exact wf_adj_diamond | discriminate | exact diamond_equiv].
+  Qed.
+
+  (** ...or as a matrix. *)
+  Example diamond_matrix_acyclic : acyclic OneWay (adj_to_matrix adj_diamond).
+  Proof.
+    apply (acyclic_gequiv OneWay adj_diamond); [| exact diamond_acyclic].
+    apply NatAdjMatrix.to_matrix_equiv, wf_adj_diamond.
+  Qed.
+End Cycles.
