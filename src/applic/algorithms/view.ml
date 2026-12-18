@@ -1,6 +1,6 @@
 (** What the verified algorithms read of a graph.
 
-    An algorithm such as {!Acyclic} does not depend on how a graph is stored. It
+    An algorithm such as {!Acyclic} or {!Traverse} does not depend on how a graph is stored. It
     is a functor over a view, {!S}: a few operations that any graph has.
 
     {!Ordgraph} graphs have one already, so they can be given to an algorithm as
@@ -13,22 +13,20 @@
 
     {1 Other graphs}
 
-    The other verified graphs lack the order and the kind. Add them:
+    The other verified graphs lack the order and the kind. {!Of_directed} and
+    {!Of_undirected} add them, from an order on the vertices such as
+    [String]:
 
     {[
-      module Arcs = struct
-        include Arcgraph.Make (String)
-        let compare = String.compare
-        let kind    = View.Directed
-      end
+      module Arcs  = Arcgraph.Make (String)
+      module Links = Ugraph.Make (Arcgraph.Make (String))
 
-      module Links = struct
-        include Ugraph.Make (Arcgraph.Make (String))
-        let compare  = String.compare
-        let kind     = View.Undirected
-        let succs_of = neighbours_of
-      end
+      module Arc_cycle  = Acyclic.Make (View.Of_directed (Arcs) (String))
+      module Link_cycle = Acyclic.Make (View.Of_undirected (Links) (String))
     ]}
+
+    The graph types are the same, so [Arc_cycle] takes an [Arcs.graph] as it
+    is.
 
     For a structure of your own, write all of it. Here is a list of successors by
     vertex:
@@ -90,3 +88,51 @@ module type S = sig
         undirected graph, they are its neighbours. *)
     val succs_of : 'w graph -> elt -> elt list
 end
+
+(** {1 Views of the verified graphs} *)
+
+(** What a view reads of a directed graph. {!Adjgraph.Make} and
+    {!Arcgraph.Make} graphs have it. *)
+module type Directed_graph = sig
+    type elt
+    type 'w graph
+    val vertices_of : 'w graph -> elt list
+    val succs_of    : 'w graph -> elt -> elt list
+end
+
+(** What a view reads of an undirected graph. {!Ugraph.Make} graphs have
+    it. *)
+module type Undirected_graph = sig
+    type elt
+    type 'w graph
+    val vertices_of   : 'w graph -> elt list
+    val neighbours_of : 'w graph -> elt -> elt list
+end
+
+(** The view of the directed graph [G], with the order [O] on its
+    vertices. *)
+module Of_directed (G : Directed_graph) (O : Set.OrderedType with type t = G.elt)
+    : S with type elt = G.elt and type 'w graph = 'w G.graph = struct
+    include G
+    let compare = O.compare
+    let kind    = Directed
+end
+
+(** The view of the undirected graph [U], with the order [O] on its vertices.
+    The successors of a vertex are its neighbours. *)
+module Of_undirected (U : Undirected_graph) (O : Set.OrderedType with type t = U.elt)
+    : S with type elt = U.elt and type 'w graph = 'w U.graph = struct
+    type elt      = U.elt
+    type 'w graph = 'w U.graph
+    let compare     = O.compare
+    let kind        = Undirected
+    let vertices_of = U.vertices_of
+    let succs_of    = U.neighbours_of
+end
+
+(** {1 For the algorithms} *)
+
+(** Sets of the vertices of [G], in its order. The algorithms keep the
+    vertices that they have seen in one. *)
+module Vertices (G : S) : Set.S with type elt = G.elt =
+    Set.Make (struct type t = G.elt let compare = G.compare end)

@@ -3,7 +3,7 @@
 ; Extract.v runs extraction here, and rules in the main library copy the generated
 ; files into it. The graphs and their conversions, Fungi.Adjgraph, Fungi.Arcgraph,
 ; Fungi.Ugraph, Fungi.Adjarc and Fungi.Graphmatrix, go to ../applic/internals, and
-; the algorithms, such as Fungi.Findcycle, to ../applic/algorithms. Building fungi
+; the algorithms, such as Fungi.Findcycle and Fungi.Traversal, to ../applic/algorithms. Building fungi
 ; therefore needs Rocq.
 ;
 ; Keep this directory free of OCaml stanzas: rocq.extraction binds the whole
@@ -15,5 +15,5 @@
 
 (rocq.extraction
  (prelude Extract)
- (extracted_modules adjgraph arcgraph ugraph adjarc graphmatrix findcycle)
+ (extracted_modules adjgraph arcgraph ugraph adjarc graphmatrix findcycle traversal)
  (theories Stdlib Fungi))

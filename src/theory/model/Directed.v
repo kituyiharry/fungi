@@ -72,3 +72,26 @@ Module Type DirectedSig.
   Axiom weighted_remove_edge_laws : forall {W},
     @WeightedRemoveEdgeLaws elt W (graph W) (ops W) (@inv W) (@weight_of W) (@remove_edge W).
 End DirectedSig.
+
+(** The spec's classes, at the operations of [G], and its laws, as instances.
+    In a module that is not extracted, [Module I := DirectedInstances G.
+    Import I.] makes them available there, and not to those who import it.
+
+    A module that is extracted declares them [#[local]] instead (UGraph.Make,
+    AdjArc.Make, GraphMatrix.Conversions): applying this functor would leave
+    an empty module in the OCaml, and [Include] would hand the hints on to
+    every module that imports it. *)
+Module DirectedInstances (G : DirectedSig).
+  #[export] Hint Extern 0 (GraphOps _ (G.graph ?W)) =>
+    exact (@Build_GraphOps G.elt (G.graph W) (@G.vertices_of W) (@G.succs_of W)) : typeclass_instances.
+  #[export] Hint Extern 0 (GraphCons _ (G.graph ?W)) =>
+    exact (@Build_GraphCons G.elt (G.graph W) (@G.empty W) (@G.add_vertex W) (@G.add_edge W))
+    : typeclass_instances.
+  #[export] Hint Extern 0 (GraphWf (G.graph ?W)) => exact (@G.inv W) : typeclass_instances.
+  #[export] Hint Extern 0 (Weighted _ _ (G.graph ?W)) => exact (@G.weight_of W) : typeclass_instances.
+  #[export] Hint Extern 0 (WeightedCons _ _ (G.graph ?W)) => exact (@G.add_weight W) : typeclass_instances.
+  #[export] Hint Extern 0 (GraphRemove _ (G.graph ?W)) => exact (@G.remove_vertex W) : typeclass_instances.
+  #[export] Hint Extern 0 (GraphRemoveEdge _ (G.graph ?W)) => exact (@G.remove_edge W) : typeclass_instances.
+  #[export] Existing Instances G.laws G.weighted_laws G.cons_laws G.weighted_cons_laws
+    G.remove_laws G.weighted_remove_laws G.remove_edge_laws G.weighted_remove_edge_laws.
+End DirectedInstances.

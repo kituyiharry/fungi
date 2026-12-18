@@ -15,7 +15,7 @@
 
     Storing [inc] makes [preds] as cheap as [succs]; the invariant [inv]
     keeps the two consistent. [Make] is a functor over the set and the map,
-    specified by [SetSig] and [MapSig]; the vertices are the set's elements
+    specified by [SetSig] and [MapSig] (Sigs.v); the vertices are the set's elements
     and the map's keys. Its proofs hold for every implementation of them:
     - OCaml: extracted as [Fungi.Adjgraph] (see src/extract). The
       interfaces extract to subsets of OCaml's [Set.S] and [Map.S], so
@@ -24,6 +24,58 @@
       vertex [compare] is a total order whose equality is [=].
     - Rocq: [ListImpl] implements the specs with lists, so they are
       consistent (their axioms have a model). *)
+
+(** Finite sets of [elt]. *)
+module type SetSig =
+ sig
+  (** The elements: the graph's vertices. *)
+  type elt
+
+  (** A set. *)
+  type t
+
+  (** The set with no elements. *)
+  val empty : t
+
+  (** [add x s]: [s] with [x]. *)
+  val add : elt -> t -> t
+
+  (** [remove x s]: [s] without [x]. *)
+  val remove : elt -> t -> t
+
+  (** [mem x s]: whether [x] is in [s]. *)
+  val mem : elt -> t -> bool
+
+  (** The elements, each once. Their order is the order in which the graph
+      lists successors and predecessors. *)
+  val elements : t -> elt list
+ end
+
+(** Finite maps from [key], polymorphic in the value type. *)
+module type MapSig =
+ sig
+  (** The keys: the graph's vertices. *)
+  type key
+
+  (** A map from [key] to the type it is given. *)
+  type 'x t
+
+  (** The map with no bindings. *)
+  val empty : 'a1 t
+
+  (** [add k v m]: [m] with [k] bound to [v], replacing any binding of [k]. *)
+  val add : key -> 'a1 -> 'a1 t -> 'a1 t
+
+  (** [remove k m]: [m] without the binding of [k]. *)
+  val remove : key -> 'a1 t -> 'a1 t
+
+  (** [find_opt k m]: what [k] is bound to in [m]; [None] if nothing. *)
+  val find_opt : key -> 'a1 t -> 'a1 option
+
+  (** The bindings, one for each key. Their order is the order in which the
+      graph lists vertices. *)
+  val bindings : 'a1 t -> (key * 'a1) list
+ end
 
 type ('v, 'g) graphOps = { vertices : ('g -> 'v list);
                            succs : ('g -> 'v -> 'v list) }
@@ -80,58 +132,6 @@ let wedges h h0 g =
     (edges h g)
 
 type ('v, 'w, 'g) weightedCons = 'w -> 'v -> 'v -> 'g -> 'g
-
-(** Finite sets of [elt]. *)
-module type SetSig =
- sig
-  (** The elements: the graph's vertices. *)
-  type elt
-
-  (** A set. *)
-  type t
-
-  (** The set with no elements. *)
-  val empty : t
-
-  (** [add x s]: [s] with [x]. *)
-  val add : elt -> t -> t
-
-  (** [remove x s]: [s] without [x]. *)
-  val remove : elt -> t -> t
-
-  (** [mem x s]: whether [x] is in [s]. *)
-  val mem : elt -> t -> bool
-
-  (** The elements, each once. Their order is the order in which the graph
-      lists successors and predecessors. *)
-  val elements : t -> elt list
- end
-
-(** Finite maps from [key], polymorphic in the value type. *)
-module type MapSig =
- sig
-  (** The keys: the graph's vertices. *)
-  type key
-
-  (** A map from [key] to the type it is given. *)
-  type 'x t
-
-  (** The map with no bindings. *)
-  val empty : 'a1 t
-
-  (** [add k v m]: [m] with [k] bound to [v], replacing any binding of [k]. *)
-  val add : key -> 'a1 -> 'a1 t -> 'a1 t
-
-  (** [remove k m]: [m] without the binding of [k]. *)
-  val remove : key -> 'a1 t -> 'a1 t
-
-  (** [find_opt k m]: what [k] is bound to in [m]; [None] if nothing. *)
-  val find_opt : key -> 'a1 t -> 'a1 option
-
-  (** The bindings, one for each key. Their order is the order in which the
-      graph lists vertices. *)
-  val bindings : 'a1 t -> (key * 'a1) list
- end
 
 (** The graph over a set [S] of vertices and a map [M] from them. Build one
     from [empty] with [add_vertex], [add_edge], [add_weight],

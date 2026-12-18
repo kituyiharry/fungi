@@ -16,6 +16,6 @@
     For an undirected graph, use [Ordgraph.Make_undirected (String)] for
     [Net]. *)
 module Make (G : View.S) = struct
-    module Vertices = Set.Make (struct type t = G.elt let compare = G.compare end)
+    module Vertices = View.Vertices (G)
     include Findcycle.Cycles (Vertices) (G)
 end

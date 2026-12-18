@@ -12,7 +12,7 @@
   (:ml  ../../../extract/findcycle.ml)
   (:mli ../../../extract/findcycle.mli)
   (:src
-   ../../../theory/model/AdjGraph.v
+   ../../../theory/model/Sigs.v
    ../../../theory/model/View.v
    ../../../theory/algo/acyclic/FindCycle.v))
  (action

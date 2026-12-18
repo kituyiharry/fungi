@@ -9,6 +9,8 @@
     - [LawfulViewSig] adds the laws, which the proofs use.
     - [DirectedView] and [UndirectedView] show that every directed and every
       undirected model has such a view.
+    - [ViewInstances] makes a lawful view an instance of the spec's classes,
+      for the proofs of the algorithms.
 
     The view is [GraphOps] of the spec, as a module, with the [kind] of the
     graph: whether it is directed or undirected. An algorithm that needs more,
@@ -130,3 +132,16 @@ Module UndirectedView (U : UGraph.UndirectedSig) <: LawfulViewSig with Definitio
     Proof. intros _ _ u v. rewrite !edge_iff, (U.has_edge_sym g u v). auto. Qed.
   End Laws.
 End UndirectedView.
+
+(** ** The spec's classes, for the proofs *)
+
+(** A lawful view as the spec's [GraphOps], [GraphWf] and [GraphLaws]. The
+    proofs of an algorithm, which are not extracted, use it as
+    [Module I := ViewInstances G. Import I.], so that the instances stay in
+    that module (see [DirectedInstances], Directed.v). *)
+Module ViewInstances (G : LawfulViewSig).
+  #[export] Hint Extern 0 (GraphOps _ (G.graph ?W)) =>
+    exact (@Build_GraphOps G.elt (G.graph W) (@G.vertices_of W) (@G.succs_of W)) : typeclass_instances.
+  #[export] Hint Extern 0 (GraphWf (G.graph ?W)) => exact (@G.inv W) : typeclass_instances.
+  #[export] Existing Instance G.laws.
+End ViewInstances.

@@ -55,16 +55,9 @@ Module Laws (Mat : MatSig) (G : DirectedSig).
   Module MatView := View Mat.
   Import MatView.
 
-  (* The spec's instances for [G], as in UGraph.v. *)
-  #[local] Hint Extern 0 (GraphOps _ (G.graph ?W)) =>
-    exact (@Build_GraphOps G.elt (G.graph W) (@G.vertices_of W) (@G.succs_of W)) : typeclass_instances.
-  #[local] Hint Extern 0 (GraphCons _ (G.graph ?W)) =>
-    exact (@Build_GraphCons G.elt (G.graph W) (@G.empty W) (@G.add_vertex W) (@G.add_edge W))
-    : typeclass_instances.
-  #[local] Hint Extern 0 (GraphWf (G.graph ?W)) => exact (@G.inv W) : typeclass_instances.
-  #[local] Hint Extern 0 (Weighted _ _ (G.graph ?W)) => exact (@G.weight_of W) : typeclass_instances.
-  #[local] Hint Extern 0 (WeightedCons _ _ (G.graph ?W)) => exact (@G.add_weight W) : typeclass_instances.
-  #[local] Existing Instances G.laws G.weighted_laws G.cons_laws G.weighted_cons_laws.
+  (* The spec's instances for [G]. *)
+  Module GI := DirectedInstances G.
+  Import GI.
 
   Section Laws.
     (* Seeing a matrix as a graph takes an equality on vertices. Any will do:
@@ -190,25 +183,10 @@ Module AdjArcMatrix (Mat : MatSig) (Adj : DirectedSig)
   Module MatView := View Mat.
   Import MatView.
 
-  #[local] Hint Extern 0 (GraphOps _ (Adj.graph ?W)) =>
-    exact (@Build_GraphOps Adj.elt (Adj.graph W) (@Adj.vertices_of W) (@Adj.succs_of W)) : typeclass_instances.
-  #[local] Hint Extern 0 (GraphCons _ (Adj.graph ?W)) =>
-    exact (@Build_GraphCons Adj.elt (Adj.graph W) (@Adj.empty W) (@Adj.add_vertex W) (@Adj.add_edge W))
-    : typeclass_instances.
-  #[local] Hint Extern 0 (GraphWf (Adj.graph ?W)) => exact (@Adj.inv W) : typeclass_instances.
-  #[local] Hint Extern 0 (Weighted _ _ (Adj.graph ?W)) => exact (@Adj.weight_of W) : typeclass_instances.
-  #[local] Hint Extern 0 (WeightedCons _ _ (Adj.graph ?W)) => exact (@Adj.add_weight W) : typeclass_instances.
-  #[local] Existing Instances Adj.laws Adj.weighted_laws Adj.cons_laws Adj.weighted_cons_laws.
-
-  #[local] Hint Extern 0 (GraphOps _ (Arc.graph ?W)) =>
-    exact (@Build_GraphOps Arc.elt (Arc.graph W) (@Arc.vertices_of W) (@Arc.succs_of W)) : typeclass_instances.
-  #[local] Hint Extern 0 (GraphCons _ (Arc.graph ?W)) =>
-    exact (@Build_GraphCons Arc.elt (Arc.graph W) (@Arc.empty W) (@Arc.add_vertex W) (@Arc.add_edge W))
-    : typeclass_instances.
-  #[local] Hint Extern 0 (GraphWf (Arc.graph ?W)) => exact (@Arc.inv W) : typeclass_instances.
-  #[local] Hint Extern 0 (Weighted _ _ (Arc.graph ?W)) => exact (@Arc.weight_of W) : typeclass_instances.
-  #[local] Hint Extern 0 (WeightedCons _ _ (Arc.graph ?W)) => exact (@Arc.add_weight W) : typeclass_instances.
-  #[local] Existing Instances Arc.laws Arc.weighted_laws Arc.cons_laws Arc.weighted_cons_laws.
+  (* The spec's instances for the two graphs. *)
+  Module AdjI := DirectedInstances Adj.
+  Module ArcI := DirectedInstances Arc.
+  Import AdjI ArcI.
 
   #[local] Hint Extern 0 (DecEq _) => exact Adj.eq_dec : typeclass_instances.
 

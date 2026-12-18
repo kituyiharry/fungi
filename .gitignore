@@ -4,3 +4,7 @@ _build/
 .ocamlinit
 *.install
 src/theory/.lia.cache
+
+# output of stepping through src/extract/Extract.v in an editor; dune ignores it
+/src/extract/*.ml
+/src/extract/*.mli

@@ -1,6 +1,6 @@
 (** * Implementations of the models' interfaces
 
-    [AdjGraph.Make] is proved against the specs [SetSig] and [MapSig],
+    [AdjGraph.Make] is proved against the specs [SetSig] and [MapSig] (Sigs.v),
     whose laws are axioms of the module types. Implementing them
     here, with lists, shows the axioms are consistent: [NatGraph] is the
     model applied to these, and its law instances depend on no axiom
@@ -10,7 +10,8 @@
     trees instead (see AdjGraph.v).
 
     [NatArcGraph] does the same for [ArcGraph.Make], whose interface
-    [EqSig] is a boolean equality.
+    [EqSig] is a boolean equality. The sets and maps are built on one too:
+    [NatEq], the vertices of every model here.
 
     [NatAdjArc] converts between the two (AdjArc.v).
 
@@ -24,6 +25,9 @@
     these graphs (View.v), and [NatCycles], [NatArcCycles] and
     [NatUndirectedCycles] are the functions that find a cycle through each
     (algo/acyclic/FindCycle.v). [NatSearch] finds one in any graph.
+    [NatBfs] and [NatDfs] traverse the adjacency-set graph, breadth-first and
+    depth-first (algo/traverse/Traversal.v), and [NatBfsSearch] and
+    [NatDfsSearch] traverse any graph.
 
     [NatUGraph] and [NatArcUGraph] are their undirected graphs ([ugraph],
     GraphUndirected.v), with the same check. *)
@@ -32,33 +36,32 @@ From Stdlib Require Import List PeanoNat.
 Import ListNotations.
 
 From Fungi.spec  Require Import Graph GraphEquiv GraphUndirected.
-From Fungi.model Require Import AdjGraph.
+From Fungi.model Require Import Sigs AdjGraph.
 From Fungi.model Require        ArcGraph UGraph Matrix View.
 From Fungi.transform Require    AdjArc GraphMatrix UndirectedMatrix.
 From Fungi.algo.acyclic Require FindCycle.
+From Fungi.algo.traverse Require Frontier Traversal.
 
-(** The list implementations need decidable equality on elements. *)
-Module Type Key.
-  Parameter t : Type.
-  Parameter eq_dec : forall x y : t, {x = y} + {x <> y}.
-End Key.
-
-Module NatKey <: Key.
-  Definition t := nat.
-  Definition eq_dec := Nat.eq_dec.
-End NatKey.
+(** The vertices of the models below: [nat], with its boolean equality. The
+    list implementations take any [EqSig]. *)
+Module NatEq <: EqSig.
+  Definition t          := nat.
+  Definition equal      := Nat.eqb.
+  Definition equal_spec := Nat.eqb_eq.
+End NatEq.
 
 (** Sets as lists, possibly with duplicates; [elements] removes them. *)
-Module ListSet (K : Key) <: SetSig with Definition elt := K.t.
+Module ListSet (K : EqSig) <: SetSig with Definition elt := K.t.
   Definition elt := K.t.
+  Definition eq_dec : forall x y : K.t, {x = y} + {x <> y} := dec_of_eqb K.equal K.equal_spec.
   Definition t := list K.t.
 
   Definition empty : t := [].
   Definition add (x : elt) (s : t) : t := x :: s.
   Definition remove (y : elt) (s : t) : t :=
-    filter (fun x => if K.eq_dec x y then false else true) s.
-  Definition mem (x : elt) (s : t) : bool := if in_dec K.eq_dec x s then true else false.
-  Definition elements (s : t) : list elt := nodup K.eq_dec s.
+    filter (fun x => if eq_dec x y then false else true) s.
+  Definition mem (x : elt) (s : t) : bool := if in_dec eq_dec x s then true else false.
+  Definition elements (s : t) : list elt := nodup eq_dec s.
 
   Lemma mem_empty x : mem x empty = false.
   Proof. reflexivity. Qed.
@@ -66,21 +69,21 @@ Module ListSet (K : Key) <: SetSig with Definition elt := K.t.
   Lemma mem_add x y s : mem x (add y s) = true <-> x = y \/ mem x s = true.
   Proof.
     unfold mem, add.
-    destruct (in_dec K.eq_dec x (y :: s)) as [H|H], (in_dec K.eq_dec x s) as [H'|H'];
+    destruct (in_dec eq_dec x (y :: s)) as [H|H], (in_dec eq_dec x s) as [H'|H'];
       simpl in H; intuition congruence.
   Qed.
 
   Lemma mem_remove x y s : mem x (remove y s) = true <-> x <> y /\ mem x s = true.
   Proof.
     unfold mem, remove.
-    destruct (in_dec K.eq_dec x (filter _ s)) as [H|H], (in_dec K.eq_dec x s) as [H'|H'];
-      rewrite filter_In in H; destruct (K.eq_dec x y); intuition congruence.
+    destruct (in_dec eq_dec x (filter _ s)) as [H|H], (in_dec eq_dec x s) as [H'|H'];
+      rewrite filter_In in H; destruct (eq_dec x y); intuition congruence.
   Qed.
 
   Lemma elements_spec x s : In x (elements s) <-> mem x s = true.
   Proof.
     unfold elements, mem. rewrite nodup_In.
-    destruct (in_dec K.eq_dec x s); intuition congruence.
+    destruct (in_dec eq_dec x s); intuition congruence.
   Qed.
 
   Lemma elements_nodup s : NoDup (elements s).
@@ -89,18 +92,19 @@ End ListSet.
 
 (** Maps as association lists; [add] shadows earlier bindings, and
     [bindings] keeps only the first binding of each key. *)
-Module ListMap (K : Key) <: MapSig with Definition key := K.t.
+Module ListMap (K : EqSig) <: MapSig with Definition key := K.t.
   Definition key := K.t.
+  Definition eq_dec : forall x y : K.t, {x = y} + {x <> y} := dec_of_eqb K.equal K.equal_spec.
   Definition t (A : Type) := list (K.t * A).
 
   Definition empty {A : Type} : t A := [].
   Definition add {A : Type} (k : key) (v : A) (m : t A) : t A := (k, v) :: m.
   Definition remove {A : Type} (k : key) (m : t A) : t A :=
-    filter (fun '(k', _) => if K.eq_dec k' k then false else true) m.
+    filter (fun '(k', _) => if eq_dec k' k then false else true) m.
   Fixpoint find_opt {A : Type} (k : key) (m : t A) : option A :=
     match m with
     | [] => None
-    | (k', v) :: m' => if K.eq_dec k k' then Some v else find_opt k m'
+    | (k', v) :: m' => if eq_dec k k' then Some v else find_opt k m'
     end.
   Fixpoint bindings {A : Type} (m : t A) : list (key * A) :=
     match m with
@@ -112,30 +116,30 @@ Module ListMap (K : Key) <: MapSig with Definition key := K.t.
   Proof. reflexivity. Qed.
 
   Lemma find_add_eq A k (v : A) m : find_opt k (add k v m) = Some v.
-  Proof. simpl. destruct (K.eq_dec k k); [reflexivity | contradiction]. Qed.
+  Proof. simpl. destruct (eq_dec k k); [reflexivity | contradiction]. Qed.
 
   Lemma find_add_neq A k k' (v : A) m : k <> k' -> find_opt k (add k' v m) = find_opt k m.
-  Proof. intro H. simpl. destruct (K.eq_dec k k'); [contradiction | reflexivity]. Qed.
+  Proof. intro H. simpl. destruct (eq_dec k k'); [contradiction | reflexivity]. Qed.
 
   Lemma find_remove_eq A k (m : t A) : find_opt k (remove k m) = None.
   Proof.
     induction m as [| [k' v] m IH]; [reflexivity |]. unfold remove in *. cbn.
-    destruct (K.eq_dec k' k) as [-> | Hne]; [exact IH |].
-    cbn. destruct (K.eq_dec k k') as [E | _]; [congruence | exact IH].
+    destruct (eq_dec k' k) as [-> | Hne]; [exact IH |].
+    cbn. destruct (eq_dec k k') as [E | _]; [congruence | exact IH].
   Qed.
 
   Lemma find_remove_neq A k k' (m : t A) : k <> k' -> find_opt k (remove k' m) = find_opt k m.
   Proof.
     intro H. induction m as [| [k'' v] m IH]; [reflexivity |]. unfold remove in *. cbn.
-    destruct (K.eq_dec k'' k') as [-> | Hne].
-    - destruct (K.eq_dec k k') as [E | _]; [contradiction | exact IH].
-    - cbn. destruct (K.eq_dec k k''); [reflexivity | exact IH].
+    destruct (eq_dec k'' k') as [-> | Hne].
+    - destruct (eq_dec k k') as [E | _]; [contradiction | exact IH].
+    - cbn. destruct (eq_dec k k''); [reflexivity | exact IH].
   Qed.
 
   Lemma in_remove A k k' (v : A) m : In (k', v) (remove k m) <-> In (k', v) m /\ k' <> k.
   Proof.
     unfold remove. rewrite filter_In. cbn.
-    destruct (K.eq_dec k' k); split; intros [H1 H2]; split; congruence.
+    destruct (eq_dec k' k); split; intros [H1 H2]; split; congruence.
   Qed.
 
   Lemma bindings_spec A k (v : A) m : In (k, v) (bindings m) <-> find_opt k m = Some v.
@@ -143,7 +147,7 @@ Module ListMap (K : Key) <: MapSig with Definition key := K.t.
     induction m as [| [k' v'] m IH]; cbn [bindings find_opt].
     - split; [contradiction | discriminate].
     - cbn [In]. rewrite in_remove, IH.
-      destruct (K.eq_dec k k') as [E | Hne]; [subst k' |].
+      destruct (eq_dec k k') as [E | Hne]; [subst k' |].
       + split.
         * intros [E | [_ C]]; [injection E as ->; reflexivity | contradiction C; reflexivity].
         * intro E. injection E as ->. left. reflexivity.
@@ -175,17 +179,11 @@ Module ListMap (K : Key) <: MapSig with Definition key := K.t.
 End ListMap.
 
 (** The model over [nat] vertices, with every law proved outright. *)
-Module NatSet   := ListSet NatKey.
-Module NatMap   := ListMap NatKey.
+Module NatSet   := ListSet NatEq.
+Module NatMap   := ListMap NatEq.
 Module NatGraph := AdjGraph.Make NatSet NatMap.
 
 (** The arc-list model over [nat] vertices. *)
-Module NatEq <: ArcGraph.EqSig.
-  Definition t          := nat.
-  Definition equal      := Nat.eqb.
-  Definition equal_spec := Nat.eqb_eq.
-End NatEq.
-
 Module NatArcGraph := ArcGraph.Make NatEq.
 
 (** The undirected graph over each ([UGraph.Make], which is extracted): both
@@ -263,6 +261,13 @@ Module NatSearch           := FindCycle.SearchLaws NatSet.
 Module NatCycles           := FindCycle.CyclesLaws NatSet NatView.
 Module NatArcCycles        := FindCycle.CyclesLaws NatSet NatArcView.
 Module NatUndirectedCycles := FindCycle.CyclesLaws NatSet NatUndirectedView.
+
+(** Traversals, with a queue and with a stack: in any representation with
+    vertices in [nat], and in the adjacency-set graph. *)
+Module NatBfsSearch := Traversal.SearchLaws NatSet Frontier.FifoLaws.
+Module NatDfsSearch := Traversal.SearchLaws NatSet Frontier.LifoLaws.
+Module NatBfs       := Traversal.TraverseLaws NatSet Frontier.FifoLaws NatView.
+Module NatDfs       := Traversal.TraverseLaws NatSet Frontier.LifoLaws NatView.
 
 (** The two models agree: the same construction script builds equivalent
     graphs with each, by [gequiv_gc_run]. *)

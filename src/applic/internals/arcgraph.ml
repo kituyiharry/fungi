@@ -34,6 +34,17 @@ let rec nodup decA = function
 | [] -> []
 | x :: xs -> if in_dec decA x xs then nodup decA xs else x :: (nodup decA xs)
 
+(** A type with a boolean equality: what [ArcGraph.Make] needs of the
+    vertices. *)
+module type EqSig =
+ sig
+  (** The vertices. *)
+  type t
+
+  (** Whether two vertices are equal. *)
+  val equal : t -> t -> bool
+ end
+
 type ('v, 'g) graphOps = { vertices : ('g -> 'v list);
                            succs : ('g -> 'v -> 'v list) }
 
@@ -223,16 +234,6 @@ let pops =
 (** The spec's [Weighted]: [wgt]. *)
 let wops =
   wgt
-
-(** A type with a boolean equality: what [Make] needs of the vertices. *)
-module type EqSig =
- sig
-  (** The vertices. *)
-  type t
-
-  (** Whether two vertices are equal. *)
-  val equal : t -> t -> bool
- end
 
 (** The graph over the vertex type [K.t]. Build one from [empty] with
     [add_vertex], [add_edge], [add_weight], [remove_vertex] and

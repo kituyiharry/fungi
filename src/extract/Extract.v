@@ -7,7 +7,8 @@
       conversions: [Fungi.Adjgraph], [Fungi.Arcgraph], [Fungi.Ugraph],
       [Fungi.Adjarc] and [Fungi.Graphmatrix];
     - src/applic/algorithms has those for the algorithms, each in a directory of
-      its own: acyclic/dune for [Fungi.Findcycle].
+      its own: acyclic/dune for [Fungi.Findcycle], traverse/dune for
+      [Fungi.Traversal].
 
     Each file is self-contained: the spec's types they share are copied into
     each that uses them. What each has:
@@ -33,6 +34,10 @@
       between it and any of the directed graphs, or undirected ones.
     - [FindCycle.Cycles] -> [findcycle.ml]: finding a cycle, as a functor over
       a set of vertices and the view of a graph.
+    - [Traversal.Traverse], [Frontier.Fifo] and [Frontier.Lifo] ->
+      [traversal.ml]: traversing a graph, as a functor over a set of vertices,
+      a frontier and the view of a graph, and the two frontiers made of lists,
+      a queue and a stack.
 
     Extraction drops comments. The same rules put the doc ones back: each [(** ... *)] directly above a definition in the model is copied to
     the .ml and .mli, so write it for OCaml readers too.
@@ -51,9 +56,10 @@ From Stdlib Require Import ExtrOcamlBasic List.
    This is trusted, and right for numbers up to [max_int]. An index counts the
    vertices of a graph in memory, so it stays far below that. *)
 From Stdlib Require Import ExtrOcamlNatInt.
-From Fungi.model Require AdjGraph ArcGraph UGraph Matrix View.
+From Fungi.model Require Sigs AdjGraph ArcGraph UGraph Matrix View.
 From Fungi.transform Require AdjArc GraphMatrix UndirectedMatrix.
 From Fungi.algo.acyclic Require FindCycle.
+From Fungi.algo.traverse Require Frontier Traversal.
 
 (** ** Rocq's list functions as OCaml's [List]
 
@@ -93,6 +99,10 @@ Extract Inlined Constant option_map => "Option.map".
    must be in the same order as in View.v: [OneWay], then [TwoWay]. *)
 Extract Inductive View.kind => "View.kind" [ "View.Directed" "View.Undirected" ].
 
+(* Decidable equality from a boolean one (Sigs.v). Inlined, so that each
+   [eq_dec] is the boolean equality itself, and no file has a copy of it. *)
+Extraction Inline Sigs.dec_of_eqb.
+
 Extraction "adjgraph.ml" AdjGraph.Make.
 Extraction "arcgraph.ml" ArcGraph.Make.
 Extraction "ugraph.ml"   UGraph.Make.
@@ -100,3 +110,4 @@ Extraction "adjarc.ml"   AdjArc.Make.
 Extraction "graphmatrix.ml"
   Matrix.Make GraphMatrix.Conversions UndirectedMatrix.UndirectedConversions.
 Extraction "findcycle.ml" FindCycle.Cycles.
+Extraction "traversal.ml" Frontier.Fifo Frontier.Lifo Traversal.Traverse.

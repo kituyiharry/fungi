@@ -26,6 +26,17 @@ val in_dec : ('a1 -> 'a1 -> bool) -> 'a1 -> 'a1 list -> bool
 
 val nodup : ('a1 -> 'a1 -> bool) -> 'a1 list -> 'a1 list
 
+(** A type with a boolean equality: what [ArcGraph.Make] needs of the
+    vertices. *)
+module type EqSig =
+ sig
+  (** The vertices. *)
+  type t
+
+  (** Whether two vertices are equal. *)
+  val equal : t -> t -> bool
+ end
+
 type ('v, 'g) graphOps = { vertices : ('g -> 'v list);
                            succs : ('g -> 'v -> 'v list) }
 
@@ -124,16 +135,6 @@ val pops : 'a1 decEq -> ('a1, ('a1, 'a2) arcgraph) predOps
 
 (** The spec's [Weighted]: [wgt]. *)
 val wops : 'a1 decEq -> ('a1, 'a2, ('a1, 'a2) arcgraph) weighted
-
-(** A type with a boolean equality: what [Make] needs of the vertices. *)
-module type EqSig =
- sig
-  (** The vertices. *)
-  type t
-
-  (** Whether two vertices are equal. *)
-  val equal : t -> t -> bool
- end
 
 (** The graph over the vertex type [K.t]. Build one from [empty] with
     [add_vertex], [add_edge], [add_weight], [remove_vertex] and

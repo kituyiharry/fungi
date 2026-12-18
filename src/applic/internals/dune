@@ -21,6 +21,7 @@
    ../../theory/spec/Graph.v
    ../../theory/spec/GraphCons.v
    ../../theory/spec/GraphWeight.v
+   ../../theory/model/Sigs.v
    ../../theory/model/AdjGraph.v))
  (action
   (progn
@@ -43,6 +44,7 @@
    ../../theory/spec/Graph.v
    ../../theory/spec/GraphCons.v
    ../../theory/spec/GraphWeight.v
+   ../../theory/model/Sigs.v
    ../../theory/model/ArcGraph.v))
  (action
   (progn

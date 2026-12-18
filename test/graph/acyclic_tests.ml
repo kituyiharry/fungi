@@ -5,25 +5,10 @@
 
 open Fungi
 open Alcotest
+open Fixtures
 
-(* these have a view as they are... *)
-module Adj  = Ordgraph.Make_ord (Int)
-module Uadj = Ordgraph.Make_undirected (Int)
-
-(* ...and these need an order and a kind *)
-module Arc  = struct
-    include Arcgraph.Make (Int)
-    let compare = Int.compare
-    let kind    = View.Directed
-end
-module Uarc = struct
-    include Ugraph.Make (Arcgraph.Make (Int))
-    let compare  = Int.compare
-    let kind     = View.Undirected
-    let succs_of = neighbours_of
-end
-
-(* two representations with no proofs: a matrix of booleans, and the library's
+(* Adj, Uadj, Arc, Uarc, Old and the graphs over them are in fixtures.ml. Two
+   representations with no proofs: a matrix of booleans, and Old, the library's
    first graph, whose algorithms are not verified. They are stored the same way
    for both kinds. *)
 module type Kind = sig val kind : View.kind end
@@ -35,7 +20,6 @@ module Grid (K : Kind) = struct
     let vertices_of g = List.init (Array.length g) Fun.id
     let succs_of g u  = List.filter (fun v -> g.(u).(v)) (vertices_of g)
 end
-module Old = Graph.MakeGraph (struct type t = int type edge = unit let compare = Int.compare end)
 module Old_view (K : Kind) = struct
     type elt      = int
     type 'w graph = Old.adj Old.NodeMap.t
@@ -49,26 +33,14 @@ module One = struct let kind = View.Directed end
 module Two = struct let kind = View.Undirected end
 
 module Adj_cycle   = Acyclic.Make (Adj)
-module Arc_cycle   = Acyclic.Make (Arc)
+module Arc_cycle   = Acyclic.Make (Arc_view)
 module Grid_cycle  = Acyclic.Make (Grid (One))
 module Old_cycle   = Acyclic.Make (Old_view (One))
 
 module Uadj_cycle  = Acyclic.Make (Uadj)
-module Uarc_cycle  = Acyclic.Make (Uarc)
+module Uarc_cycle  = Acyclic.Make (Uarc_view)
 module Ugrid_cycle = Acyclic.Make (Grid (Two))
 module Uold_cycle  = Acyclic.Make (Old_view (Two))
-
-(* vertices 0 to n - 1, and the edges es *)
-let fold add_vertex add_edge empty (n, es) =
-    let g = List.fold_left (fun g v -> add_vertex v g) empty (List.init n Fun.id) in
-    List.fold_left (fun g (u, v) -> add_edge u v g) g es
-
-let adj  x = fold Adj.add_vertex  Adj.add_edge  Adj.empty  x
-let arc  x = fold Arc.add_vertex  Arc.add_edge  Arc.empty  x
-let uadj x = fold Uadj.add_vertex Uadj.add_edge Uadj.empty x
-let uarc x = fold Uarc.add_vertex Uarc.add_edge Uarc.empty x
-let old  x = fold Old.add Old.add_edge Old.empty x
-let uold x = fold Old.add (fun u v g -> Old.add_edge v u (Old.add_edge u v g)) Old.empty x
 
 let grid (n, es) =
     let g = Array.make_matrix n n false in
@@ -84,8 +56,6 @@ let directed name expected x = test_case name `Quick (fun () ->
 let undirected name expected x = test_case name `Quick (fun () ->
     check (option (list int)) name expected (Uadj_cycle.find_cycle (uadj x));
     check bool "is_acyclic" (expected = None) (Uadj_cycle.is_acyclic (uadj x)))
-
-let diamond = (4, [ (0, 1); (0, 2); (1, 3); (2, 3) ])
 
 (* the search goes as deep as the path is long *)
 let long_path () =

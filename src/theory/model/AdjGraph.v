@@ -11,7 +11,7 @@
 
     Storing [inc] makes [preds] as cheap as [succs]; the invariant [inv]
     keeps the two consistent. [Make] is a functor over the set and the map,
-    specified by [SetSig] and [MapSig]; the vertices are the set's elements
+    specified by [SetSig] and [MapSig] (Sigs.v); the vertices are the set's elements
     and the map's keys. Its proofs hold for every implementation of them:
     - OCaml: extracted as [Fungi.Adjgraph] (see src/extract). The
       interfaces extract to subsets of OCaml's [Set.S] and [Map.S], so
@@ -24,65 +24,7 @@
 From   Stdlib Require Import List Bool Setoid.
 Import ListNotations.
 From   Fungi.spec Require Import Graph GraphCons GraphWeight.
-
-(** ** Interfaces
-
-    Named after OCaml's [Set.S] and [Map.S], so that OCaml's sets and maps
-    are implementations of them. *)
-
-(** Finite sets of [elt]. *)
-Module Type SetSig.
-  (** The elements: the graph's vertices. *)
-  Parameter elt : Type.
-  (** A set. *)
-  Parameter t   : Type.
-
-  (** The set with no elements. *)
-  Parameter empty      : t.
-  (** [add x s]: [s] with [x]. *)
-  Parameter add        : elt -> t -> t.
-  (** [remove x s]: [s] without [x]. *)
-  Parameter remove     : elt -> t -> t.
-  (** [mem x s]: whether [x] is in [s]. *)
-  Parameter mem        : elt -> t -> bool.
-  (** The elements, each once. Their order is the order in which the graph
-      lists successors and predecessors. *)
-  Parameter elements   : t -> list elt.
-
-  Axiom mem_empty      : forall x, mem x empty = false.
-  Axiom mem_add        : forall x y s, mem x (add y s) = true <-> x = y \/ mem x s = true.
-  Axiom mem_remove     : forall x y s, mem x (remove y s) = true <-> x <> y /\ mem x s = true.
-  Axiom elements_spec  : forall x s, In x (elements s) <-> mem x s = true.
-  Axiom elements_nodup : forall s, NoDup (elements s).
-End SetSig.
-
-(** Finite maps from [key], polymorphic in the value type. *)
-Module Type MapSig.
-  (** The keys: the graph's vertices. *)
-  Parameter key : Type.
-  (** A map from [key] to the type it is given. *)
-  Parameter t   : Type -> Type.
-
-  (** The map with no bindings. *)
-  Parameter empty       : forall {A : Type}, t A.
-  (** [add k v m]: [m] with [k] bound to [v], replacing any binding of [k]. *)
-  Parameter add         : forall {A : Type}, key -> A -> t A -> t A.
-  (** [remove k m]: [m] without the binding of [k]. *)
-  Parameter remove      : forall {A : Type}, key -> t A -> t A.
-  (** [find_opt k m]: what [k] is bound to in [m]; [None] if nothing. *)
-  Parameter find_opt    : forall {A : Type}, key -> t A -> option A.
-  (** The bindings, one for each key. Their order is the order in which the
-      graph lists vertices. *)
-  Parameter bindings    : forall {A : Type}, t A -> list (key * A).
-
-  Axiom find_empty      : forall A k, find_opt k (@empty A) = None.
-  Axiom find_add_eq     : forall A k (v : A) m, find_opt k (add k v m) = Some v.
-  Axiom find_add_neq    : forall A k k' (v : A) m, k <> k' -> find_opt k (add k' v m) = find_opt k m.
-  Axiom find_remove_eq  : forall A k (m : t A), find_opt k (remove k m) = None.
-  Axiom find_remove_neq : forall A k k' (m : t A), k <> k' -> find_opt k (remove k' m) = find_opt k m.
-  Axiom bindings_spec   : forall A k (v : A) m, In (k, v) (bindings m) <-> find_opt k m = Some v.
-  Axiom bindings_nodup  : forall A (m : t A), NoDup (map fst (bindings m)).
-End MapSig.
+From   Fungi.model Require Import Sigs.
 
 (** ** The representation *)
 
@@ -133,7 +75,8 @@ Module Make (S : SetSig) (M : MapSig with Definition key := S.elt).
   Lemma keys_nodup A (m : M.t A) : NoDup (keys m).
   Proof. apply M.bindings_nodup. Qed.
 
-  (* [x] is in [{y}] iff [x = y]: vertex equality, from the set *)
+  (* [x] is in [{y}] iff [x = y]: vertex equality, from the set. This is
+     [SetFacts.mem_single], which this extracted module can't apply (Sigs.v). *)
   Lemma mem_single x y : S.mem x (S.add y S.empty) = true <-> x = y.
   Proof.
     rewrite S.mem_add, S.mem_empty.
@@ -145,12 +88,8 @@ Module Make (S : SetSig) (M : MapSig with Definition key := S.elt).
       none, and deriving it adds nothing to trust. It is therefore the set's
       equality: if [M] were to disagree with [S] (see [Make]), this would
       follow [S]. The graph's operations do not call it, only [deceq] does. *)
-  Definition eq_dec (x y : S.elt) : {x = y} + {x <> y} :=
-    match S.mem x (S.add y S.empty) as b return S.mem x (S.add y S.empty) = b -> _ with
-    | true  => fun H => left (proj1 (mem_single x y) H)
-    | false => fun H => right (fun E => diff_false_true
-                                 (eq_trans (eq_sym H) (proj2 (mem_single x y) E)))
-    end eq_refl.
+  Definition eq_dec : forall x y : S.elt, {x = y} + {x <> y} :=
+    dec_of_eqb (fun x y => S.mem x (S.add y S.empty)) mem_single.
 
   (** What the graph stores for a vertex: its predecessors [inc], its
       successors [out], and the weights [edg] of its outgoing edges, by

@@ -167,7 +167,8 @@ End UndirectedOf.
 Module Make (G : DirectedSig) : UndirectedOf G.
 
   (* The spec's instances for [G]. As hints, they leave nothing behind in the
-     extracted code. *)
+     extracted code. They are [DirectedInstances G] (Directed.v), written out
+     because this module is extracted: see there. *)
   #[local] Hint Extern 0 (GraphOps _ (G.graph ?W)) =>
     exact (@Build_GraphOps G.elt (G.graph W) (@G.vertices_of W) (@G.succs_of W)) : typeclass_instances.
   #[local] Hint Extern 0 (GraphCons _ (G.graph ?W)) =>

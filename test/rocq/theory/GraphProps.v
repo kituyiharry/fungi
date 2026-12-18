@@ -23,6 +23,7 @@ From QuickChick Require Import QuickChick.
 From Fungi.spec Require Import Graph GraphCons GraphWeight GraphUndirected.
 From Fungi.model Require Import ArcGraph.
 From Fungi.algo.acyclic Require Import Cycle.
+From Fungi.algo.traverse Require Import Traversal.
 From Fungi.impl Require ListImpl.
 
 #[export] Instance nat_deceq : DecEq nat := Nat.eq_dec.
@@ -221,3 +222,33 @@ Definition prop_cycle_right (directed : bool) (p : nat * list (nat * nat)) : boo
 
 Definition check_cycle_right (directed : bool) : Checker :=
   forAllShrink gen_few_arcs (fun _ => []) (prop_cycle_right directed).
+
+(** ** Traversing *)
+
+(** [fungi_traverse bfs n arcs starts]: build a graph as [fungi_edges] does, and
+    traverse it from [starts] with [Traverse.Bfs] if [bfs], else
+    [Traverse.Dfs]: the vertices visited, in order. *)
+Parameter fungi_traverse : bool -> nat -> list (nat * nat) -> list nat -> list nat.
+
+Fixpoint nodupb_nat (l : list nat) : bool :=
+  match l with
+  | []     => true
+  | x :: l => negb (existsb (Nat.eqb x) l) && nodupb_nat l
+  end.
+
+(** The library visits each vertex once, and the same vertices as the proved
+    traversal of the reference graph, with the same frontier: by
+    [visits_reachable] and [visits_complete], those that can be reached from
+    [0]. The orders can differ, as the two graphs may list successors in other
+    orders. *)
+Definition prop_traverse_right (bfs : bool) (p : nat * list (nat * nat)) : bool :=
+  let '(n, es) := p in
+  let g := ref_build n es in
+  let out := fungi_traverse bfs n es [0] in
+  let expected := map snd ((if bfs then ListImpl.NatBfsSearch.visits else ListImpl.NatDfsSearch.visits)
+                             (vertices g) (succs g) [0]) in
+  nodupb_nat out && (List.length out =? List.length expected) &&
+  forallb (fun v => existsb (Nat.eqb v) expected) out.
+
+Definition check_traverse_right (bfs : bool) : Checker :=
+  forAllShrink gen_few_arcs (fun _ => []) (prop_traverse_right bfs).

@@ -21,6 +21,7 @@
 From   Stdlib Require Import List Bool Setoid.
 Import ListNotations.
 From   Fungi.spec Require Import Graph GraphCons GraphWeight.
+From   Fungi.model Require Import Sigs.
 
 (** A graph over vertices [V] with edge weights of type [W]: its vertices
     [verts], its edges [arcs] and their weights [wts], as described above.
@@ -485,18 +486,9 @@ Proof. constructor. intros g u v x y _ Hn. exact (wgt_remove_edge_other u v g x 
 
     The operations above take vertex equality as an argument ([DecEq]).
     [Make] fixes it once, from a boolean [equal], so the OCaml side reads
-    like [Adjgraph]: OCaml's [String], [Int], ... match [EqSig] as they
+    like [Adjgraph]: OCaml's [String], [Int], ... match [EqSig] (Sigs.v) as they
     are, and [Arcgraph.Make (String)] is a arcgraph of strings. *)
 
-(** A type with a boolean equality: what [Make] needs of the vertices. *)
-Module Type EqSig.
-  (** The vertices. *)
-  Parameter t     : Type.
-  (** Whether two vertices are equal. *)
-  Parameter equal : t -> t -> bool.
-
-  Axiom equal_spec : forall x y, equal x y = true <-> x = y.
-End EqSig.
 
 (** The graph over the vertex type [K.t]. Build one from [empty] with
     [add_vertex], [add_edge], [add_weight], [remove_vertex] and
@@ -518,12 +510,7 @@ End EqSig.
 *)
 Module Make (K : EqSig).
   (** Equality of vertices: [K.equal]. *)
-  Definition eq_dec (x y : K.t) : {x = y} + {x <> y} :=
-    match K.equal x y as b return K.equal x y = b -> _ with
-    | true  => fun H => left (proj1 (K.equal_spec x y) H)
-    | false => fun H => right (fun E => diff_false_true
-                                 (eq_trans (eq_sym H) (proj2 (K.equal_spec x y) E)))
-    end eq_refl.
+  Definition eq_dec : forall x y : K.t, {x = y} + {x <> y} := dec_of_eqb K.equal K.equal_spec.
 
   (** The spec's [DecEq]: [eq_dec]. *)
   #[export] Instance deceq : DecEq K.t := eq_dec.

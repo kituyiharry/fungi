@@ -202,16 +202,29 @@ undirected one, going along an edge and back is not a cycle:
 
 It reads a graph only through `View.S`: an order on the vertices, whether the
 graph is directed, its vertices, and the successors of each. `Ordgraph` graphs
-have this already. Any other graph can be given it:
+have this already. `View.Of_directed` and `View.Of_undirected` give it to the
+other verified graphs, from an order on the vertices; any other graph can
+implement `View.S` itself:
 
 ```ocaml
-    module Arc_cycle = Acyclic.Make(struct
-        include Arcs
-        let compare = String.compare
-        let kind    = View.Directed
-    end);;
+    module Arc_cycle = Acyclic.Make(View.Of_directed(Arcs)(String));;
 
     Arc_cycle.is_acyclic arcs;;                        (* true *)
+```
+
+`Traverse` visits what can be reached from some vertices, breadth-first
+(`Traverse.Bfs`) or depth-first (`Traverse.Dfs`). Both are one traversal,
+extracted from Rocq, over a frontier that holds what is still to visit: a queue
+makes it breadth-first, and a stack depth-first. `Traverse.Make` takes any
+frontier, such as OCaml's own `Queue` and `Stack`, or one of your own:
+
+```ocaml
+    module Net_bfs = Traverse.Bfs(Net);;
+    module Net_dfs = Traverse.Make(Traverse.Stack)(Net);;
+
+    Net_bfs.order g ["A"];;                            (* ["A"; "B"] *)
+    Net_dfs.visits g ["B"];;                           (* [(None, "B")] *)
+    Net_bfs.fold (fun _ _ n -> n + 1) g (Net.vertices_of g) 0;;   (* 2 *)
 ```
 
 `examples/ordgraph/flights.ml` is a complete program, including how to run the

@@ -33,7 +33,7 @@
 From Stdlib Require Import List Bool Arith Lia Permutation.
 Import ListNotations.
 From Fungi.spec  Require Import Graph GraphEquiv GraphUndirected.
-From Fungi.model Require Import AdjGraph.
+From Fungi.model Require Import Sigs View.
 From Fungi.algo.acyclic Require Export Cycle.
 
 (** ** The search *)
@@ -109,6 +109,7 @@ End Search.
 (** The search, run on a graph of any lawful representation, and its proof. *)
 Module SearchLaws (S : SetSig).
   Include Search S.
+  Module SF := SetFacts S.
 
   Section Correct.
     Context {G : Type} {dec : DecEq S.elt}
@@ -170,18 +171,15 @@ Module SearchLaws (S : SetSig).
 
     (** *** Closing a cycle *)
 
-    Lemma mem_single x w : S.mem x (S.add w S.empty) = true <-> x = w.
-    Proof. rewrite S.mem_add, S.mem_empty. split; [intros [E | E]; [exact E | discriminate] | auto]. Qed.
-
     Lemma upto_spec w path acc : In w path ->
       exists l1 l2, path = l1 ++ w :: l2 /\
                     upto (S.add w S.empty) path acc = w :: rev l1 ++ acc.
     Proof.
       revert acc. induction path as [| x path IH]; intros acc Hin; [contradiction |]. cbn.
       destruct (S.mem x (S.add w S.empty)) eqn:E.
-      - apply mem_single in E as ->. exists [], path. auto.
+      - apply SF.mem_single in E as ->. exists [], path. auto.
       - destruct Hin as [-> | Hin].
-        { exfalso. rewrite (proj2 (mem_single w w) eq_refl) in E. discriminate. }
+        { exfalso. rewrite (proj2 (SF.mem_single w w) eq_refl) in E. discriminate. }
         destruct (IH (x :: acc) Hin) as (l1 & l2 & -> & ->).
         exists (x :: l1), l2. split; [reflexivity |]. cbn. rewrite <- app_assoc. reflexivity.
     Qed.
@@ -267,7 +265,7 @@ Module SearchLaws (S : SetSig).
         assert (Hback : up_spec back (v :: path)).
         { intro x. unfold back. cbn. destruct k.
           - rewrite S.mem_empty. split; [discriminate | intros [E _]; discriminate].
-          - rewrite mem_single. split; [intros ->; auto | intros [_ E]; congruence]. }
+          - rewrite SF.mem_single. split; [intros ->; auto | intros [_ E]; congruence]. }
         assert (He : forall w, In w (succs g v) -> edge g v w).
         { intros w Hw. exact (conj (r_vertex _ _ _ _ _ Hr) Hw). }
         pose proof (scan_right (visit k (succs g) fuel (v :: path) (S.add v on) back)
@@ -399,18 +397,12 @@ Module CyclesLaws (S : SetSig) (G : LawfulViewSig with Definition elt := S.elt).
   Module Any := SearchLaws S.
 
   (* The spec's view of [G]. *)
-  #[local] Hint Extern 0 (GraphOps _ (G.graph ?W)) =>
-    exact (@Build_GraphOps G.elt (G.graph W) (@G.vertices_of W) (@G.succs_of W)) : typeclass_instances.
-  #[local] Hint Extern 0 (GraphWf (G.graph ?W)) => exact (@G.inv W) : typeclass_instances.
-  #[local] Existing Instance G.laws.
+  Module I := ViewInstances G.
+  Import I.
+  Module SF := SetFacts S.
 
   (** The sets tell vertices apart, so the view need not. *)
-  #[local] Instance eq_dec : DecEq S.elt.
-  Proof.
-    intros x y. destruct (S.mem x (S.add y S.empty)) eqn:E.
-    - left. apply Any.mem_single, E.
-    - right. intros ->. rewrite (proj2 (Any.mem_single y y) eq_refl) in E. discriminate.
-  Defined.
+  #[local] Instance eq_dec : DecEq S.elt := SF.eq_dec.
 
   Section Laws.
     Context {W : Type}.

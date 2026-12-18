@@ -5,7 +5,8 @@
 ;
 ; The verified algorithms live in algorithms/, each in a directory of its own with
 ; the code extracted for it, the rule that generates it, and the module to use
-; from OCaml: acyclic/ has findcycle, extracted, and Acyclic. They read a graph
+; from OCaml: acyclic/ has findcycle, extracted, and Acyclic; traverse/ has
+; traversal, extracted, and Traverse. They read a graph
 ; through View (algorithms/view.ml).
 ;
 ; include_subdirs unqualified keeps all of them top-level modules of the library
@@ -21,4 +22,4 @@
   (name fungi)
   (public_name fungi)
   (modules treeset graph adjgraph arcgraph ugraph adjarc graphmatrix findcycle
-   view ordgraph matrix convert acyclic heap axiom unionfind))
+   traversal view ordgraph matrix convert acyclic traverse heap axiom unionfind))

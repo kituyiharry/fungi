@@ -15,7 +15,7 @@
 
     Storing [inc] makes [preds] as cheap as [succs]; the invariant [inv]
     keeps the two consistent. [Make] is a functor over the set and the map,
-    specified by [SetSig] and [MapSig]; the vertices are the set's elements
+    specified by [SetSig] and [MapSig] (Sigs.v); the vertices are the set's elements
     and the map's keys. Its proofs hold for every implementation of them:
     - OCaml: extracted as [Fungi.Adjgraph] (see src/extract). The
       interfaces extract to subsets of OCaml's [Set.S] and [Map.S], so
@@ -24,43 +24,6 @@
       vertex [compare] is a total order whose equality is [=].
     - Rocq: [ListImpl] implements the specs with lists, so they are
       consistent (their axioms have a model). *)
-
-type ('v, 'g) graphOps = { vertices : ('g -> 'v list);
-                           succs : ('g -> 'v -> 'v list) }
-
-(** Decidable equality on vertices.
-    - [DecEq]: decidable vertex equality, for algorithms (visited sets,
-      search) rather than for the view itself. *)
-type 'v decEq = 'v -> 'v -> bool
-
-(** All edges, in the order given by [vertices] and [succs]. *)
-val edges : ('a1, 'a2) graphOps -> 'a2 -> ('a1 * 'a1) list
-
-type ('v, 'g) predOps = 'g -> 'v -> 'v list
-
-val preds : ('a1, 'a2) predOps -> 'a2 -> 'a1 -> 'a1 list
-
-type ('v, 'g) graphCons = { gc_empty : 'g; gc_vertex : ('v -> 'g -> 'g);
-                            gc_edge : ('v -> 'v -> 'g -> 'g) }
-
-type ('v, 'g) graphRemove = 'v -> 'g -> 'g
-
-(** Removing edges: [gr_edge u v g] removes the edge [u -> v], and only that
-    direction; the vertices stay. Removing a missing edge changes nothing.
-    Kept apart from [GraphRemove] so that a representation can have either. *)
-type ('v, 'g) graphRemoveEdge = 'v -> 'v -> 'g -> 'g
-
-type ('v, 'w, 'g) weighted = 'g -> 'v -> 'v -> 'w option
-
-val weight : ('a1, 'a2, 'a3) weighted -> 'a3 -> 'a1 -> 'a1 -> 'a2 option
-
-(** The weighted edges, in the order of [edges]; unweighted edges are
-    left out. *)
-val wedges :
-  ('a1, 'a3) graphOps -> ('a1, 'a2, 'a3) weighted -> 'a3 ->
-  (('a1 * 'a1) * 'a2) list
-
-type ('v, 'w, 'g) weightedCons = 'w -> 'v -> 'v -> 'g -> 'g
 
 (** Finite sets of [elt]. *)
 module type SetSig =
@@ -113,6 +76,43 @@ module type MapSig =
       graph lists vertices. *)
   val bindings : 'a1 t -> (key * 'a1) list
  end
+
+type ('v, 'g) graphOps = { vertices : ('g -> 'v list);
+                           succs : ('g -> 'v -> 'v list) }
+
+(** Decidable equality on vertices.
+    - [DecEq]: decidable vertex equality, for algorithms (visited sets,
+      search) rather than for the view itself. *)
+type 'v decEq = 'v -> 'v -> bool
+
+(** All edges, in the order given by [vertices] and [succs]. *)
+val edges : ('a1, 'a2) graphOps -> 'a2 -> ('a1 * 'a1) list
+
+type ('v, 'g) predOps = 'g -> 'v -> 'v list
+
+val preds : ('a1, 'a2) predOps -> 'a2 -> 'a1 -> 'a1 list
+
+type ('v, 'g) graphCons = { gc_empty : 'g; gc_vertex : ('v -> 'g -> 'g);
+                            gc_edge : ('v -> 'v -> 'g -> 'g) }
+
+type ('v, 'g) graphRemove = 'v -> 'g -> 'g
+
+(** Removing edges: [gr_edge u v g] removes the edge [u -> v], and only that
+    direction; the vertices stay. Removing a missing edge changes nothing.
+    Kept apart from [GraphRemove] so that a representation can have either. *)
+type ('v, 'g) graphRemoveEdge = 'v -> 'v -> 'g -> 'g
+
+type ('v, 'w, 'g) weighted = 'g -> 'v -> 'v -> 'w option
+
+val weight : ('a1, 'a2, 'a3) weighted -> 'a3 -> 'a1 -> 'a1 -> 'a2 option
+
+(** The weighted edges, in the order of [edges]; unweighted edges are
+    left out. *)
+val wedges :
+  ('a1, 'a3) graphOps -> ('a1, 'a2, 'a3) weighted -> 'a3 ->
+  (('a1 * 'a1) * 'a2) list
+
+type ('v, 'w, 'g) weightedCons = 'w -> 'v -> 'v -> 'g -> 'g
 
 (** The graph over a set [S] of vertices and a map [M] from them. Build one
     from [empty] with [add_vertex], [add_edge], [add_weight],

@@ -2,7 +2,8 @@
 ; and the algorithms over another representation (view_tests); and the
 ; verified graph built from a vertex order (ordgraph_tests), the undirected
 ; ones (ugraph_tests), the conversions between them (convert_tests), and to and
-; from a matrix (matrix_tests), and finding a cycle in any of them (acyclic_tests)
+; from a matrix (matrix_tests), finding a cycle in any of them (acyclic_tests),
+; and traversing them (traverse_tests)
 
 (test
  (name graph_tests)
@@ -46,5 +47,16 @@
 
 (test
  (name acyclic_tests)
- (libraries fungi alcotest qcheck-core qcheck-alcotest)
+ (libraries fungi fixtures alcotest qcheck-core qcheck-alcotest)
  (modules acyclic_tests))
+
+(test
+ (name traverse_tests)
+ (libraries fungi fixtures alcotest qcheck-core qcheck-alcotest)
+ (modules traverse_tests))
+
+; graphs shared by the tests of the verified algorithms
+(library
+ (name fixtures)
+ (libraries fungi)
+ (modules fixtures))

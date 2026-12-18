@@ -143,6 +143,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   when there is no way to leave a vertex and come back without using an edge
   twice. `Graph.is_acyclic` is unchanged: it is right for directed graphs, but
   any edge of an undirected one counts as a cycle.
+- **`Traverse`: breadth-first and depth-first search, over any frontier.** One
+  traversal, extracted from `src/theory/algo/traverse/Traversal.v`, keeps what it
+  is still to visit in a frontier given as a functor argument (`Traverse.Frontier`:
+  `empty`, `push`, `pop`). `Traverse.Bfs (G)` and `Traverse.Dfs (G)` use a queue
+  and a stack made of lists, extracted and proved from `Frontier.v`;
+  `Traverse.Make (F) (G)` takes any other, such as `Traverse.Queue` and
+  `Traverse.Stack`, over OCaml's mutable ones. Each has `fold_until`, `fold`,
+  `visits` and `order`, from a list of start vertices. It is proved, for every
+  frontier that keeps its laws, that no vertex is visited twice, that each comes
+  from a vertex visited before it with an edge to it, and that the vertices
+  visited are those that can be reached. The tests check what is not proved:
+  shortest distances from a queue, the order of a recursive depth-first search
+  from a stack, and the same orders as `Graph.bfs` and `Graph.dfs`, except that
+  `Graph.bfs` visits its start vertex again when an edge leads back to it.
+- **Shared interfaces and helpers.** `SetSig`, `MapSig` and `EqSig` move to
+  `src/theory/model/Sigs.v`, so the algorithms no longer import `AdjGraph` for
+  a set. It also has `dec_of_eqb`, the decidable equality that `AdjGraph`,
+  `ArcGraph` and the list sets used to build each on its own, and
+  `SetFacts (S)`, lemmas about sets that `FindCycle` and `Traversal` had
+  proved separately. `ListImpl`'s `Key` gives way to `EqSig`.
+  `DirectedInstances (G)` (`Directed.v`) and `ViewInstances (G)` (`View.v`)
+  make a graph an instance of the spec's classes, in place of the blocks of
+  hints that `GraphMatrix`, `FindCycle` and `Traversal` repeated. The modules
+  that are extracted keep their own: a functor applied there would leave an
+  empty module in the OCaml. The generated OCaml is unchanged, apart from where
+  the signatures sit in `adjgraph.ml` and `arcgraph.ml`. In OCaml,
+  `View.Of_directed (G) (O)` and `View.Of_undirected (U) (O)` give a verified graph a view from an order on its
+  vertices, such as `View.Of_directed (Arcgraph.Make (String)) (String)`, and
+  `View.Vertices (G)` is the set of vertices that `Acyclic` and `Traverse`
+  build. The tests of the algorithms share their graphs through
+  `test/graph/fixtures.ml`.
 - **`Convert`: the conversions, in OCaml.** `Convert.Make (Adj) (Arc)` gives
   `adj_to_arc` and `arc_to_adj`, for instance over `Ordgraph.Make_ord
   (String)` and `Arcgraph.Make (String)`. It wraps the extracted `Adjarc`.

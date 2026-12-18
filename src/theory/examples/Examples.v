@@ -20,6 +20,7 @@ From Fungi.spec  Require Import Graph GraphCons GraphWeight GraphEquiv GraphUndi
 From Fungi.model Require ArcGraph Matrix.
 From Fungi.impl  Require Import ListImpl.
 From Fungi.algo.acyclic Require Import Cycle.
+From Fungi.algo.traverse Require Import Traversal.
 (* for their instances *)
 Import ArcGraph NatGraph NatArcGraph.
 
@@ -394,3 +395,43 @@ Section Cycles.
     apply NatAdjMatrix.to_matrix_equiv, wf_adj_diamond.
   Qed.
 End Cycles.
+
+(** ** Traversals
+
+    [NatBfs] and [NatDfs] (algo/traverse/Traversal.v) are the same traversal,
+    with a queue and with a stack. In the diamond, [1] has edges to [3] and [2],
+    in that order, and both have an edge to [4]. *)
+
+Section Traversals.
+  (** Breadth-first: [1], then both vertices one edge away, then [4], reached
+      from [3], the first of them. *)
+  Example bfs_diamond :
+    NatBfs.visits adj_diamond [1] = [(None, 1); (Some 1, 3); (Some 1, 2); (Some 3, 4)].
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** Depth-first: as far as it goes from the last edge pushed, [1 -> 2 -> 4],
+      then back for [3]. *)
+  Example dfs_diamond :
+    NatDfs.visits adj_diamond [1] = [(None, 1); (Some 1, 2); (Some 2, 4); (Some 1, 3)].
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** A fold can stop: the first vertex at least [3] in breadth-first order. *)
+  Example bfs_first :
+    NatBfs.fold_until (fun _ v a => if Nat.leb 3 v then Stop (Some v) else Continue a)
+      adj_diamond [1] None = Some 3.
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** What can be reached from [1] is what the traversal visits: every vertex.
+      [NatBfsSearch] has the proofs for the adjacency-set graph as it is. *)
+  Example diamond_reachable v : reachable adj_diamond [1] v <-> In v [1; 2; 3; 4].
+  Proof.
+    assert (Hst : incl [1] (vertices adj_diamond)) by (intros x [<- | []]; solve_in).
+    assert (E : map snd (NatBfsSearch.visits (vertices adj_diamond) (succs adj_diamond) [1])
+                = [1; 3; 2; 4]) by (vm_compute; reflexivity).
+    split.
+    - intro Hr. pose proof (NatBfsSearch.visits_complete adj_diamond [1] wf_adj_diamond Hst v Hr) as H.
+      rewrite E in H. simpl in H |- *. tauto.
+    - intro Hv. apply (NatBfsSearch.visits_reachable adj_diamond [1] wf_adj_diamond Hst).
+      rewrite E. simpl in Hv |- *. tauto.
+  Qed.
+End Traversals.
