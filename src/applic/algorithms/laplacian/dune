@@ -13,6 +13,7 @@
   (:mli ../../../extract/graphlaplacian.mli)
   (:src
    ../../../theory/model/Sigs.v
+   ../../../theory/model/Algebra.v
    ../../../theory/model/Matrix.v
    ../../../theory/algo/laplacian/GraphLaplacian.v))
  (action

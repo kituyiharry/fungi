@@ -42,20 +42,17 @@
       [to_matrix] makes of a graph (GraphMatrix.v, UndirectedMatrix.v). *)
 
 (** Numbers that can be added and subtracted: what the Laplacian needs of the
-    weights. *)
+    weights. A monoid, with [one] and [sub]. *)
 module type NumSig =
  sig
-  (** The numbers. *)
   type t
 
-  (** [0]: the number for no edge. *)
   val zero : t
 
-  (** [1]: the number for an edge that has no weight. *)
-  val one : t
-
-  (** [add x y]: [x + y]. *)
   val add : t -> t -> t
+
+  (** [1]. *)
+  val one : t
 
   (** [sub x y]: [x - y]. *)
   val sub : t -> t -> t
@@ -112,6 +109,22 @@ module type MatSig =
     ('a1, 'a3) t
  end
 
+(** val msum_from :
+    ('a1 -> 'a1 -> 'a1) -> (int -> 'a1) -> 'a1 -> int -> int -> 'a1 **)
+
+let rec msum_from add0 f acc i k =
+  (fun fO fS n -> if n=0 then fO () else fS (n-1))
+    (fun _ -> acc)
+    (fun k0 -> msum_from add0 f (add0 acc (f i)) (Stdlib.Int.succ i) k0)
+    k
+
+(** val msum : 'a1 -> ('a1 -> 'a1 -> 'a1) -> int -> (int -> 'a1) -> 'a1 **)
+
+(** [msum zero add n f]: [f 0 + ... + f (n - 1)], added from the left in a
+    loop; [zero] if [n = 0]. *)
+let msum zero0 add0 n f =
+  msum_from add0 f zero0 0 n
+
 module Make =
  functor (Vec:VecSig) ->
  functor (Mat:MatSig) ->
@@ -127,26 +140,12 @@ module Make =
                        | Some w -> w
                        | None -> N.one)
 
-  (** val sum_from : (int -> N.t) -> N.t -> int -> int -> N.t **)
-
-  let rec sum_from f acc i k =
-    (fun fO fS n -> if n=0 then fO () else fS (n-1))
-      (fun _ -> acc)
-      (fun k0 -> sum_from f (N.add acc (f i)) (Stdlib.Int.succ i) k0)
-      k
-
-  (** val sum : int -> (int -> N.t) -> N.t **)
-
-  (** [sum n f]: [f 0 + ... + f (n - 1)], added from the left. *)
-  let sum n f =
-    sum_from f N.zero 0 n
-
   (** val degree : ('a1, N.t) Mat.t -> int -> N.t **)
 
   (** [degree m i]: the degree of the [i]th vertex: the sum of the numbers in
-      its row. *)
+      its row ([msum], Algebra.v). *)
   let degree m i =
-    sum (Mat.size m) (fun j -> value (Mat.get m i j))
+    msum N.zero N.add (Mat.size m) (fun j -> value (Mat.get m i j))
 
   (** val entry_of : N.t -> int -> int -> N.t -> N.t **)
 

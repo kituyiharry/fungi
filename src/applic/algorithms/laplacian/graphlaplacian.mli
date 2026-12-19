@@ -42,20 +42,17 @@
       [to_matrix] makes of a graph (GraphMatrix.v, UndirectedMatrix.v). *)
 
 (** Numbers that can be added and subtracted: what the Laplacian needs of the
-    weights. *)
+    weights. A monoid, with [one] and [sub]. *)
 module type NumSig =
  sig
-  (** The numbers. *)
   type t
 
-  (** [0]: the number for no edge. *)
   val zero : t
 
-  (** [1]: the number for an edge that has no weight. *)
-  val one : t
-
-  (** [add x y]: [x + y]. *)
   val add : t -> t -> t
+
+  (** [1]. *)
+  val one : t
 
   (** [sub x y]: [x - y]. *)
   val sub : t -> t -> t
@@ -112,6 +109,13 @@ module type MatSig =
     ('a1, 'a3) t
  end
 
+val msum_from :
+  ('a1 -> 'a1 -> 'a1) -> (int -> 'a1) -> 'a1 -> int -> int -> 'a1
+
+(** [msum zero add n f]: [f 0 + ... + f (n - 1)], added from the left in a
+    loop; [zero] if [n = 0]. *)
+val msum : 'a1 -> ('a1 -> 'a1 -> 'a1) -> int -> (int -> 'a1) -> 'a1
+
 module Make :
  functor (Vec:VecSig) ->
  functor (Mat:MatSig) ->
@@ -121,13 +125,8 @@ module Make :
       that has no weight, and the weight of one that has. *)
   val value : N.t Matrix.cell -> N.t
 
-  val sum_from : (int -> N.t) -> N.t -> int -> int -> N.t
-
-  (** [sum n f]: [f 0 + ... + f (n - 1)], added from the left. *)
-  val sum : int -> (int -> N.t) -> N.t
-
   (** [degree m i]: the degree of the [i]th vertex: the sum of the numbers in
-      its row. *)
+      its row ([msum], Algebra.v). *)
   val degree : ('a1, N.t) Mat.t -> int -> N.t
 
   val entry_of : N.t -> int -> int -> N.t -> N.t

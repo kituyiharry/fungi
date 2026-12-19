@@ -34,16 +34,21 @@
     adjacency-set graphs with integer weights, directed and undirected
     (algo/laplacian/GraphLaplacian.v).
 
+    [BoolSemiring], [MinPlus] and [CountSemiring] are three semirings
+    (Sigs.v), which choose what a path algorithm computes: whether there is a
+    path, the length of a shortest one, and how many there are. [BoolPaths],
+    [MinPaths] and [CountPaths] are their facts (Algebra.v).
+
     [NatUGraph] and [NatArcUGraph] are their undirected graphs ([ugraph],
     GraphUndirected.v), with the same check. *)
 
-From Stdlib Require Import List PeanoNat.
+From Stdlib Require Import List PeanoNat Lia.
 From Stdlib Require ZArith.
 Import ListNotations.
 
 From Fungi.spec  Require Import Graph GraphEquiv GraphUndirected.
 From Fungi.model Require Import Sigs AdjGraph.
-From Fungi.model Require        ArcGraph UGraph Matrix View.
+From Fungi.model Require        ArcGraph UGraph Matrix View Algebra.
 From Fungi.transform Require    AdjArc GraphMatrix UndirectedMatrix.
 From Fungi.algo.acyclic Require FindCycle.
 From Fungi.algo.traverse Require Frontier Traversal.
@@ -290,6 +295,8 @@ Module ZNum <: LawfulNumSig.
   Proof. apply BinInt.Z.add_assoc. Qed.
   Lemma add_0_l x : add zero x = x.
   Proof. reflexivity. Qed.
+  Lemma add_0_r x : add x zero = x.
+  Proof. apply BinInt.Z.add_0_r. Qed.
   Lemma add_neg x : add x (sub zero x) = zero.
   Proof. apply BinInt.Z.add_opp_diag_r. Qed.
   Lemma sub_def x y : sub x y = add x (sub zero y).
@@ -300,6 +307,92 @@ End ZNum.
     integer weights. *)
 Module NatLaplacian           := GraphLaplacian.DirectedLaws ListVec NatMatrix ZNum NatGraph.
 Module NatUndirectedLaplacian := GraphLaplacian.UndirectedLaws ListVec NatMatrix ZNum NatUndirected.
+
+(** *** Semirings: what a path algorithm computes *)
+
+(** Whether there is a path: [or] over the paths of [and] along each. *)
+Module BoolSemiring <: LawfulSemiringSig.
+  Definition t    : Type := bool.
+  Definition zero : t := false.
+  Definition add  : t -> t -> t := orb.
+  Definition one  : t := true.
+  Definition mul  : t -> t -> t := andb.
+
+  Ltac solve := intros; repeat match goal with x : t |- _ => destruct x end; reflexivity.
+  Lemma add_assoc x y z : add x (add y z) = add (add x y) z.         Proof. solve. Qed.
+  Lemma add_0_l x : add zero x = x.                                   Proof. solve. Qed.
+  Lemma add_0_r x : add x zero = x.                                   Proof. solve. Qed.
+  Lemma add_comm x y : add x y = add y x.                             Proof. solve. Qed.
+  Lemma mul_assoc x y z : mul x (mul y z) = mul (mul x y) z.         Proof. solve. Qed.
+  Lemma mul_1_l x : mul one x = x.                                    Proof. solve. Qed.
+  Lemma mul_1_r x : mul x one = x.                                    Proof. solve. Qed.
+  Lemma mul_add_distr_l x y z : mul x (add y z) = add (mul x y) (mul x z). Proof. solve. Qed.
+  Lemma mul_add_distr_r x y z : mul (add x y) z = add (mul x z) (mul y z). Proof. solve. Qed.
+  Lemma mul_0_l x : mul zero x = zero.                                Proof. solve. Qed.
+  Lemma mul_0_r x : mul x zero = zero.                                Proof. solve. Qed.
+End BoolSemiring.
+
+(** The length of a shortest path: [min] over the paths of [+] along each.
+    [None] is infinity, the length when there is no path. *)
+Module MinPlus <: LawfulSemiringSig.
+  Definition t    : Type := option nat.
+  Definition zero : t := None.
+  Definition add (x y : t) : t :=
+    match x, y with
+    | None, _ => y
+    | _, None => x
+    | Some a, Some b => Some (Nat.min a b)
+    end.
+  Definition one  : t := Some 0.
+  Definition mul (x y : t) : t :=
+    match x, y with
+    | Some a, Some b => Some (a + b)
+    | _, _ => None
+    end.
+
+  Ltac solve :=
+    intros; repeat match goal with x : t |- _ => destruct x end;
+    cbn; try reflexivity; f_equal; lia.
+  Lemma add_assoc x y z : add x (add y z) = add (add x y) z.         Proof. solve. Qed.
+  Lemma add_0_l x : add zero x = x.                                   Proof. solve. Qed.
+  Lemma add_0_r x : add x zero = x.                                   Proof. solve. Qed.
+  Lemma add_comm x y : add x y = add y x.                             Proof. solve. Qed.
+  Lemma mul_assoc x y z : mul x (mul y z) = mul (mul x y) z.         Proof. solve. Qed.
+  Lemma mul_1_l x : mul one x = x.                                    Proof. solve. Qed.
+  Lemma mul_1_r x : mul x one = x.                                    Proof. solve. Qed.
+  Lemma mul_add_distr_l x y z : mul x (add y z) = add (mul x y) (mul x z). Proof. solve. Qed.
+  Lemma mul_add_distr_r x y z : mul (add x y) z = add (mul x z) (mul y z). Proof. solve. Qed.
+  Lemma mul_0_l x : mul zero x = zero.                                Proof. solve. Qed.
+  Lemma mul_0_r x : mul x zero = zero.                                Proof. solve. Qed.
+End MinPlus.
+
+(** How many paths there are: [+] over the paths of [*] along each, with
+    weight 1 on each edge. *)
+Module CountSemiring <: LawfulSemiringSig.
+  Definition t    : Type := nat.
+  Definition zero : t := 0.
+  Definition add  : t -> t -> t := Nat.add.
+  Definition one  : t := 1.
+  Definition mul  : t -> t -> t := Nat.mul.
+
+  Lemma add_assoc x y z : add x (add y z) = add (add x y) z.         Proof. apply Nat.add_assoc. Qed.
+  Lemma add_0_l x : add zero x = x.                                   Proof. reflexivity. Qed.
+  Lemma add_0_r x : add x zero = x.                                   Proof. apply Nat.add_0_r. Qed.
+  Lemma add_comm x y : add x y = add y x.                             Proof. apply Nat.add_comm. Qed.
+  Lemma mul_assoc x y z : mul x (mul y z) = mul (mul x y) z.         Proof. apply Nat.mul_assoc. Qed.
+  Lemma mul_1_l x : mul one x = x.                                    Proof. apply Nat.mul_1_l. Qed.
+  Lemma mul_1_r x : mul x one = x.                                    Proof. apply Nat.mul_1_r. Qed.
+  Lemma mul_add_distr_l x y z : mul x (add y z) = add (mul x y) (mul x z).
+  Proof. apply Nat.mul_add_distr_l. Qed.
+  Lemma mul_add_distr_r x y z : mul (add x y) z = add (mul x z) (mul y z).
+  Proof. apply Nat.mul_add_distr_r. Qed.
+  Lemma mul_0_l x : mul zero x = zero.                                Proof. reflexivity. Qed.
+  Lemma mul_0_r x : mul x zero = zero.                                Proof. apply Nat.mul_0_r. Qed.
+End CountSemiring.
+
+Module BoolPaths  := Algebra.SemiringFacts BoolSemiring.
+Module MinPaths   := Algebra.SemiringFacts MinPlus.
+Module CountPaths := Algebra.SemiringFacts CountSemiring.
 
 (** The two models agree: the same construction script builds equivalent
     graphs with each, by [gequiv_gc_run]. *)

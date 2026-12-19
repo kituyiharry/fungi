@@ -13,6 +13,10 @@
     OCaml compares module types by their contents, so the copies are
     interchangeable: one [Set.Make (String)] fits all of them.
 
+    - [MonoidSig] and [SemiringSig]: values that can be combined, such as
+      weights, with their laws as separate interfaces ([LawfulMonoidSig],
+      [LawfulCommMonoidSig], [LawfulSemiringSig]). Algebra.v has what follows
+      from the laws.
     - [NumSig]: numbers that can be added and subtracted, for the weights of
       the Laplacian (algo/laplacian/GraphLaplacian.v); OCaml's [Int] and
       [Float] are implementations of it as they are. [LawfulNumSig] adds the
@@ -121,34 +125,98 @@ Module SetFacts (S : SetSig).
     dec_of_eqb (fun x y => S.mem x (S.add y S.empty)) mem_single.
 End SetFacts.
 
+(** ** Algebra
+
+    An interface for the operations, and one for each set of laws, over the
+    operations: [Module Type LawfulMonoidSig := MonoidSig <+ MonoidLaws] is
+    the operations with their laws. An algorithm is a functor over the
+    operations alone, and its proofs over the lawful interface. Algebra.v
+    has what follows from the laws, and [msum], a sum over any monoid. *)
+
+(** A monoid: a type with an associative [add] and its identity [zero]. For a
+    sum of weights, or the result of an algorithm, built up one value at a
+    time. *)
+Module Type MonoidSig.
+  (** The values. *)
+  Parameter t    : Type.
+  (** The identity of [add]: the sum of nothing. *)
+  Parameter zero : t.
+  (** [add x y]: [x] and [y] combined. *)
+  Parameter add  : t -> t -> t.
+End MonoidSig.
+
+Module Type MonoidLaws (Import M : MonoidSig).
+  Axiom add_assoc : forall x y z, add x (add y z) = add (add x y) z.
+  Axiom add_0_l   : forall x, add zero x = x.
+  Axiom add_0_r   : forall x, add x zero = x.
+End MonoidLaws.
+
+(** That the order does not matter: needed to sum over the edges of a vertex,
+    whose order depends on the representation. *)
+Module Type CommLaws (Import M : MonoidSig).
+  Axiom add_comm : forall x y, add x y = add y x.
+End CommLaws.
+
+Module Type LawfulMonoidSig     := MonoidSig <+ MonoidLaws.
+Module Type LawfulCommMonoidSig := MonoidSig <+ MonoidLaws <+ CommLaws.
+
+(** A semiring: [add] and [mul], each with its identity. Path algorithms are
+    semiring algorithms: [mul] the weights along a path, and [add] the paths.
+    The semiring chooses what is computed:
+<<
+      add    mul    zero    one      the add of all paths from u to v
+      min    +      inf     0        the length of a shortest path
+      or     and    false   true     whether v can be reached from u
+      +      *      0       1        the number of paths
+      max    min    0       inf      the width of a widest path
+>>
+    ListImpl.v has the first three. *)
+Module Type SemiringSig.
+  Include MonoidSig.
+  (** The identity of [mul]: the weight of the path with no edges. *)
+  Parameter one : t.
+  (** [mul x y]: [x], then [y]: the weight of a path, from those of its
+      parts. *)
+  Parameter mul : t -> t -> t.
+End SemiringSig.
+
+(** [add] is a commutative monoid ([MonoidLaws], [CommLaws]), [mul] a monoid
+    that distributes over [add], and [zero] absorbs [mul]: there is no path
+    through no path. *)
+Module Type SemiringLaws (Import S : SemiringSig).
+  Axiom mul_assoc       : forall x y z, mul x (mul y z) = mul (mul x y) z.
+  Axiom mul_1_l         : forall x, mul one x = x.
+  Axiom mul_1_r         : forall x, mul x one = x.
+  Axiom mul_add_distr_l : forall x y z, mul x (add y z) = add (mul x y) (mul x z).
+  Axiom mul_add_distr_r : forall x y z, mul (add x y) z = add (mul x z) (mul y z).
+  Axiom mul_0_l         : forall x, mul zero x = zero.
+  Axiom mul_0_r         : forall x, mul x zero = zero.
+End SemiringLaws.
+
+Module Type LawfulSemiringSig := SemiringSig <+ MonoidLaws <+ CommLaws <+ SemiringLaws.
+
 (** ** Numbers *)
 
 (** Numbers that can be added and subtracted: what the Laplacian needs of the
-    weights. *)
+    weights. A monoid, with [one] and [sub]. *)
 Module Type NumSig.
-  (** The numbers. *)
-  Parameter t    : Type.
-  (** [0]: the number for no edge. *)
-  Parameter zero : t.
-  (** [1]: the number for an edge that has no weight. *)
+  Include MonoidSig.
+  (** [1]. *)
   Parameter one  : t.
-  (** [add x y]: [x + y]. *)
-  Parameter add  : t -> t -> t.
   (** [sub x y]: [x - y]. *)
   Parameter sub  : t -> t -> t.
 End NumSig.
 
-(** [NumSig] with the laws of a commutative group, which the proofs need:
-    [sub zero x] is [-x].
+(** That [sub] undoes [add]: with [MonoidLaws] and [CommLaws], a commutative
+    group, in which [sub zero x] is [-x]. *)
+Module Type GroupLaws (Import N : NumSig).
+  Axiom add_neg : forall x, add x (sub zero x) = zero.
+  Axiom sub_def : forall x y, sub x y = add x (sub zero y).
+End GroupLaws.
+
+(** [NumSig] with the laws of a commutative group, which the proofs need.
     OCaml's [Int] keeps them: its sums wrap around on overflow, which keeps
     every law, so its results are right modulo [2^63]. [Float] does not, as it
     rounds: for it, the proofs are about what is computed, not about the
     result. *)
-Module Type LawfulNumSig.
-  Include NumSig.
-  Axiom add_comm  : forall x y, add x y = add y x.
-  Axiom add_assoc : forall x y z, add x (add y z) = add (add x y) z.
-  Axiom add_0_l   : forall x, add zero x = x.
-  Axiom add_neg   : forall x, add x (sub zero x) = zero.
-  Axiom sub_def   : forall x y, sub x y = add x (sub zero y).
-End LawfulNumSig.
+Module Type LawfulNumSig := NumSig <+ MonoidLaws <+ CommLaws <+ GroupLaws.

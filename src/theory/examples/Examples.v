@@ -382,6 +382,36 @@ Section Laplacian.
   Proof. split; vm_compute; reflexivity. Qed.
 End Laplacian.
 
+(** ** Paths in a semiring
+
+    The same sum over paths computes different things in different semirings
+    (Sigs.v, ListImpl.v). From [1] to [4] in the diamond there are two paths,
+    [1 -> 2 -> 4], with weights 7 and 1, and [1 -> 3 -> 4], with weights 1 and
+    1. [path_sum] puts the weights of each path together with [mul], and the
+    paths with [add]. *)
+
+Section Semirings.
+  (** The length of a shortest path: [min (7 + 1) (1 + 1)]. *)
+  Example paths_shortest :
+    MinPaths.path_sum [[Some 7; Some 1]; [Some 1; Some 1]] = Some 2.
+  Proof. reflexivity. Qed.
+
+  (** Whether there is a path, ignoring the weights. *)
+  Example paths_reachable : BoolPaths.path_sum [[true; true]; [true; true]] = true.
+  Proof. reflexivity. Qed.
+
+  (** How many paths there are. *)
+  Example paths_count : CountPaths.path_sum [[1; 1]; [1; 1]] = 2.
+  Proof. reflexivity. Qed.
+
+  (** With an edge [0 -> 1] of length 3 in front, every path is 3 longer, and
+      so is the shortest: [path_sum_extend], computed on both sides. *)
+  Example paths_extend :
+    MinPlus.mul (Some 3) (MinPaths.path_sum [[Some 7; Some 1]; [Some 1; Some 1]]) =
+    MinPaths.path_sum [[Some 3; Some 7; Some 1]; [Some 3; Some 1; Some 1]].
+  Proof. apply MinPaths.path_sum_extend. Qed.
+End Semirings.
+
 (** ** Cycles
 
     [NatSearch] (algo/acyclic/FindCycle.v) finds a cycle in any of the graphs

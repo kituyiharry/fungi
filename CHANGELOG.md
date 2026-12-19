@@ -157,6 +157,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shortest distances from a queue, the order of a recursive depth-first search
   from a stack, and the same orders as `Graph.bfs` and `Graph.dfs`, except that
   `Graph.bfs` visits its start vertex again when an edge leads back to it.
+- **Monoids and semirings** (`Sigs.v`, `src/theory/model/Algebra.v`).
+  `MonoidSig` and `SemiringSig`, each with its laws as separate interfaces
+  (`MonoidLaws`, `CommLaws`, `SemiringLaws`, `GroupLaws`), combined as
+  `LawfulMonoidSig`, `LawfulCommMonoidSig` and `LawfulSemiringSig`.
+  `NumSig` is now a monoid with `one` and `sub`, and `LawfulNumSig` is
+  `NumSig <+ MonoidLaws <+ CommLaws <+ GroupLaws`. `Algebra.v` has `msum`, a
+  sum over any monoid, and the facts that follow from the laws:
+  `CommMonoidFacts` (sums by index and of lists), `GroupFacts` (minus) and
+  `SemiringFacts` (`path_sum`, the `add` over paths of the `mul` along each,
+  and `path_sum_extend`). The Laplacian uses them instead of its own.
+  `ListImpl` has three semirings, `BoolSemiring`, `MinPlus` and
+  `CountSemiring` (whether there is a path, a shortest one, how many), and
+  `Examples.v` computes each over the diamond.
 - **`Laplacian`: the Laplacian of a graph** (`src/theory/algo/laplacian/`,
   `src/applic/algorithms/laplacian/`). `Laplacian.Make (N)` takes the matrix
   of a graph to `D - A`, as an `N.t array array`, with `degree` and `entry`
