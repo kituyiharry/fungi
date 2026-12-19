@@ -13,6 +13,11 @@
     OCaml compares module types by their contents, so the copies are
     interchangeable: one [Set.Make (String)] fits all of them.
 
+    - [NumSig]: numbers that can be added and subtracted, for the weights of
+      the Laplacian (algo/laplacian/GraphLaplacian.v); OCaml's [Int] and
+      [Float] are implementations of it as they are. [LawfulNumSig] adds the
+      laws that the proofs need.
+
     Also here, for the proofs: [dec_of_eqb], decidable equality from a boolean
     one, and [SetFacts], what follows from the laws of [SetSig]. *)
 
@@ -115,3 +120,35 @@ Module SetFacts (S : SetSig).
   Definition eq_dec : forall x y : S.elt, {x = y} + {x <> y} :=
     dec_of_eqb (fun x y => S.mem x (S.add y S.empty)) mem_single.
 End SetFacts.
+
+(** ** Numbers *)
+
+(** Numbers that can be added and subtracted: what the Laplacian needs of the
+    weights. *)
+Module Type NumSig.
+  (** The numbers. *)
+  Parameter t    : Type.
+  (** [0]: the number for no edge. *)
+  Parameter zero : t.
+  (** [1]: the number for an edge that has no weight. *)
+  Parameter one  : t.
+  (** [add x y]: [x + y]. *)
+  Parameter add  : t -> t -> t.
+  (** [sub x y]: [x - y]. *)
+  Parameter sub  : t -> t -> t.
+End NumSig.
+
+(** [NumSig] with the laws of a commutative group, which the proofs need:
+    [sub zero x] is [-x].
+    OCaml's [Int] keeps them: its sums wrap around on overflow, which keeps
+    every law, so its results are right modulo [2^63]. [Float] does not, as it
+    rounds: for it, the proofs are about what is computed, not about the
+    result. *)
+Module Type LawfulNumSig.
+  Include NumSig.
+  Axiom add_comm  : forall x y, add x y = add y x.
+  Axiom add_assoc : forall x y z, add x (add y z) = add (add x y) z.
+  Axiom add_0_l   : forall x, add zero x = x.
+  Axiom add_neg   : forall x, add x (sub zero x) = zero.
+  Axiom sub_def   : forall x y, sub x y = add x (sub zero y).
+End LawfulNumSig.

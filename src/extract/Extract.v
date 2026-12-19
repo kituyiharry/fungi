@@ -8,7 +8,7 @@
       [Fungi.Adjarc] and [Fungi.Graphmatrix];
     - src/applic/algorithms has those for the algorithms, each in a directory of
       its own: acyclic/dune for [Fungi.Findcycle], traverse/dune for
-      [Fungi.Traversal].
+      [Fungi.Traversal], laplacian/dune for [Fungi.Graphlaplacian].
 
     Each file is self-contained: the spec's types they share are copied into
     each that uses them. What each has:
@@ -38,6 +38,9 @@
       [traversal.ml]: traversing a graph, as a functor over a set of vertices,
       a frontier and the view of a graph, and the two frontiers made of lists,
       a queue and a stack.
+    - [GraphLaplacian.Make] -> [graphlaplacian.ml]: the Laplacian of a matrix,
+      as a functor over a vector, a matrix and numbers ([NumSig]), which
+      OCaml's [Array], [Matrix] and [Int] or [Float] are.
 
     Extraction drops comments. The same rules put the doc ones back: each [(** ... *)] directly above a definition in the model is copied to
     the .ml and .mli, so write it for OCaml readers too.
@@ -56,10 +59,16 @@ From Stdlib Require Import ExtrOcamlBasic List.
    This is trusted, and right for numbers up to [max_int]. An index counts the
    vertices of a graph in memory, so it stays far below that. *)
 From Stdlib Require Import ExtrOcamlNatInt.
+(* ExtrOcamlNatInt maps [PeanoNat.Nat.eqb], which is in a module [Nat]: once its
+   only constant is replaced, extraction would still write that module out,
+   empty. The algorithms use [Init.Nat.eqb], the same function outside any
+   module, so it is mapped too. *)
+Extract Inlined Constant Init.Nat.eqb => "(=)".
 From Fungi.model Require Sigs AdjGraph ArcGraph UGraph Matrix View.
 From Fungi.transform Require AdjArc GraphMatrix UndirectedMatrix.
 From Fungi.algo.acyclic Require FindCycle.
 From Fungi.algo.traverse Require Frontier Traversal.
+From Fungi.algo.laplacian Require GraphLaplacian.
 
 (** ** Rocq's list functions as OCaml's [List]
 
@@ -111,3 +120,11 @@ Extraction "graphmatrix.ml"
   Matrix.Make GraphMatrix.Conversions UndirectedMatrix.UndirectedConversions.
 Extraction "findcycle.ml" FindCycle.Cycles.
 Extraction "traversal.ml" Frontier.Fifo Frontier.Lifo Traversal.Traverse.
+
+(* From here on, a cell of a matrix is the type in src/applic/matrix.ml, so that
+   [Matrix] is a matrix of the Laplacian's functor. It comes after
+   graphmatrix.ml, which defines that type. The constructors must be in the
+   same order as in Matrix.v: [NoEdge], then [Edge]. *)
+Extract Inductive Matrix.cell => "Matrix.cell" [ "Matrix.NoEdge" "Matrix.Edge" ].
+
+Extraction "graphlaplacian.ml" GraphLaplacian.Make.

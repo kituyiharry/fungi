@@ -157,6 +157,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shortest distances from a queue, the order of a recursive depth-first search
   from a stack, and the same orders as `Graph.bfs` and `Graph.dfs`, except that
   `Graph.bfs` visits its start vertex again when an edge leads back to it.
+- **`Laplacian`: the Laplacian of a graph** (`src/theory/algo/laplacian/`,
+  `src/applic/algorithms/laplacian/`). `Laplacian.Make (N)` takes the matrix
+  of a graph to `D - A`, as an `N.t array array`, with `degree` and `entry`
+  for one vertex or entry. `N` is any number with `zero`, `one`, `add` and
+  `sub` (`NumSig`, in `Sigs.v`), such as `Int` or `Float`; an edge with no
+  weight counts as `one`. Extracted from `GraphLaplacian.Make`, over any
+  `MatSig` and `VecSig`, and proved for numbers with the laws of a commutative
+  group (`LawfulNumSig`, which `Int` keeps and `Float` doesn't): what each
+  entry is, that each row sums to zero, that the Laplacian of a symmetric
+  matrix is symmetric with columns that sum to zero, and that each entry is
+  `laplacian_of` the graph, the same for any two representations of it
+  (`laplacian_of_wequiv`). `DirectedLaws` and `UndirectedLaws` state these for
+  the matrix of a directed or undirected graph. Extraction now maps
+  `Matrix.cell` to OCaml's `Matrix.cell`, so that `Matrix` fits the functor.
+  `ListImpl` has integers (`ZNum`) and the Laplacian over them, and
+  `Examples.v` computes that of the weighted diamond, with and without an
+  edge to itself. `test/graph/laplacian_tests.ml` checks it against `D - A`
+  read from the graph, on random graphs of each kind and representation, and
+  `bench/` has a workload for it.
 - **Benchmarks, profiles and coverage** (`bench/`, `bench/README.md`).
   `bench/workloads.ml` lists workloads over the extracted code: building each
   graph, removal, the conversions, the matrix, `Acyclic` and each traversal.

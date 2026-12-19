@@ -23,6 +23,7 @@ module Bfs    = Traverse.Bfs (Adj)
 module Dfs    = Traverse.Dfs (Adj)
 module Qbfs   = Traverse.Make (Traverse.Queue) (Adj)
 module Sdfs   = Traverse.Make (Traverse.Stack) (Adj)
+module Lap    = Laplacian.Make (Int)
 
 type t = {
     name    : string;              (* group/name *)
@@ -102,6 +103,15 @@ let all = [
       prepare = (fun n ->
           let m = Mat.to_matrix (adj n (random_edges n)) in
           fun () -> ignore (Mat.of_matrix m : unit Adj.graph)) };
+
+    { name = "laplacian/directed"; doc = "the Laplacian of an n x n matrix, each edge counting 1";
+      sizes = [ 100; 300 ]; profile = 1_000;
+      prepare = (fun n ->
+          let m = Mat.to_matrix (adj n (random_edges n)) in
+          let m : (int, int) Matrix.t = Matrix.mapi (fun _ _ -> function
+              | Matrix.NoEdge -> Matrix.NoEdge
+              | Matrix.Edge _ -> Matrix.Edge None) m in
+          fun () -> ignore (Lap.laplacian m)) };
 
     { name = "acyclic/directed"; doc = "find_cycle on a graph with none: it searches all of it";
       sizes = [ 1_000; 10_000 ]; profile = 50_000;

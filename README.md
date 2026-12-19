@@ -227,6 +227,21 @@ frontier, such as OCaml's own `Queue` and `Stack`, or one of your own:
     Net_bfs.fold (fun _ _ n -> n + 1) g (Net.vertices_of g) 0;;   (* 2 *)
 ```
 
+`Laplacian` takes the Laplacian of the `Matrix` of a graph: its degrees on the
+diagonal, minus its adjacency matrix. It works for any numbers with `zero`,
+`one`, `add` and `sub`, such as `Int` and `Float`; an edge with no
+weight counts as one. For an undirected graph it is symmetric:
+
+```ocaml
+    module L = Laplacian.Make(Float);;
+
+    L.laplacian (Conv_matrix.to_matrix g);;            (* [| [| 2.; -2. |]; [| 0.; 0. |] |] *)
+```
+
+It is proved that each row sums to zero, that the Laplacian of an undirected
+graph is symmetric with columns that sum to zero too, and that each entry is
+that of the graph itself, whichever representation the matrix was made from.
+
 `examples/ordgraph/flights.ml` is a complete program, including how to run the
 algorithms above on it. `examples/matrix/distances.ml` finds the fastest way
 between every two cities on a `Matrix`.

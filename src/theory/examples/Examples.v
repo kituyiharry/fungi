@@ -14,7 +14,7 @@
     Counterexamples.v shows what goes wrong without the hypotheses the laws
     carry (mostly [wf]). *)
 
-From Stdlib Require Import List.
+From Stdlib Require Import List ZArith.
 Import ListNotations.
 From Fungi.spec  Require Import Graph GraphCons GraphWeight GraphEquiv GraphUndirected.
 From Fungi.model Require ArcGraph Matrix.
@@ -323,7 +323,7 @@ Section Matrix.
   (** Its matrix is symmetric, so it converts back... *)
   Example path_123_matrix :
     let m := NatUndirectedMatrix.to_matrix path_123 in
-    NatUndirectedMatrix.symmetric m /\
+    NatUndirectedMatrix.MatView.symmetric m /\
     exists g, NatUndirectedMatrix.of_matrix Nat.eqb m = Some g.
   Proof.
     split; [apply NatUndirectedMatrix.to_matrix_sym |].
@@ -337,6 +337,50 @@ Section Matrix.
     NatUndirectedMatrix.of_matrix Nat.eqb (adj_to_matrix adj_wdiamond) = None.
   Proof. vm_compute. reflexivity. Qed.
 End Matrix.
+
+(** ** The Laplacian of a graph
+
+    [NatLaplacian] (algo/laplacian/GraphLaplacian.v) takes the Laplacian of
+    the matrix of a graph. Its numbers are integers ([ZNum]), and so are the
+    weights. *)
+
+(** The diamond, with weight 7 on [1 -> 2]. *)
+Definition zdiamond : NatGraph.graph BinInt.Z := gc_weight 7%Z 1 2 (gc_run diamond).
+
+Section Laplacian.
+  Import NatLaplacian.
+
+  (** Each vertex has the sum of the edges that leave it on the diagonal, and
+      minus each edge elsewhere: each row sums to zero. *)
+  Example zdiamond_laplacian :
+    let m := GM.to_matrix zdiamond in
+    NatMatrix.vertices_of m = [2; 1; 4; 3] /\
+    L.laplacian m =
+      [ (*        2   1   4   3 *)
+        (* 2 *) [ 1;  0; -1;  0];
+        (* 1 *) [-7;  8;  0; -1];
+        (* 4 *) [ 0;  0;  0;  0];
+        (* 3 *) [ 0;  0; -1;  1]]%Z.
+  Proof. split; vm_compute; reflexivity. Qed.
+
+  (** The same, from the graph itself. *)
+  Example zdiamond_laplacian_of :
+    L.laplacian_of zdiamond 1 1 = 8%Z /\ L.laplacian_of zdiamond 1 2 = (-7)%Z.
+  Proof. split; vm_compute; reflexivity. Qed.
+
+  (** An edge from [1] to itself adds to its degree and is subtracted again:
+      the rows are the same, with the vertices in another order. *)
+  Example zdiamond_loop :
+    let m := GM.to_matrix (gc_weight 5%Z 1 1 zdiamond) in
+    NatMatrix.vertices_of m = [1; 2; 4; 3] /\
+    L.laplacian m =
+      [ (*        1   2   4   3 *)
+        (* 1 *) [ 8; -7;  0; -1];
+        (* 2 *) [ 0;  1; -1;  0];
+        (* 4 *) [ 0;  0;  0;  0];
+        (* 3 *) [ 0;  0; -1;  1]]%Z.
+  Proof. split; vm_compute; reflexivity. Qed.
+End Laplacian.
 
 (** ** Cycles
 

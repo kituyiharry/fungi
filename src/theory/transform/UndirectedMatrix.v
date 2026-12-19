@@ -1,7 +1,7 @@
 (** * Between an undirected graph and its matrix
 
     An undirected edge [u - v] fills two cells, [u] to [v] and [v] to [u], with
-    the same weight: the matrix is [symmetric].
+    the same weight: the matrix is [symmetric] (Matrix.v).
 
     - [UndirectedConversions] has the two functions. [to_matrix] is the matrix
       of a graph. [of_matrix] is the graph of a matrix, or [None] if no
@@ -86,13 +86,8 @@ End UndirectedConversions.
 Module Laws (Mat : MatSig) (U : UGraph.UndirectedSig).
   Include UndirectedConversions Mat U.
   Module MatView := View Mat.
-  Import MatView.
-
-  (* The spec's view of [U]. *)
-  #[local] Hint Extern 0 (GraphOps _ (U.graph ?W)) =>
-    exact (@Build_GraphOps U.elt (U.graph W) (@U.vertices_of W) (@U.neighbours_of W))
-    : typeclass_instances.
-  #[local] Hint Extern 0 (Weighted _ _ (U.graph ?W)) => exact (@U.weight_of W) : typeclass_instances.
+  Module UI := UGraph.UndirectedInstances U.
+  Import MatView UI.
 
   Section Laws.
     Context {W : Type} {dec : DecEq U.elt}.
@@ -100,9 +95,6 @@ Module Laws (Mat : MatSig) (U : UGraph.UndirectedSig).
 
     (* the same vertices, edges and weights *)
     #[local] Notation "g == h" := (wequiv (V := U.elt) (W := W) g h) (at level 70).
-
-    (** A matrix is symmetric when the cell at [i], [j] is the one at [j], [i]. *)
-    Definition symmetric m : Prop := forall i j, Mat.get m i j = Mat.get m j i.
 
     (** A matrix is well formed when it has no vertex twice. *)
     Definition mat_wf m : Prop := NoDup (Mat.vertices_of m).

@@ -18,7 +18,7 @@
     - [MatSig] is what an algorithm needs of a matrix. Write algorithms as
       functors over it, and they do not depend on how the matrix is stored.
     - [Make] implements it with any vector ([VecSig]), such as OCaml's
-      [Array].
+      [Array]. [VecFacts] reads a vector, and a vector of vectors, as lists.
     - [View] reads a matrix as a graph of the spec, so that "the matrix of [g]"
       can be compared with [g] itself. *)
 
@@ -60,6 +60,39 @@ Module Type VecSig.
   Axiom length_to_list  : forall A (v : t A), List.length (to_list v) = length v.
   Axiom get_to_list     : forall A (v : t A) i H, nth_error (to_list v) i = Some (get v i H).
 End VecSig.
+
+(** Reading a vector without a proof that the index is in range, to state
+    theorems about what an algorithm returns, such as the rows of numbers of
+    the Laplacian (GraphLaplacian.v). Not extracted: it is not run. *)
+Module VecFacts (Vec : VecSig).
+  (** [elem l i j]: the [j]th element of the [i]th vector of [l], if there is
+      one. *)
+  Definition elem {A : Type} (l : Vec.t (Vec.t A)) (i j : nat) : option A :=
+    match nth_error (Vec.to_list l) i with
+    | Some row => nth_error (Vec.to_list row) j
+    | None     => None
+    end.
+
+  (** The [i]th element of [init n f] is [f i], if [i < n]. *)
+  Lemma nth_init {A : Type} n (f : nat -> A) i :
+    nth_error (Vec.to_list (Vec.init n f)) i = if lt_dec i n then Some (f i) else None.
+  Proof.
+    destruct (lt_dec i n) as [Hi | Hi].
+    - assert (H : i < Vec.length (Vec.init n f)) by (rewrite Vec.length_init; exact Hi).
+      rewrite (Vec.get_to_list _ _ _ H), Vec.get_init. reflexivity.
+    - apply nth_error_None. rewrite Vec.length_to_list, Vec.length_init. lia.
+  Qed.
+
+  (** The [j]th element of the [i]th row of a vector of vectors made with
+      [init]. *)
+  Lemma elem_init {A : Type} n (f : nat -> nat -> A) i j :
+    elem (Vec.init n (fun i => Vec.init n (f i))) i j =
+    if lt_dec i n then if lt_dec j n then Some (f i j) else None else None.
+  Proof.
+    unfold elem. rewrite nth_init. destruct (lt_dec i n); [| reflexivity].
+    apply nth_init.
+  Qed.
+End VecFacts.
 
 (** A matrix: what an algorithm needs of one. *)
 Module Type MatSig.
@@ -275,6 +308,11 @@ End IndexOf.
     well formed when it has no vertex twice. These look a vertex up by scanning
     the list of vertices: they are here to state theorems, not to be run. *)
 Module View (Mat : MatSig).
+  (** A matrix is symmetric when the cell at [i], [j] is the one at [j], [i]:
+      the matrix of an undirected graph is (UndirectedMatrix.v). *)
+  Definition symmetric {V W : Type} (m : Mat.t V W) : Prop :=
+    forall i j, Mat.get m i j = Mat.get m j i.
+
   Section Ops.
     Context {V W : Type} `{!DecEq V}.
     Implicit Types (m : Mat.t V W) (u v : V).

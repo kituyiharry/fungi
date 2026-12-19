@@ -29,10 +29,16 @@
     depth-first (algo/traverse/Traversal.v), and [NatBfsSearch] and
     [NatDfsSearch] traverse any graph.
 
+    [ZNum] implements the numbers of Sigs.v with integers, and
+    [NatLaplacian] and [NatUndirectedLaplacian] take the Laplacian of the
+    adjacency-set graphs with integer weights, directed and undirected
+    (algo/laplacian/GraphLaplacian.v).
+
     [NatUGraph] and [NatArcUGraph] are their undirected graphs ([ugraph],
     GraphUndirected.v), with the same check. *)
 
 From Stdlib Require Import List PeanoNat.
+From Stdlib Require ZArith.
 Import ListNotations.
 
 From Fungi.spec  Require Import Graph GraphEquiv GraphUndirected.
@@ -41,6 +47,7 @@ From Fungi.model Require        ArcGraph UGraph Matrix View.
 From Fungi.transform Require    AdjArc GraphMatrix UndirectedMatrix.
 From Fungi.algo.acyclic Require FindCycle.
 From Fungi.algo.traverse Require Frontier Traversal.
+From Fungi.algo.laplacian Require GraphLaplacian.
 
 (** The vertices of the models below: [nat], with its boolean equality. The
     list implementations take any [EqSig]. *)
@@ -268,6 +275,31 @@ Module NatBfsSearch := Traversal.SearchLaws NatSet Frontier.FifoLaws.
 Module NatDfsSearch := Traversal.SearchLaws NatSet Frontier.LifoLaws.
 Module NatBfs       := Traversal.TraverseLaws NatSet Frontier.FifoLaws NatView.
 Module NatDfs       := Traversal.TraverseLaws NatSet Frontier.LifoLaws NatView.
+
+(** Integers, as the numbers of a Laplacian. *)
+Module ZNum <: LawfulNumSig.
+  Definition t    : Type := BinInt.Z.
+  Definition zero : t := BinInt.Z.zero.
+  Definition one  : t := BinInt.Z.one.
+  Definition add  : t -> t -> t := BinInt.Z.add.
+  Definition sub  : t -> t -> t := BinInt.Z.sub.
+
+  Lemma add_comm x y : add x y = add y x.
+  Proof. apply BinInt.Z.add_comm. Qed.
+  Lemma add_assoc x y z : add x (add y z) = add (add x y) z.
+  Proof. apply BinInt.Z.add_assoc. Qed.
+  Lemma add_0_l x : add zero x = x.
+  Proof. reflexivity. Qed.
+  Lemma add_neg x : add x (sub zero x) = zero.
+  Proof. apply BinInt.Z.add_opp_diag_r. Qed.
+  Lemma sub_def x y : sub x y = add x (sub zero y).
+  Proof. reflexivity. Qed.
+End ZNum.
+
+(** The Laplacian of the adjacency-set graph, directed and undirected, with
+    integer weights. *)
+Module NatLaplacian           := GraphLaplacian.DirectedLaws ListVec NatMatrix ZNum NatGraph.
+Module NatUndirectedLaplacian := GraphLaplacian.UndirectedLaws ListVec NatMatrix ZNum NatUndirected.
 
 (** The two models agree: the same construction script builds equivalent
     graphs with each, by [gequiv_gc_run]. *)

@@ -123,6 +123,18 @@ Module Type UndirectedSig.
     In (u, v, w) (wedges_of g) <-> In (u, v) (edges_of g) /\ weight_of g u v = Some w.
 End UndirectedSig.
 
+(** The spec's read-only classes, at the operations of [U]: [vertices] is
+    [U.vertices_of], [succs] is [U.neighbours_of], and [weight] is
+    [U.weight_of]. As [DirectedInstances] (Directed.v): in a module that is not
+    extracted, [Module UI := UndirectedInstances U. Import UI.] makes them
+    available there, and not to those who import it. *)
+Module UndirectedInstances (U : UndirectedSig).
+  #[export] Hint Extern 0 (GraphOps _ (U.graph ?W)) =>
+    exact (@Build_GraphOps U.elt (U.graph W) (@U.vertices_of W) (@U.neighbours_of W))
+    : typeclass_instances.
+  #[export] Hint Extern 0 (Weighted _ _ (U.graph ?W)) => exact (@U.weight_of W) : typeclass_instances.
+End UndirectedInstances.
+
 (** The undirected graph over [G], which can also be read as a [G.graph]. *)
 Module Type UndirectedOf (G : DirectedSig).
   Include UndirectedSig with Definition elt := G.elt.
