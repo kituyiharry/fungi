@@ -49,6 +49,10 @@ algorithms implemented and a fibonacci heap.")
   (qcheck-core     :with-test)
   (qcheck-alcotest :with-test)
   (core_bench      :with-test)
+  ; bench/landmarks (scripts/profile.py) and scripts/coverage.sh
+  (landmarks       :with-dev-setup)
+  (landmarks-ppx   :with-dev-setup)
+  (bisect_ppx      :with-dev-setup)
   (rocq-core       (and (>= 9.1.1) (< 9.2)))
   (rocq-stdlib     (and (>= 9.0.0) (< 9.1)))
   ; QuickChick properties, extracted and run as OCaml tests

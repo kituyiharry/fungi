@@ -1,0 +1,156 @@
+# Benchmarks, profiles and coverage
+
+For the OCaml code extracted from the Rocq theory: the graphs
+(`src/applic/internals`) and the algorithms (`src/applic/algorithms`), through
+the modules that wrap them. The older benchmarks of `Graph` and the heap are in
+`test/bench`.
+
+Run everything from the repository, with dune on the `PATH` (`opam exec --` if
+needed).
+
+## The workloads
+
+`workloads.ml` lists what is measured: building each kind of graph, removing
+vertices, the conversions, the matrix, finding cycles, and each traversal. Each
+workload builds its input once, outside what is measured, from a random graph
+that is the same on every run. To measure something new, add a workload there:
+the benchmarks and the profiles both pick it up.
+
+```sh
+dune exec bench/bench.exe -- -list
+```
+
+## Benchmarks
+
+`bench.exe` runs the workloads with [core_bench], at the sizes each one lists.
+
+```sh
+dune build @bench                                       # all of them, 1s each
+dune exec bench/bench.exe -- -only traverse -quota 3s   # those named traverse...
+dune exec bench/bench.exe -- -only adj/build -sizes 1000,10000,100000
+dune exec bench/bench.exe -- -csv > bench.csv           # for a spreadsheet
+```
+
+The table shows the time and the words allocated per run. Every core_bench
+flag works too (`-help`), for instance `-ci-absolute` for confidence intervals.
+Nothing here runs with `dune test`.
+
+## Profiles and flame graphs
+
+```sh
+scripts/profile.py traverse/bfs                 # landmarks: the whole call tree
+scripts/profile.py traverse/bfs --size 100000   # a larger input
+scripts/profile.py traverse/bfs --sampler       # Instruments: no overhead
+```
+
+By default the workload runs against a copy of the library in which every
+function records its calls ([landmarks], `bench/landmarks`). In `_profile/`:
+
+| File | What it shows |
+|---|---|
+| `traverse-bfs.time.svg` | flame graph of the time spent in each function, on each call path |
+| `traverse-bfs.alloc.svg` | the same for the bytes allocated |
+| `traverse-bfs.txt` | the call tree as text, with the number of calls and the source location of each function |
+| `traverse-bfs.json` | the same, for landmarks' own viewer |
+| `*.folded` | the stacks that the graphs are drawn from |
+
+Open the SVG files in a browser. Hover over a box for its numbers, click it to
+zoom in, click the top bar to zoom out, and press `/` to search. The `.folded`
+files also open in other tools, such as [speedscope], which runs in the browser
+and keeps the file on your machine.
+
+Recording each call has a cost. Functions that are small and called very often,
+such as `Fifo.push`, look slower than they are. Recursion is folded: a function
+that calls itself appears once, with all of its time.
+
+`--sampler` runs the plain code under Instruments' Time Profiler (macOS), which
+adds no overhead. This OCaml switch has no frame pointers, though, so the
+profiler sees only the function that is running and, often, its caller. That
+is still the best view of where the time goes in OCaml's standard library and
+in the garbage collector (`do_some_marking`, `pool_sweep`, `oldify_one`),
+neither of which landmarks records. It prints a table of the functions that the
+samples fell in, and writes `traverse-bfs.trace` for Instruments to open. A
+switch with frame pointers (`ocaml-option-fp`) would give it whole stacks.
+
+## Timelines (Perfetto)
+
+```sh
+scripts/profile.py traverse/bfs --trace
+scripts/profile.py traverse/bfs,traverse/bfs-queue --trace    # side by side
+```
+
+This runs the plain code and records OCaml's own runtime events. It writes
+`_profile/traverse-bfs.perfetto.json`. Open it at <https://ui.perfetto.dev>
+("Open trace file"): the page runs in the browser and keeps the file on your
+machine. In it:
+
+- Each run of the workload is a `run` slice. Click one for its numbers: how
+  long it took, its time in the GC, its minor GCs and major slices, and the
+  memory it allocated and promoted.
+- The collector's phases are nested where they happened, with plain names:
+  `GC pause` (with a `minor GC` inside), `major GC` (with a `major slice`, then
+  `mark` or `sweep`), and so on. The runtime's own name for each is in its
+  details.
+- Four counter tracks: the memory allocated in the minor heap and the memory
+  promoted, as running totals (the slope is the rate), and the size of the
+  major heap and of what is live in it.
+
+It also prints a summary: how long the runs took, what each run did, and how
+long the collector's pauses took (the 99% column is what one pause in a hundred
+exceeds):
+
+```
+traverse/bfs: 79 runs, 2010 ms from the first to the last
+  run time    fastest 22.25 ms, median 24.35, 95% 26.26, slowest 26.45
+  each run    7.81 ms in the GC (32%), 19.8 minor GCs, 19.7 major slices,
+              40.6 MB allocated, 10.9 MB promoted
+  in the GC   % of the time   times     each: median      99%  longest
+    GC pause         16.1%      1623         0.223 ms   0.371    0.446
+    major GC         15.4%      1672         0.118 ms   0.924    3.610
+```
+
+With several workloads separated by commas, each runs in a process of its own,
+so that one doesn't leave its heap to the next. They are put side by side in
+one file, `traverse-bfs-vs-traverse-bfs-queue.perfetto.json`, each starting at
+0, and a table compares them:
+
+```
+                     runs   median ms     95% ms   in GC   minor GCs   MB alloc.   MB prom.
+traverse/bfs           77       25.09      28.98   31.9%        19.8        40.6       10.9
+traverse/bfs-queue     79       24.67      26.36   28.4%        18.7        38.8        9.3
+```
+
+The flame graphs give totals. The timeline shows when the collector runs, how
+long each pause is, and whether some runs take longer than others. Recording
+costs a few percent, and reading the events between runs allocates a little,
+which the counter tracks include but each run's numbers don't. All of the
+algorithms here run on one domain; with more, each domain would have a track of
+its own.
+
+## Coverage
+
+```sh
+scripts/coverage.sh
+```
+
+This runs every test, the QuickChick properties included, with the library
+instrumented by [bisect_ppx]. It prints the coverage of each file and writes
+`_coverage/index.html`, which marks each line as run or not. The instrumented
+build replaces the usual one in `_build`, so the next plain build recompiles
+the library.
+
+In the extracted files, the lines that the tests don't run are of two kinds:
+
+- Branches that the proofs show are never taken: running out of fuel
+  (`go` in `traversal.ml`, `search` in `findcycle.ml`), a frontier that is
+  empty while its count says it is not, or an edge added at a vertex that
+  `add_edge` has already checked is in the graph. These can't be covered.
+- Helpers that nothing calls, such as the record accessors and `eq_dec`.
+
+The proofs cover every path of the extracted code. Coverage shows which of them
+the OCaml tests also exercise, and finds wrapper code that no test reaches.
+
+[core_bench]: https://github.com/janestreet/core_bench
+[landmarks]: https://github.com/LexiFi/landmarks
+[speedscope]: https://www.speedscope.app
+[bisect_ppx]: https://github.com/aantron/bisect_ppx

@@ -15,6 +15,10 @@
 ; Ordgraph, the verified graph to use from OCaml, Matrix, a graph as a matrix,
 ; and Convert, the conversions, are handwritten wrappers over the modules in
 ; internals/.
+;
+; scripts/coverage.sh measures which of its lines the tests run, through the
+; instrumentation below. It is only active in a build that asks for it
+; (--instrument-with bisect_ppx): other builds don't need bisect_ppx.
 
 (include_subdirs unqualified)
 
@@ -22,4 +26,5 @@
   (name fungi)
   (public_name fungi)
   (modules treeset graph adjgraph arcgraph ugraph adjarc graphmatrix findcycle
-   traversal view ordgraph matrix convert acyclic traverse heap axiom unionfind))
+   traversal view ordgraph matrix convert acyclic traverse heap axiom unionfind)
+  (instrumentation (backend bisect_ppx)))

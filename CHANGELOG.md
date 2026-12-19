@@ -157,6 +157,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shortest distances from a queue, the order of a recursive depth-first search
   from a stack, and the same orders as `Graph.bfs` and `Graph.dfs`, except that
   `Graph.bfs` visits its start vertex again when an edge leads back to it.
+- **Benchmarks, profiles and coverage** (`bench/`, `bench/README.md`).
+  `bench/workloads.ml` lists workloads over the extracted code: building each
+  graph, removal, the conversions, the matrix, `Acyclic` and each traversal.
+  `bench/bench.exe` benchmarks them with core_bench (`dune build @bench`, or
+  `-only`, `-sizes`, `-list` and every core_bench flag); nothing there runs with
+  `dune test`. `scripts/profile.py WORKLOAD` runs one against a copy of the
+  library in which landmarks records every call (`bench/landmarks`), and draws
+  flame graphs of time and allocation by call path (`scripts/flamegraph.py`,
+  self-contained SVG), with the call tree as text. `--sampler` samples the
+  plain code with Instruments instead, and `--trace` records a timeline of the
+  runs and of each phase of the garbage collector from OCaml's runtime events
+  (`bench/tracer.ml`), as a trace that Perfetto opens: each run with its
+  numbers, the GC phases with plain names, and the memory allocated and the
+  size of the heap. It prints the spread of the run times and of the GC
+  pauses. Several workloads, separated by commas, go side by side in one
+  trace, with a table to compare them. `scripts/coverage.sh` runs every test
+  with the library instrumented by bisect_ppx, and writes an HTML report. The
+  library has `(instrumentation (backend bisect_ppx))`, which is inactive
+  unless asked for. landmarks, landmarks-ppx and bisect_ppx are development
+  dependencies; without landmarks, bench/landmarks is skipped.
 - **Shared interfaces and helpers.** `SetSig`, `MapSig` and `EqSig` move to
   `src/theory/model/Sigs.v`, so the algorithms no longer import `AdjGraph` for
   a set. It also has `dec_of_eqb`, the decidable equality that `AdjGraph`,

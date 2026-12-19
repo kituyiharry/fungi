@@ -1,0 +1,14 @@
+; profile.exe and workloads.ml of bench/, built against the recording copy of
+; the library (lib/): fungi.ml makes it the Fungi that workloads.ml opens, and
+; probe.ml writes the call tree that landmarks recorded. Run it through
+; scripts/profile.py.
+
+(copy_files# (files ../profile.ml))
+(copy_files# (files ../workloads.ml))
+(copy_files# (files ../tracer.ml))
+
+(executable
+ (name profile)
+ (optional)
+ (modules profile workloads probe tracer fungi)
+ (libraries fungi_landmarks landmarks runtime_events))

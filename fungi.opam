@@ -21,6 +21,9 @@ depends: [
   "qcheck-core" {with-test}
   "qcheck-alcotest" {with-test}
   "core_bench" {with-test}
+  "landmarks" {with-dev-setup}
+  "landmarks-ppx" {with-dev-setup}
+  "bisect_ppx" {with-dev-setup}
   "coq-quickchick" {with-test & >= "2.2.0"}
   "zarith" {with-test}
   "odoc" {with-doc}

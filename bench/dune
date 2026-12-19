@@ -1,0 +1,21 @@
+; Benchmarks and profiles of the code extracted from the Rocq theory. See
+; bench/README.md.
+;
+;   dune build @bench                       every workload, briefly
+;   dune exec bench/bench.exe -- -help      core_bench, with -only, -sizes, -list
+;   scripts/profile.py WORKLOAD             flame graphs (landmarks/ or Instruments)
+;   scripts/profile.py WORKLOAD --trace     a Perfetto timeline of the runs and the GC
+;
+; Nothing here runs with dune test. The older benchmarks of Graph and the heap
+; are in test/bench.
+
+(executables
+ (names bench profile)
+ (optional)
+ (modules bench profile workloads probe tracer)
+ (libraries fungi core core_bench core_unix.command_unix runtime_events))
+
+(rule
+ (alias bench)
+ (action
+  (run %{exe:bench.exe} -quota 1s)))

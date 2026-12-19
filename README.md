@@ -230,3 +230,11 @@ frontier, such as OCaml's own `Queue` and `Stack`, or one of your own:
 `examples/ordgraph/flights.ml` is a complete program, including how to run the
 algorithms above on it. `examples/matrix/distances.ml` finds the fastest way
 between every two cities on a `Matrix`.
+
+### Benchmarks, profiles and coverage
+
+`bench/` measures the extracted code: `dune build @bench` runs its benchmarks,
+`scripts/profile.py WORKLOAD` draws flame graphs of where a workload spends its
+time and memory (or, with `--trace`, a Perfetto timeline of its garbage
+collection), and `scripts/coverage.sh` reports which lines the tests run.
+`bench/README.md` explains each.
