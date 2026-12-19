@@ -26,12 +26,13 @@
     - [visits_parent]: the parent of a vertex was visited before it, and has an
       edge to it; a vertex with no parent is one of the start vertices;
     - [visits_reachable] and [visits_complete]: the vertices that are visited
-      are those that can be reached from the start vertices, each start vertex
-      being a vertex of the graph;
+      are those that can be reached from the start vertices ([reachable], in
+      GraphPath.v), each start vertex being a vertex of the graph;
     - [fold_until_spec] and [fold_spec]: a fold sees the visits in that order,
       up to where it asks to stop.
 
-    [TraverseLaws] states these for the extracted functions.
+    [TraverseLaws] states these for the extracted functions, and [order_rt]
+    with Rocq's [clos_refl_trans] of the edges.
 
     How it works: the frontier holds items [(parent, vertex)]. The traversal
     takes one out. If its vertex has been visited already, it is passed over.

@@ -22,12 +22,13 @@
     - [visits_parent]: the parent of a vertex was visited before it, and has an
       edge to it; a vertex with no parent is one of the start vertices;
     - [visits_reachable] and [visits_complete]: the vertices that are visited
-      are those that can be reached from the start vertices, each start vertex
-      being a vertex of the graph;
+      are those that can be reached from the start vertices ([reachable], in
+      GraphPath.v), each start vertex being a vertex of the graph;
     - [fold_until_spec] and [fold_spec]: a fold sees the visits in that order,
       up to where it asks to stop.
 
-    [TraverseLaws] states these for the extracted functions.
+    [TraverseLaws] states these for the extracted functions, and [order_rt]
+    with Rocq's [clos_refl_trans] of the edges.
 
     How it works: the frontier holds items [(parent, vertex)]. The traversal
     takes one out. If its vertex has been visited already, it is passed over.
@@ -42,23 +43,12 @@
     most the number of vertices: [fuel] is their list, and is never used up on
     a well-formed graph. *)
 
-From Stdlib Require Import List Bool Arith Lia Permutation.
+From Stdlib Require Import List Bool Arith Lia Permutation Relation_Operators.
 Import ListNotations.
 From Fungi.spec  Require Import Graph.
+From Fungi.spec  Require Export GraphPath.
 From Fungi.model Require Import Sigs View.
 From Fungi.algo.traverse Require Export Frontier.
-
-(** ** Reaching a vertex *)
-
-Section Reach.
-  Context {V G : Type} `{GraphOps V G}.
-
-  (** [reachable g starts v]: [v] is one of [starts], or there is an edge to it
-      from a vertex that is reachable. *)
-  Inductive reachable (g : G) (starts : list V) : V -> Prop :=
-  | reach_start v   : In v starts -> reachable g starts v
-  | reach_edge  u v : reachable g starts u -> edge g u v -> reachable g starts v.
-End Reach.
 
 (** ** The traversal *)
 
@@ -636,6 +626,12 @@ Module TraverseLaws (S : SetSig) (F : LawfulFrontierSig)
       - exact (Any.visits_reachable g starts Hwf Hst v).
       - exact (Any.visits_complete g starts Hwf Hst v).
     Qed.
+
+    (** The same, with Rocq's own "in zero steps or more" ([reachable_rt]). *)
+    Corollary order_rt g starts : G.inv g -> incl starts (G.vertices_of g) ->
+      forall v, In v (order g starts) <->
+                exists s, In s starts /\ clos_refl_trans S.elt (edge g) s v.
+    Proof. intros Hwf Hst v. rewrite order_spec by assumption. apply reachable_rt. Qed.
 
     (** The parent of a vertex was visited before it, and has an edge to it. A
         vertex with no parent is a start vertex. *)

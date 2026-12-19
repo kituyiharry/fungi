@@ -177,6 +177,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   library has `(instrumentation (backend bisect_ppx))`, which is inactive
   unless asked for. landmarks, landmarks-ppx and bisect_ppx are development
   dependencies; without landmarks, bench/landmarks is skipped.
+- **Walks and reachability** (`src/theory/spec/GraphPath.v`). `walk`, `walkb`
+  and `reaches_walk` move there from `Cycle.v`, and `reachable` from
+  `Traversal.v`, so that other algorithms can state what they find with them.
+  New: `reachable_rt` and `reachable_walk` show that `reachable` is Rocq's
+  `clos_refl_trans` of the edges from a start vertex, and a walk from one;
+  `reachable_mono`, `walk_gequiv` and `reachable_gequiv` show that only the
+  edges matter. `Traversal.order_rt` restates what a traversal visits with
+  `clos_refl_trans`. `Cycle.v` and `Traversal.v` export the new file, so the
+  names they had are where they were. Nothing extracted changes.
 - **Shared interfaces and helpers.** `SetSig`, `MapSig` and `EqSig` move to
   `src/theory/model/Sigs.v`, so the algorithms no longer import `AdjGraph` for
   a set. It also has `dec_of_eqb`, the decidable equality that `AdjGraph`,

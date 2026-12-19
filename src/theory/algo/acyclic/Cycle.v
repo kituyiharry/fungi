@@ -30,11 +30,15 @@
     - [acyclic_circuit]: a graph of either kind is acyclic exactly when there
       is no way to leave a vertex and come back without using an edge twice.
 
-    [acyclic_gequiv] says that it does not matter how the graph is stored. *)
+    [acyclic_gequiv] says that it does not matter how the graph is stored.
+
+    Walks, and reaching one vertex from another, are in GraphPath.v: this file
+    exports it. *)
 
 From Stdlib Require Import List Bool Arith Lia ListDec Relation_Operators.
 Import ListNotations.
 From Fungi.spec  Require Import Graph GraphCons GraphEquiv GraphUndirected.
+From Fungi.spec  Require Export GraphPath.
 From Fungi.model Require Export View.
 
 (** ** Definitions *)
@@ -42,14 +46,6 @@ From Fungi.model Require Export View.
 Section Defs.
   Context {V G : Type} `{GraphOps V G}.
   Implicit Types (k : kind) (g : G) (u v x : V) (l c : list V).
-
-  (** [walk g u l]: there is an edge from [u] to the first vertex of [l], and
-      from each vertex of [l] to the next. *)
-  Fixpoint walk g u l : Prop :=
-    match l with
-    | []     => True
-    | v :: l => edge g u v /\ walk g v l
-    end.
 
   (** [cycle k g c]: [c] lists the vertices of a cycle in order, each once.
       There is an edge from each to the next, and from the last to the first.
@@ -74,14 +70,6 @@ End Defs.
 Section Walk.
   Context {V G : Type} `{GraphOps V G}.
   Implicit Types (k : kind) (g : G) (u v x : V) (l c : list V).
-
-  (** A walk through [v] is a walk to [v], then one from it. *)
-  Lemma walk_split g u l1 v l2 :
-    walk g u (l1 ++ v :: l2) <-> walk g u (l1 ++ [v]) /\ walk g v l2.
-  Proof.
-    revert u. induction l1 as [| x l1 IH]; intro u; cbn; [tauto |].
-    rewrite IH. tauto.
-  Qed.
 
   (** Every vertex of a cycle is a vertex of the graph. *)
   Lemma cycle_vertex k g c x : cycle k g c -> In x c -> vertex g x.
@@ -151,13 +139,6 @@ End Walk.
 Section Check.
   Context {V G : Type} {dec : DecEq V} `{GraphOps V G}.
 
-  Fixpoint walkb (g : G) (u : V) (l : list V) : bool :=
-    match l with
-    | []     => true
-    | v :: l => (if in_dec dec_eq u (vertices g) then true else false)
-                && (if in_dec dec_eq v (succs g u) then true else false) && walkb g v l
-    end.
-
   (* not the library's [NoDup_dec], which is opaque: extraction warns about it *)
   Fixpoint nodupb (l : list V) : bool :=
     match l with
@@ -172,13 +153,6 @@ Section Check.
     | x :: l => walkb g x (l ++ [x]) && nodupb c
                 && match k with OneWay => true | TwoWay => negb (length c =? 2) end
     end.
-
-  Lemma walkb_spec g u l : walkb g u l = true <-> walk g u l.
-  Proof.
-    revert u. induction l as [| v l IH]; intro u; cbn; [tauto |].
-    rewrite !andb_true_iff, IH. unfold edge, vertex.
-    destruct (in_dec dec_eq u (vertices g)), (in_dec dec_eq v (succs g u)); intuition discriminate.
-  Qed.
 
   Lemma nodupb_spec l : nodupb l = true <-> NoDup l.
   Proof.
@@ -203,13 +177,6 @@ End Check.
 
 Section Mono.
   Context {V G1 G2 : Type} `{GraphOps V G1} `{GraphOps V G2}.
-
-  Lemma walk_mono (g1 : G1) (g2 : G2) u l :
-    (forall x y, edge g1 x y -> edge g2 x y) -> walk g1 u l -> walk g2 u l.
-  Proof.
-    intro He. revert u. induction l as [| v l IH]; intros u; cbn; [auto |].
-    intros [H1 H2]. split; [apply He, H1 | apply IH, H2].
-  Qed.
 
   Lemma cycle_mono k (g1 : G1) (g2 : G2) c :
     (forall x y, edge g1 x y -> edge g2 x y) -> cycle k g1 c -> cycle k g2 c.
@@ -325,18 +292,7 @@ Section Adequacy.
 
   (** *** Directed graphs: nothing reaches itself *)
 
-  (** [clos_trans], from Rocq's library, is "in one step or more". *)
-  Lemma reaches_walk g u v :
-    clos_trans V (edge g) u v <-> exists l, walk g u (l ++ [v]).
-  Proof.
-    split.
-    - induction 1 as [u v He | u x v _ [l1 H1] _ [l2 H2]].
-      + exists []. cbn. auto.
-      + exists (l1 ++ x :: l2). rewrite <- app_assoc. cbn. apply walk_split. auto.
-    - intros [l Hw]. revert u Hw. induction l as [| x l IH]; intros u [He Hw].
-      + apply t_step, He.
-      + apply (t_trans _ _ _ x _ (t_step _ _ _ _ He)). apply IH, Hw.
-  Qed.
+  (* [clos_trans] is "in one step or more": [reaches_walk], GraphPath.v. *)
 
   (** A directed graph is acyclic exactly when no vertex reaches itself. *)
   Theorem acyclic_reaches g :
