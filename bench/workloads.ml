@@ -12,7 +12,8 @@
 open Fungi
 
 module Adj  = Ordgraph.Make_ord (Int)
-module Uadj = Ordgraph.Make_undirected (Int)
+module Uadj = Ordgraph.Make_undirected (Int)   (* Ugraph.MakeOrd *)
+module Ugen = Ugraph.Make (Adj)                (* the same, without the order *)
 module Arc  = Arcgraph.Make (Int)
 
 module Conv   = Convert.Make (Adj) (Arc)
@@ -24,6 +25,8 @@ module Dfs    = Traverse.Dfs (Adj)
 module Qbfs   = Traverse.Make (Traverse.Queue) (Adj)
 module Sdfs   = Traverse.Make (Traverse.Stack) (Adj)
 module Lap    = Laplacian.Make (Int)
+module Io     = Serde.Make (Serde.Int) (Serde.Int) (Adj)
+module Uio    = Serde.Make_undirected (Serde.Int) (Serde.Int) (Uadj)
 
 type t = {
     name    : string;              (* group/name *)
@@ -56,7 +59,14 @@ let build add_vertex add_edge empty n es =
 
 let adj n es : unit Adj.graph   = build Adj.add_vertex  Adj.add_edge  Adj.empty  n es
 let uadj n es : unit Uadj.graph = build Uadj.add_vertex Uadj.add_edge Uadj.empty n es
+let ugen n es : unit Ugen.graph = build Ugen.add_vertex Ugen.add_edge Ugen.empty n es
 let arc n es : unit Arc.graph   = build Arc.add_vertex  Arc.add_edge  Arc.empty  n es
+
+(* the random graph, each edge weighted by the sum of its ends *)
+let wadj n es : int Adj.graph =
+    build Adj.add_vertex (fun u v -> Adj.add_weight (u + v) u v) Adj.empty n es
+let wuadj n es : int Uadj.graph =
+    build Uadj.add_vertex (fun u v -> Uadj.add_weight (u + v) u v) Uadj.empty n es
 
 (* ---- the workloads ---- *)
 
@@ -81,6 +91,14 @@ let all = [
     { name = "uadj/build"; doc = "add n vertices, then 4n random edges, to an undirected graph";
       sizes = [ 1_000; 10_000 ]; profile = 50_000;
       prepare = (fun n -> let es = random_edges n in fun () -> ignore (uadj n es)) };
+
+    { name = "uadj/edges_of"; doc = "each edge of an undirected graph once, from its smaller end";
+      sizes = [ 1_000; 10_000 ]; profile = 50_000;
+      prepare = (fun n -> let g = uadj n (random_edges n) in fun () -> ignore (Uadj.edges_of g)) };
+
+    { name = "uadj/edges_of-unordered"; doc = "the same, with Ugraph.Make, which removes vertices from a copy";
+      sizes = [ 1_000; 10_000 ]; profile = 50_000;
+      prepare = (fun n -> let g = ugen n (random_edges n) in fun () -> ignore (Ugen.edges_of g)) };
 
     { name = "arc/build"; doc = "add n vertices, then 4n random edges, to arc lists (quadratic)";
       sizes = [ 100; 1_000 ]; profile = 2_000;
@@ -112,6 +130,26 @@ let all = [
               | Matrix.NoEdge -> Matrix.NoEdge
               | Matrix.Edge _ -> Matrix.Edge None) m in
           fun () -> ignore (Lap.laplacian m)) };
+
+    { name = "serde/to_dot"; doc = "a weighted random graph as DOT text";
+      sizes = [ 1_000; 10_000 ]; profile = 50_000;
+      prepare = (fun n -> let g = wadj n (random_edges n) in fun () -> ignore (Io.to_dot g)) };
+
+    { name = "serde/of_dot"; doc = "a weighted random graph from DOT text: parsing, then building";
+      sizes = [ 1_000; 10_000 ]; profile = 50_000;
+      prepare = (fun n ->
+          let s = Io.to_dot (wadj n (random_edges n)) in
+          fun () -> ignore (Io.of_dot s)) };
+
+    { name = "serde/to_dot-undirected"; doc = "an undirected weighted random graph as DOT text";
+      sizes = [ 1_000; 10_000 ]; profile = 50_000;
+      prepare = (fun n -> let g = wuadj n (random_edges n) in fun () -> ignore (Uio.to_dot g)) };
+
+    { name = "serde/of_dot-undirected"; doc = "an undirected weighted random graph from DOT text";
+      sizes = [ 1_000; 10_000 ]; profile = 50_000;
+      prepare = (fun n ->
+          let s = Uio.to_dot (wuadj n (random_edges n)) in
+          fun () -> ignore (Uio.of_dot s)) };
 
     { name = "acyclic/directed"; doc = "find_cycle on a graph with none: it searches all of it";
       sizes = [ 1_000; 10_000 ]; profile = 50_000;

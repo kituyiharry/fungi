@@ -26,7 +26,14 @@ depends: [
   "bisect_ppx" {with-dev-setup}
   "coq-quickchick" {with-test & >= "2.2.0"}
   "zarith" {with-test}
+  "sexplib0" {with-test}
+  "parsexp" {with-test}
+  "ppx_sexp_conv" {with-test}
   "odoc" {with-doc}
+]
+depopts: [
+  "sexplib0"
+  "parsexp"
 ]
 build: [
   ["dune" "subst"] {dev}

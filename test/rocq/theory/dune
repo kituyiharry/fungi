@@ -1,5 +1,7 @@
-; Rocq-side QuickChick properties, run by ../quickchick. Kept apart because
-; rocq.extraction binds its whole directory tree, which clashes with a theory.
+; Rocq-side QuickChick properties, run by ../quickchick (GraphProps.v), and
+; labels derived with QuickChick's QCDerive Show (SerdeLabels.v). Kept apart
+; because rocq.extraction binds its whole directory tree, which clashes with a
+; theory.
 ;
 ; dune doesn't resolve installed theories transitively, so QuickChick's own
 ; dependencies (ExtLib, mathcomp, HB, elpi, SimpleIO) are listed explicitly.

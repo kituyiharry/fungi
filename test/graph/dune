@@ -3,7 +3,8 @@
 ; verified graph built from a vertex order (ordgraph_tests), the undirected
 ; ones (ugraph_tests), the conversions between them (convert_tests), and to and
 ; from a matrix (matrix_tests), finding a cycle in any of them (acyclic_tests),
-; traversing them (traverse_tests), and their Laplacian (laplacian_tests)
+; traversing them (traverse_tests), their Laplacian (laplacian_tests), and
+; writing them out and reading them back (serde_tests)
 
 (test
  (name graph_tests)
@@ -59,6 +60,14 @@
  (name laplacian_tests)
  (libraries fungi alcotest qcheck-core qcheck-alcotest)
  (modules laplacian_tests))
+
+; serde_tests derives labels for a type of its own with ppx_sexp_conv, through
+; fungi.sexp
+(test
+ (name serde_tests)
+ (libraries fungi fungi.sexp sexplib0 alcotest qcheck-core qcheck-alcotest)
+ (preprocess (pps ppx_sexp_conv))
+ (modules serde_tests))
 
 ; graphs shared by the tests of the verified algorithms
 (library

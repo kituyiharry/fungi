@@ -58,6 +58,10 @@ algorithms implemented and a fibonacci heap.")
   ; QuickChick properties, extracted and run as OCaml tests
   (coq-quickchick  (and :with-test (>= 2.2.0)))
   (zarith          :with-test)
+  ; test/graph/serde_tests.ml, through fungi.sexp
+  (sexplib0        :with-test)
+  (parsexp         :with-test)
+  (ppx_sexp_conv   :with-test)
   ;(ppx_jane :with-test)  ; Only needed for running tests
   ;(odoc :with-doc)       ; Only needed for documentation generation
   ;(mdx :with-test)       ; Only needed if you use mdx for doc tests
@@ -65,6 +69,9 @@ algorithms implemented and a fibonacci heap.")
   ; Add any other dependencies your library needs
   )
  
+ ; fungi.sexp (src/sexp) is built only if both are installed
+ (depopts sexplib0 parsexp)
+
  ; Tags help people find your package
  (tags
   (topics "graph" "persistent" "functional" "networks")))

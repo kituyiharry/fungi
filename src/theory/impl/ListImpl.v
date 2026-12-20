@@ -15,6 +15,11 @@
 
     [NatAdjArc] converts between the two (AdjArc.v).
 
+    [NatUndirected] and [NatArcUndirected] are the undirected graphs over
+    both ([UGraph.Make]). [NatOrder] orders [nat] for [UGraph.MakeOrd], and
+    [NatOrdUndirected] is the undirected graph over adjacency sets that lists
+    each edge once from its smaller end.
+
     [ListVec] implements the vectors of Matrix.v. [NatMatrix] is the matrix
     over it, and [NatAdjMatrix], [NatArcMatrix] and [NatMatrices] are the
     conversions of both graphs to and from it (GraphMatrix.v).
@@ -39,11 +44,16 @@
     path, the length of a shortest one, and how many there are. [BoolPaths],
     [MinPaths] and [CountPaths] are their facts (Algebra.v).
 
+    [NatLabel] writes a [nat] as hexadecimal text, and reads back only what it
+    writes. [NatSerde] and [NatUndirectedSerde] write the adjacency-set graphs
+    as documents, and read them back (algo/serde/GraphSerde.v). [BoolLabel]
+    is the label of [bool] from [GraphSerde.FiniteLabel].
+
     [NatUGraph] and [NatArcUGraph] are their undirected graphs ([ugraph],
     GraphUndirected.v), with the same check. *)
 
 From Stdlib Require Import List PeanoNat Lia.
-From Stdlib Require ZArith.
+From Stdlib Require ZArith String HexString.
 Import ListNotations.
 
 From Fungi.spec  Require Import Graph GraphEquiv GraphUndirected.
@@ -53,6 +63,7 @@ From Fungi.transform Require    AdjArc GraphMatrix UndirectedMatrix.
 From Fungi.algo.acyclic Require FindCycle.
 From Fungi.algo.traverse Require Frontier Traversal.
 From Fungi.algo.laplacian Require GraphLaplacian.
+From Fungi.algo.serde Require GraphSerde.
 
 (** The vertices of the models below: [nat], with its boolean equality. The
     list implementations take any [EqSig]. *)
@@ -202,6 +213,20 @@ Module NatArcGraph := ArcGraph.Make NatEq.
     models are a [DirectedSig]. *)
 Module NatUndirected    := UGraph.Make NatGraph.
 Module NatArcUndirected := UGraph.Make NatArcGraph.
+
+(** The order on [nat], as [UGraph.MakeOrd] takes it, and the undirected
+    graph over adjacency sets that lists each edge from its smaller end (what
+    OCaml's [Ordgraph.Make_undirected] is). *)
+Module NatOrder <: LawfulOrderSig with Definition t := nat.
+  Definition t := nat.
+  Definition leb := Nat.leb.
+  Lemma leb_total : forall x y, leb x y = true \/ leb y x = true.
+  Proof. intros x y. unfold leb. rewrite !Nat.leb_le. lia. Qed.
+  Lemma leb_antisym : forall x y, leb x y = true -> leb y x = true -> x = y.
+  Proof. intros x y. unfold leb. rewrite !Nat.leb_le. lia. Qed.
+End NatOrder.
+
+Module NatOrdUndirected := UGraph.MakeOrd NatGraph NatOrder.
 
 (** The conversions between the two models, which commute with every
     operation. *)
@@ -393,6 +418,45 @@ End CountSemiring.
 Module BoolPaths  := Algebra.SemiringFacts BoolSemiring.
 Module MinPaths   := Algebra.SemiringFacts MinPlus.
 Module CountPaths := Algebra.SemiringFacts CountSemiring.
+
+(** *** Writing graphs out *)
+
+(** A [nat] as hexadecimal text, such as ["0x1f"]. It reads back only what it
+    writes: ["31"] and ["0x01f"] are not read. *)
+Module NatLabel <: GraphSerde.LawfulLabelSig.
+  Definition t : Type := nat.
+  Definition to_label (n : t) : String.string := HexString.of_nat n.
+  Definition of_label (s : String.string) : option t :=
+    let n := HexString.to_nat s in
+    if String.eqb (HexString.of_nat n) s then Some n else None.
+
+  Lemma of_to_label n : of_label (to_label n) = Some n.
+  Proof.
+    unfold of_label, to_label. rewrite HexString.to_nat_of_nat, String.eqb_refl. reflexivity.
+  Qed.
+End NatLabel.
+
+Module NatSerde           := GraphSerde.Laws NatLabel NatLabel NatGraph.
+Module NatUndirectedSerde := GraphSerde.UndirectedLaws NatLabel NatLabel NatUndirected.
+
+(** [bool] as a finite type, printed by hand, and its label from
+    [FiniteLabel]: the laws are checked by computation. For a printer from
+    QuickChick's [QCDerive Show], see test/rocq/theory/SerdeLabels.v. *)
+Module BoolFinite <: GraphSerde.LawfulFiniteSig.
+  Import String.StringSyntax.
+  Local Open Scope string_scope.
+  Definition t : Type := bool.
+  Definition show (b : t) : String.string := if b then "true" else "false".
+  Definition all : list t := [true; false].
+
+  Lemma all_spec : forall x, In x all.
+  Proof. intros []; cbn; tauto. Qed.
+
+  Lemma show_nodup : NoDup (map show all).
+  Proof. apply GraphSerde.strings_nodup. vm_compute. reflexivity. Qed.
+End BoolFinite.
+
+Module BoolLabel := GraphSerde.FiniteLabel BoolFinite.
 
 (** The two models agree: the same construction script builds equivalent
     graphs with each, by [gequiv_gc_run]. *)

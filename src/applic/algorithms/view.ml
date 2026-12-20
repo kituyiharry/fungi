@@ -110,7 +110,12 @@ module type Undirected_graph = sig
 end
 
 (** The view of the directed graph [G], with the order [O] on its
-    vertices. *)
+    vertices:
+
+    {[
+      module Arcs = Arcgraph.Make (String)
+      module B    = Traverse.Bfs (View.Of_directed (Arcs) (String))
+    ]} *)
 module Of_directed (G : Directed_graph) (O : Set.OrderedType with type t = G.elt)
     : S with type elt = G.elt and type 'w graph = 'w G.graph = struct
     include G
@@ -119,7 +124,12 @@ module Of_directed (G : Directed_graph) (O : Set.OrderedType with type t = G.elt
 end
 
 (** The view of the undirected graph [U], with the order [O] on its vertices.
-    The successors of a vertex are its neighbours. *)
+    The successors of a vertex are its neighbours:
+
+    {[
+      module Links = Ugraph.Make (Arcgraph.Make (String))
+      module C     = Acyclic.Make (View.Of_undirected (Links) (String))
+    ]} *)
 module Of_undirected (U : Undirected_graph) (O : Set.OrderedType with type t = U.elt)
     : S with type elt = U.elt and type 'w graph = 'w U.graph = struct
     type elt      = U.elt
@@ -133,6 +143,11 @@ end
 (** {1 For the algorithms} *)
 
 (** Sets of the vertices of [G], in its order. The algorithms keep the
-    vertices that they have seen in one. *)
+    vertices that they have seen in one:
+
+    {[
+      module Seen = View.Vertices (Net)
+      let s = Seen.of_list (Net.vertices_of g)
+    ]} *)
 module Vertices (G : S) : Set.S with type elt = G.elt =
     Set.Make (struct type t = G.elt let compare = G.compare end)

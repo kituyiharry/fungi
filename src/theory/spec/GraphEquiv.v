@@ -45,6 +45,18 @@ Section Equiv.
     intros [_ He] u v. rewrite !in_edges. apply He.
   Qed.
 
+  (** Equivalent graphs give a vertex the same successors, in possibly
+      different orders. No laws are needed: see [wequiv_succs] for the
+      permutation, in well-formed graphs. *)
+  Lemma gequiv_succs_in {G1 G2 : Type} `{GraphOps V G1} `{GraphOps V G2}
+        (g1 : G1) (g2 : G2) u v :
+    gequiv g1 g2 -> vertex g1 u -> In v (succs g1 u) <-> In v (succs g2 u).
+  Proof.
+    intros [Hv He] Hu. split; intro Hin.
+    - exact (proj2 (proj1 (He u v) (conj Hu Hin))).
+    - exact (proj2 (proj2 (He u v) (conj (proj1 (Hv u) Hu) Hin))).
+  Qed.
+
   (** [gequiv], and every edge has the same weight (or none) in both.
       Weights off the edges are not compared: [WeightedLaws] rules them out
       of well-formed graphs. *)
@@ -203,9 +215,9 @@ Section WeightedEquiv.
   Lemma wequiv_succs (g1 : G1) (g2 : G2) u :
     wf g1 -> wf g2 -> wequiv g1 g2 -> vertex g1 u -> Permutation (succs g1 u) (succs g2 u).
   Proof.
-    intros W1 W2 [[Hv He] _] Hu. pose proof (proj1 (Hv u) Hu) as Hu2.
+    intros W1 W2 [Hg _] Hu. pose proof (proj1 (proj1 Hg u) Hu) as Hu2.
     apply NoDup_Permutation; [apply succs_nodup; assumption | apply succs_nodup; assumption |].
-    intro x. specialize (He u x). unfold edge in He. tauto.
+    intro x. exact (gequiv_succs_in g1 g2 u x Hg Hu).
   Qed.
 
   Lemma wequiv_preds `{!PredOps V G1} `{!PredLaws V G1} `{!PredOps V G2} `{!PredLaws V G2}

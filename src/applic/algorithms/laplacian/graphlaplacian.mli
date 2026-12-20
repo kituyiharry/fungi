@@ -116,6 +116,8 @@ val msum_from :
     loop; [zero] if [n = 0]. *)
 val msum : 'a1 -> ('a1 -> 'a1 -> 'a1) -> int -> (int -> 'a1) -> 'a1
 
+(** The Laplacian of a matrix [Mat] with numbers [N], into vectors [Vec]. From
+    OCaml, use [Laplacian.Make], which is this with [Array] and [Matrix]. *)
 module Make :
  functor (Vec:VecSig) ->
  functor (Mat:MatSig) ->

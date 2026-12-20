@@ -1,0 +1,10 @@
+; fungi.sexp: labels for Serde from [@@deriving sexp] (ppx_sexp_conv), so that a
+; type of your own can be written out and read back without writing either. A
+; library of its own, so that fungi itself needs neither sexplib0 nor parsexp:
+; it is built only if both are installed.
+
+(library
+ (name fungi_sexp)
+ (public_name fungi.sexp)
+ (optional)
+ (libraries fungi sexplib0 parsexp))

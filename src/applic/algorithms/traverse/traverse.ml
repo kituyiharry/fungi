@@ -41,6 +41,15 @@ module type S = sig
     val order : 'w graph -> elt list -> elt list
 end
 
+(** A traversal of the graph [G], in the order of the frontier [F]:
+
+    {[
+      module Net = Ordgraph.Make_ord (String)
+      module T   = Traverse.Make (Traverse.Queue) (Net)   (* breadth-first *)
+
+      let g = Net.(empty |> add_vertex "a" |> add_vertex "b" |> add_weight 3 "a" "b")
+      let o = T.order g ["a"]   (* ["a"; "b"] *)
+    ]} *)
 module Make (F : Frontier) (G : View.S) = struct
     type elt      = G.elt
     type 'w graph = 'w G.graph
@@ -54,5 +63,18 @@ module Make (F : Frontier) (G : View.S) = struct
     let order      = T.order
 end
 
+(** Breadth-first: [Make (Fifo)]. Nearest vertices first:
+
+    {[
+      module B = Traverse.Bfs (Ordgraph.Make_ord (String))
+      let o = B.order g ["a"]
+    ]} *)
 module Bfs (G : View.S) = Make (Fifo) (G) (* use Queue if needed *)
+
+(** Depth-first: [Make (Lifo)]. As far as it can go, then back:
+
+    {[
+      module D = Traverse.Dfs (Ordgraph.Make_ord (String))
+      let v = D.visits g ["a"]   (* [(None, "a"); (Some "a", "b")] *)
+    ]} *)
 module Dfs (G : View.S) = Make (Lifo) (G) (* use Stack if needed *)

@@ -1,7 +1,7 @@
 (** The verified graph, from a vertex order alone.
 
     These are the graphs to use from OCaml. They are {!Adjgraph.Make} and
-    {!Ugraph.Make}, extracted from Rocq models whose operations are proved
+    {!Ugraph.MakeOrd}, extracted from Rocq models whose operations are proved
     correct, made safe in two ways:
 
     - The type [graph] is abstract, and only operations that keep a graph well
@@ -110,6 +110,20 @@ end
     vertices first, for example to lower case. *)
 module Make_ord (O : Set.OrderedType) : S with type elt = O.t
 
+(** The order of [O] as {!Ugraph.MakeOrd} takes it: [leb u v] is
+    [O.compare u v <= 0]. The proofs assume that [leb] is total, and that
+    [leb u v] and [leb v u] only for [u = v]: that is, of [O.compare], what
+    {!Make_ord} assumes:
+
+    {[
+      (* what Make_undirected (String) is *)
+      module Roads = Ugraph.MakeOrd (Ordgraph.Make_ord (String)) (Ordgraph.Leb (String))
+    ]} *)
+module Leb (O : Set.OrderedType) : sig
+    type t = O.t
+    val leb : t -> t -> bool
+end
+
 (** The undirected counterpart of {!Make_ord}:
 
     {[
@@ -119,11 +133,12 @@ module Make_ord (O : Set.OrderedType) : S with type elt = O.t
       let w = G.weight_of g "b" "a"  (* Some 3 *)
     ]}
 
-    See {!Ugraph.Make} for its operations, and {!Make_ord} for what the
+    See {!Ugraph.MakeOrd} for its operations, and {!Make_ord} for what the
     proofs assume of [O.compare]. Its [to_directed] gives a graph of
-    [Make_ord (O)]. *)
+    [Make_ord (O)]. [edges_of] lists each edge once, from its smaller end by
+    [O.compare], in one pass. *)
 module Make_undirected (O : Set.OrderedType) : sig
-    include module type of struct include Ugraph.Make (Make_ord (O)) end
+    include module type of struct include Ugraph.MakeOrd (Make_ord (O)) (Leb (O)) end
 
     (** {1 The view}
 

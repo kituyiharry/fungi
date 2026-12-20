@@ -2,6 +2,8 @@
 
     - [EqSig]: a type with a boolean equality. [ArcGraph.Make] takes one, and
       [ListImpl]'s lists are built on one.
+    - [OrderSig]: a total order, as a boolean [leb]. [UGraph.MakeOrd] takes
+      one, to list each edge of an undirected graph once.
     - [SetSig] and [MapSig]: finite sets and maps. [AdjGraph.Make] takes one of
       each, and the algorithms take a set to mark the vertices they have seen.
 
@@ -26,6 +28,7 @@
     one, and [SetFacts], what follows from the laws of [SetSig]. *)
 
 From Stdlib Require Import List Bool Setoid.
+From Stdlib Require Orders.
 Import ListNotations.
 
 (** ** Equality *)
@@ -49,6 +52,24 @@ Definition dec_of_eqb {A : Type} (eqb : A -> A -> bool)
   | true  => fun H => left (proj1 (spec x y) H)
   | false => fun H => right (fun E => diff_false_true (eq_trans (eq_sym H) (proj2 (spec x y) E)))
   end eq_refl.
+
+(** ** Order *)
+
+(** A total order on the vertices, as a boolean [leb] (less or equal):
+    what [UGraph.MakeOrd] needs to list each undirected edge once, from its
+    smaller end. [leb] and its law [leb_total] are the standard library's
+    [Orders.TotalLeBool']. [OrderLaws] adds that [leb] both ways means equal,
+    which [leb_total] alone does not say.
+
+    From OCaml's [compare], [leb u v] is [compare u v <= 0]: see
+    [Ordgraph.Leb]. *)
+Module Type OrderSig := Orders.LeBool'.
+
+Module Type OrderLaws (Import O : Orders.LeBool').
+  Axiom leb_antisym : forall x y, (x <=? y) = true -> (y <=? x) = true -> x = y.
+End OrderLaws.
+
+Module Type LawfulOrderSig := Orders.TotalLeBool' <+ OrderLaws.
 
 (** ** Sets and maps *)
 

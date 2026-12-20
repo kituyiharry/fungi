@@ -64,7 +64,13 @@
 
     Use {!Ordgraph.Make_ord} for [Adj], or {!Adjgraph.Make} to choose the set
     and the map. They need not use the same equality function, but must agree on
-    which vertices are equal. *)
+    which vertices are equal:
+
+    {[
+      module Conv = Convert.Make (Ordgraph.Make_ord (String)) (Arcgraph.Make (String))
+      let arcs = Conv.adj_to_arc g
+      let back = Conv.arc_to_adj arcs
+    ]} *)
 module Make
     (Adj : Adjarc.DirectedSig)
     (Arc : Adjarc.DirectedSig with type elt = Adj.elt) : sig
@@ -80,7 +86,13 @@ module Make
     val arc_to_adj : 'w Arc.graph -> 'w Adj.graph
 end
 
-(** The conversions between [G], a graph of either kind, and its {!Matrix}. *)
+(** The conversions between [G], a graph of either kind, and its {!Matrix}:
+
+    {[
+      module Conv = Convert.Make_matrix (Ordgraph.Make_ord (String))
+      let m    = Conv.to_matrix g     (* index i is the ith of vertices_of g *)
+      let back = Conv.of_matrix m
+    ]} *)
 module Make_matrix (G : Adjarc.DirectedSig) : sig
 
     (** [to_matrix g]: the matrix of [g]. Its indexes follow [G.vertices_of g]. It

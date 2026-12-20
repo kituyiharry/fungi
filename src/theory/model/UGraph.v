@@ -5,6 +5,11 @@
     - [Make (AdjGraph.Make S M)]: adjacency sets;
     - [Make (ArcGraph.Make K)]: arc lists, the reference model.
 
+    [MakeOrd (G) (O)] is the same, with an order on the vertices: it lists
+    each edge once in one pass over the arcs, where [Make], with only
+    equality, removes the vertices from a copy as it goes. [Ordgraph]'s
+    undirected graph is [MakeOrd]. Both share [Core], all but the edges.
+
     The undirected edge [u - v] is stored as the two arcs [u -> v] and
     [v -> u], which every operation adds and removes together. So the graph
     takes the space of a directed one with both arcs, and adding or removing
@@ -19,6 +24,7 @@ From Stdlib Require Import List Bool Setoid.
 Import ListNotations.
 From Fungi.spec Require Import Graph GraphCons GraphWeight GraphUndirected.
 From Fungi.model Require Export Directed.
+From Fungi.model Require Import Sigs.
 
 (** ** The interface *)
 
@@ -123,16 +129,24 @@ Module Type UndirectedSig.
     In (u, v, w) (wedges_of g) <-> In (u, v) (edges_of g) /\ weight_of g u v = Some w.
 End UndirectedSig.
 
-(** The spec's read-only classes, at the operations of [U]: [vertices] is
-    [U.vertices_of], [succs] is [U.neighbours_of], and [weight] is
-    [U.weight_of]. As [DirectedInstances] (Directed.v): in a module that is not
-    extracted, [Module UI := UndirectedInstances U. Import UI.] makes them
-    available there, and not to those who import it. *)
+(** The spec's classes, at the operations of [U]: [vertices] is
+    [U.vertices_of], [succs] is [U.neighbours_of], [weight] is [U.weight_of],
+    and the constructions are [U]'s. As [DirectedInstances] (Directed.v): in a
+    module that is not extracted, [Module UI := UndirectedInstances U. Import
+    UI.] makes them available there, and not to those who import it.
+
+    There are no law instances: [U.add_edge] adds the edge both ways, which
+    the directed laws of [GraphConsLaws] do not allow. UndirectedBuild.v has
+    what the constructions do instead. *)
 Module UndirectedInstances (U : UndirectedSig).
   #[export] Hint Extern 0 (GraphOps _ (U.graph ?W)) =>
     exact (@Build_GraphOps U.elt (U.graph W) (@U.vertices_of W) (@U.neighbours_of W))
     : typeclass_instances.
   #[export] Hint Extern 0 (Weighted _ _ (U.graph ?W)) => exact (@U.weight_of W) : typeclass_instances.
+  #[export] Hint Extern 0 (GraphCons _ (U.graph ?W)) =>
+    exact (@Build_GraphCons U.elt (U.graph W) (@U.empty W) (@U.add_vertex W) (@U.add_edge W))
+    : typeclass_instances.
+  #[export] Hint Extern 0 (WeightedCons _ _ (U.graph ?W)) => exact (@U.add_weight W) : typeclass_instances.
 End UndirectedInstances.
 
 (** The undirected graph over [G], which can also be read as a [G.graph]. *)
@@ -152,31 +166,9 @@ End UndirectedOf.
 
 (** ** The construction *)
 
-(** The undirected graph over the directed graph [G]. Build one from [empty]
-    with [add_vertex], [add_edge], [add_weight], [remove_vertex] and
-    [remove_edge].
-
-    An edge has no direction: [add_edge u v] and [add_edge v u] do the same,
-    and so do [remove_edge u v] and [remove_edge v u]. Inside, each edge is
-    kept as two arcs, so adding or removing one costs twice what it does in
-    [G].
-
-    The type [graph] is abstract, so a directed graph is never mistaken for
-    an undirected one; [to_directed] goes the other way.
-
-    Usage, from OCaml:
-[[
-      (* the usual way: over adjacency sets, from one order *)
-      module Roads = Ordgraph.Make_undirected (String)
-
-      (* over another directed graph *)
-      module Arc_roads = Ugraph.Make (Arcgraph.Make (String))
-
-      let r = Roads.(empty |> add_vertex "a" |> add_vertex "b" |> add_weight 3 "a" "b")
-      let w = Roads.weight_of r "b" "a"  (* Some 3 *)
-]]
-*)
-Module Make (G : DirectedSig) : UndirectedOf G.
+(** What [Make] and [MakeOrd] share: everything but [edges_of] and
+    [wedges_of]. Use those, not this. *)
+Module Core (G : DirectedSig).
 
   (* The spec's instances for [G]. As hints, they leave nothing behind in the
      extracted code. They are [DirectedInstances G] (Directed.v), written out
@@ -293,20 +285,13 @@ Module Make (G : DirectedSig) : UndirectedOf G.
       | u :: vs => map (fun v => (u, v)) (G.succs_of d u) ++ edges_from vs (G.remove_vertex u d)
       end.
 
-    (** The edges, each once and in one direction only: the edge between [u] and
-        [v] is listed as [(u, v)] or as [(v, u)], from whichever comes first
-        in [vertices_of]. To list each edge once, it removes the vertices one
-        by one from a copy as it goes, so it costs more than [G] listing its
-        arcs. *)
-    Definition edges_of g : list (G.elt * G.elt) := edges_from (vertices_of g) (proj1_sig g).
-
-    (** The weighted edges [((u, v), w)], in the order of [edges_of]. Edges
-        without a weight are left out. *)
-    Definition wedges_of g : list (G.elt * G.elt * W) :=
+    (* [weighted g es]: the edges [es] with their weights in [g]; those
+       without one are left out *)
+    Definition weighted g (es : list (G.elt * G.elt)) : list (G.elt * G.elt * W) :=
       flat_map (fun e => match weight_of g (fst e) (snd e) with
                          | Some w => [(e, w)]
                          | None   => []
-                         end) (edges_of g).
+                         end) es.
 
     (** The same graph as a directed one, with both arcs of every edge. It costs
         nothing. Use it to read the graph with functions on [G], not to change
@@ -460,23 +445,27 @@ Module Make (G : DirectedSig) : UndirectedOf G.
       cbn. rewrite IH. reflexivity.
     Qed.
 
-    Lemma edges_of_uedges g : edges_of g = uedges (proj1_sig g).
+    Lemma all_edges_uedges g : edges_from (vertices_of g) (proj1_sig g) = uedges (proj1_sig g).
     Proof. apply edges_from_uedges. Qed.
 
-    Lemma edges_of_spec g u v :
-      has_edge g u v = true <-> In (u, v) (edges_of g) \/ In (v, u) (edges_of g).
-    Proof. rewrite he_iff, edges_of_uedges. exact (in_uedges _ u v (good_wf g) (good_sym g)). Qed.
+    Lemma edges_from_spec g u v :
+      has_edge g u v = true <->
+      In (u, v) (edges_from (vertices_of g) (proj1_sig g)) \/
+      In (v, u) (edges_from (vertices_of g) (proj1_sig g)).
+    Proof. rewrite he_iff, all_edges_uedges. exact (in_uedges _ u v (good_wf g) (good_sym g)). Qed.
 
-    Lemma edges_of_once g u v : In (u, v) (edges_of g) -> In (v, u) (edges_of g) -> u = v.
-    Proof. rewrite edges_of_uedges. exact (uedges_once _ u v (good_wf g) (good_sym g)). Qed.
+    Lemma edges_from_once g u v :
+      In (u, v) (edges_from (vertices_of g) (proj1_sig g)) ->
+      In (v, u) (edges_from (vertices_of g) (proj1_sig g)) -> u = v.
+    Proof. rewrite all_edges_uedges. exact (uedges_once _ u v (good_wf g) (good_sym g)). Qed.
 
-    Lemma edges_of_nodup g : NoDup (edges_of g).
-    Proof. rewrite edges_of_uedges. exact (uedges_nodup _ (good_wf g) (good_sym g)). Qed.
+    Lemma edges_from_nodup g : NoDup (edges_from (vertices_of g) (proj1_sig g)).
+    Proof. rewrite all_edges_uedges. exact (uedges_nodup _ (good_wf g) (good_sym g)). Qed.
 
-    Lemma wedges_of_spec g u v w :
-      In (u, v, w) (wedges_of g) <-> In (u, v) (edges_of g) /\ weight_of g u v = Some w.
+    Lemma in_weighted g es u v w :
+      In (u, v, w) (weighted g es) <-> In (u, v) es /\ weight_of g u v = Some w.
     Proof.
-      unfold wedges_of. rewrite in_flat_map. split.
+      unfold weighted. rewrite in_flat_map. split.
       - intros [[a b] [Hin Hw]]. cbn [fst snd] in Hw.
         destruct (weight_of g a b) as [w'|] eqn:E; [| contradiction].
         destruct Hw as [Hw | []]. injection Hw as -> -> ->. split; assumption.
@@ -496,4 +485,139 @@ Module Make (G : DirectedSig) : UndirectedOf G.
     Lemma to_directed_weight g u v : G.weight_of (to_directed g) u v = weight_of g u v.
     Proof. reflexivity. Qed.
   End Ops.
+End Core.
+
+(** The undirected graph over the directed graph [G]. Build one from [empty]
+    with [add_vertex], [add_edge], [add_weight], [remove_vertex] and
+    [remove_edge].
+
+    An edge has no direction: [add_edge u v] and [add_edge v u] do the same,
+    and so do [remove_edge u v] and [remove_edge v u]. Inside, each edge is
+    kept as two arcs, so adding or removing one costs twice what it does in
+    [G].
+
+    The type [graph] is abstract, so a directed graph is never mistaken for
+    an undirected one; [to_directed] goes the other way.
+
+    Usage, from OCaml:
+[[
+      (* the usual way: over adjacency sets, from one order *)
+      module Roads = Ordgraph.Make_undirected (String)
+
+      (* over another directed graph *)
+      module Arc_roads = Ugraph.Make (Arcgraph.Make (String))
+
+      let r = Roads.(empty |> add_vertex "a" |> add_vertex "b" |> add_weight 3 "a" "b")
+      let w = Roads.weight_of r "b" "a"  (* Some 3 *)
+]]
+*)
+Module Make (G : DirectedSig) : UndirectedOf G.
+  Include Core G.
+
+  Section Edges.
+    Context {W : Type}.
+    Implicit Types (g : graph W) (u v : G.elt) (w : W).
+
+    (** The edges, each once and in one direction only: the edge between [u] and
+        [v] is listed as [(u, v)] or as [(v, u)], from whichever comes first
+        in [vertices_of]. To list each edge once, it removes the vertices one
+        by one from a copy as it goes, so it costs more than [G] listing its
+        arcs: see [MakeOrd] for one pass. *)
+    Definition edges_of g : list (G.elt * G.elt) := edges_from (vertices_of g) (proj1_sig g).
+
+    (** The weighted edges [((u, v), w)], in the order of [edges_of]. Edges
+        without a weight are left out. *)
+    Definition wedges_of g : list (G.elt * G.elt * W) := weighted g (edges_of g).
+
+    Lemma edges_of_spec g u v :
+      has_edge g u v = true <-> In (u, v) (edges_of g) \/ In (v, u) (edges_of g).
+    Proof. exact (edges_from_spec g u v). Qed.
+
+    Lemma edges_of_once g u v : In (u, v) (edges_of g) -> In (v, u) (edges_of g) -> u = v.
+    Proof. exact (edges_from_once g u v). Qed.
+
+    Lemma edges_of_nodup g : NoDup (edges_of g).
+    Proof. exact (edges_from_nodup g). Qed.
+
+    Lemma wedges_of_spec g u v w :
+      In (u, v, w) (wedges_of g) <-> In (u, v) (edges_of g) /\ weight_of g u v = Some w.
+    Proof. exact (in_weighted g (edges_of g) u v w). Qed.
+  End Edges.
 End Make.
+
+(** The undirected graph over [G], as [Make], with the vertices ordered by
+    [O]: [edges_of] lists each edge once, from its smaller end, in one pass
+    over the arcs. Usage, from OCaml:
+[[
+      (* what Ordgraph.Make_undirected (String) is *)
+      module Roads = Ugraph.MakeOrd (Ordgraph.Make_ord (String)) (Ordgraph.Leb (String))
+]]
+*)
+Module MakeOrd (G : DirectedSig) (O : LawfulOrderSig with Definition t := G.elt) : UndirectedOf G.
+  Include Core G.
+
+  Section Edges.
+    Context {W : Type}.
+    Implicit Types (g : graph W) (u v : G.elt) (w : W).
+
+    (* the edges that [edges_of] lists from [u]: to its neighbours from [u] up *)
+    Definition edges_at g u : list (G.elt * G.elt) :=
+      map (fun v => (u, v)) (filter (O.leb u) (neighbours_of g u)).
+
+    (** The edges, each once and in one direction only: the edge between [u] and
+        [v] is listed as [(u, v)] if [O.leb u v], and as [(v, u)] if not, in
+        the order of [vertices_of] and then of [neighbours_of]. *)
+    Definition edges_of g : list (G.elt * G.elt) := flat_map (edges_at g) (vertices_of g).
+
+    (** The weighted edges [((u, v), w)], in the order of [edges_of]. Edges
+        without a weight are left out. *)
+    Definition wedges_of g : list (G.elt * G.elt * W) := weighted g (edges_of g).
+
+    Lemma in_edges g u v : In (u, v) (edges_of g) <-> has_edge g u v = true /\ O.leb u v = true.
+    Proof.
+      unfold edges_of, edges_at. rewrite in_flat_map. split.
+      - intros [x [_ Hin]]. apply in_map_iff in Hin as [y [E Hy]]. inversion E; subst.
+        apply filter_In in Hy as [Hy Hl]. split; [apply neighbours_of_spec, Hy | exact Hl].
+      - intros [He Hl]. exists u. split.
+        + apply vertices_of_spec. exact (proj1 (has_edge_vertex g u v He)).
+        + apply in_map_iff. exists v. split; [reflexivity |].
+          apply filter_In. split; [apply neighbours_of_spec, He | exact Hl].
+    Qed.
+
+    Lemma edges_of_spec g u v :
+      has_edge g u v = true <-> In (u, v) (edges_of g) \/ In (v, u) (edges_of g).
+    Proof.
+      rewrite !in_edges. split.
+      - intro He. destruct (O.leb_total u v) as [L | L]; [left | right]; (split; [| exact L]).
+        + exact He.
+        + rewrite has_edge_sym. exact He.
+      - intros [[He _] | [He _]]; [exact He | rewrite has_edge_sym; exact He].
+    Qed.
+
+    Lemma edges_of_once g u v : In (u, v) (edges_of g) -> In (v, u) (edges_of g) -> u = v.
+    Proof. rewrite !in_edges. intros [_ L1] [_ L2]. exact (O.leb_antisym u v L1 L2). Qed.
+
+    Lemma pairs_nodup (x : G.elt) (l : list G.elt) : NoDup l -> NoDup (map (fun v => (x, v)) l).
+    Proof.
+      induction 1 as [| y l Hy _ IH]; cbn; constructor; [| exact IH].
+      intro Hin. apply in_map_iff in Hin as [z [E Hz]]. inversion E; subst. contradiction.
+    Qed.
+
+    Lemma edges_of_nodup g : NoDup (edges_of g).
+    Proof.
+      unfold edges_of. pose proof (vertices_of_nodup g) as N.
+      induction (vertices_of g) as [| x vs IH]; cbn; [constructor |].
+      inversion N as [| ? ? Hx Nvs]; subst.
+      apply NoDup_app; [| exact (IH Nvs) |].
+      - apply pairs_nodup, NoDup_filter, neighbours_of_nodup.
+      - intros [a b] H1 H2. unfold edges_at in H1.
+        apply in_map_iff in H1 as [? [E _]]. inversion E; subst.
+        apply in_flat_map in H2 as [y [Hy H2]]. unfold edges_at in H2.
+        apply in_map_iff in H2 as [? [E' _]]. inversion E'; subst. contradiction.
+    Qed.
+
+    Lemma wedges_of_spec g u v w :
+      In (u, v, w) (wedges_of g) <-> In (u, v) (edges_of g) /\ weight_of g u v = Some w.
+    Proof. exact (in_weighted g (edges_of g) u v w). Qed.
+  End Edges.
+End MakeOrd.

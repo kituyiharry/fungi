@@ -8,7 +8,8 @@
 ; from OCaml: acyclic/ has findcycle, extracted, and Acyclic; traverse/ has
 ; traversal, extracted, and Traverse. They read a graph through View
 ; (algorithms/view.ml). laplacian/ has graphlaplacian, extracted, and Laplacian,
-; which read a Matrix instead.
+; which read a Matrix instead. serde/ has graphserde, extracted, Dot, the DOT
+; text, and Serde, which writes graphs out and reads them back.
 ;
 ; include_subdirs unqualified keeps all of them top-level modules of the library
 ; (Fungi.Heap, not Fungi.Structures.Heap).
@@ -27,6 +28,6 @@
   (name fungi)
   (public_name fungi)
   (modules treeset graph adjgraph arcgraph ugraph adjarc graphmatrix findcycle
-   traversal graphlaplacian view ordgraph matrix convert acyclic traverse
-   laplacian heap axiom unionfind)
+   traversal graphlaplacian graphserde view ordgraph matrix convert acyclic traverse
+   laplacian dot serde heap axiom unionfind)
   (instrumentation (backend bisect_ppx)))

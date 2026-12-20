@@ -157,6 +157,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shortest distances from a queue, the order of a recursive depth-first search
   from a stack, and the same orders as `Graph.bfs` and `Graph.dfs`, except that
   `Graph.bfs` visits its start vertex again when an edge leads back to it.
+- **`Serde`: writing graphs out and reading them back**
+  (`src/theory/algo/serde/`, `src/applic/algorithms/serde/`, `src/sexp/`).
+  A graph is written as a document, the statements of a DOT file, which a
+  format prints. `Serde.Make (V) (W) (G)` and `Serde.Make_undirected` give
+  `to_doc`, `of_doc`, `to_dot`, `of_dot`, and `write` and `read` for any
+  `Serde.FORMAT`. `V` and `W` are labels (`Serde.LABEL`), which write a vertex
+  or a weight as text and read it back: `Serde` has `Int`, `Float` (the
+  fewest digits that read back exactly), `String`, `Bool`, `Unit` and
+  `Of_string`, and the optional library `fungi.sexp` (needs sexplib0 and
+  parsexp) has `Fungi_sexp.Label` for types with `[@@deriving sexp]`. The
+  documents are extracted from `GraphSerde.Make` and `MakeUndirected`, and
+  proved: for labels that read back what they write, reading the document of
+  a graph gives a graph `wequiv` to it (`of_to_doc`), and any document that
+  reads gives a well-formed graph (`of_doc_inv`). `Dot` prints DOT and parses
+  it by hand: chains, subgraphs, `node` and `edge` defaults, ports, quoted
+  strings with `+`, HTML strings and comments, with the line and column of an
+  error. `test/graph/serde_tests.ml` checks fixed output and inputs, and that
+  random documents and random graphs, of each kind and representation, read
+  back, and `bench/` has workloads for writing and reading each kind.
+  `GraphSerde.FiniteLabel` makes a lawful label for a type with finitely
+  many values from a printer and the list of the values, with laws that are
+  checked by computation (`strings_nodup`). The printer can be QuickChick's
+  `QCDerive Show`, which derives no parser: `test/rocq/theory/SerdeLabels.v`
+  derives one for colours and writes a graph of them out and back. `ListImpl` has `NatLabel` (hexadecimal) and `NatSerde`, and
+  `Examples.v` writes the weighted diamond out and reads it back. Extraction
+  now maps Rocq strings to OCaml's (`ExtrOcamlNativeString`).
+- **`UndirectedBuild`** (`src/theory/transform/UndirectedBuild.v`): building
+  an undirected graph from its vertices and edges with `Convert.build`, and
+  `build_spec`, which says when the result is `wequiv` to a graph. The
+  undirected matrix conversion and the undirected serde both use it, instead
+  of the matrix proving it for itself.
+- **`Ugraph.MakeOrd`: undirected graphs with ordered vertices**
+  (`src/theory/model/UGraph.v`). The same as `Ugraph.Make`, with an order
+  on the vertices (`LawfulOrderSig` in `Sigs.v`: the standard library's
+  `Orders.TotalLeBool'` and `leb_antisym`), which `edges_of` uses to list
+  each edge once from its smaller end in one pass over the arcs. `Make`
+  removes the vertices from a copy as it goes, which costs more.
+  `Ordgraph.Make_undirected` is now `MakeOrd`, with `Ordgraph.Leb` turning
+  `compare` into the order. Both functors share `UGraph.Core`, everything but
+  the edges, and prove the same interface, so nothing else changes.
+  `ListImpl` has `NatOrder` and `NatOrdUndirected`, `ugraph_tests` checks
+  `MakeOrd` against the naive model, and `bench/` compares the two
+  (`uadj/edges_of`, `uadj/edges_of-unordered`).
+- `GraphEquiv.gequiv_succs_in`: equivalent graphs give a vertex the same
+  successors, with no laws needed. `wequiv_succs` and the Laplacian use it;
+  the Laplacian's own `succs_wequiv` is gone.
 - **Monoids and semirings** (`Sigs.v`, `src/theory/model/Algebra.v`).
   `MonoidSig` and `SemiringSig`, each with its laws as separate interfaces
   (`MonoidLaws`, `CommLaws`, `SemiringLaws`, `GroupLaws`), combined as

@@ -15,6 +15,7 @@
     carry (mostly [wf]). *)
 
 From Stdlib Require Import List ZArith.
+From Stdlib Require String.
 Import ListNotations.
 From Fungi.spec  Require Import Graph GraphCons GraphWeight GraphEquiv GraphUndirected.
 From Fungi.model Require ArcGraph Matrix.
@@ -381,6 +382,68 @@ Section Laplacian.
         (* 3 *) [ 0;  0; -1;  1]]%Z.
   Proof. split; vm_compute; reflexivity. Qed.
 End Laplacian.
+
+(** ** Writing a graph out
+
+    [NatSerde] (algo/serde/GraphSerde.v) writes a graph as the statements of a
+    DOT file, with the vertices and weights in hexadecimal ([NatLabel]): first
+    each vertex, then each edge, its weight as its [label]. *)
+
+Definition ndiamond : NatGraph.graph nat := gc_weight 12 1 2 (gc_run diamond).
+
+Section Serde.
+  Import GraphSerde String.StringSyntax.
+  Local Open Scope string_scope.
+
+  Definition ndiamond_doc : doc :=
+    NatSerde.to_doc "diamond" [] (fun _ => []) (fun _ _ _ => []) ndiamond.
+
+  (**
+<<
+      digraph "diamond" {
+        "0x2"; "0x1"; "0x4"; "0x3";
+        "0x2" -> "0x4";
+        "0x1" -> "0x3";
+        "0x1" -> "0x2" [label="0xc"];
+        "0x3" -> "0x4";
+      }
+>>
+*)
+  Example ndiamond_written :
+    doc_stmts ndiamond_doc =
+      [Node "0x2" []; Node "0x1" []; Node "0x4" []; Node "0x3" [];
+       Link "0x2" "0x4" [];
+       Link "0x1" "0x3" []; Link "0x1" "0x2" [("label", "0xc")];
+       Link "0x3" "0x4" []].
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** Reading it back gives the same graph: the same vertices, edges and
+      weights, though the list sets of [NatGraph] put the vertices in another
+      order. *)
+  Example ndiamond_read :
+    match NatSerde.of_doc ndiamond_doc with
+    | Ok g  => NatGraph.vertices_of g = [4; 3; 2; 1] /\
+               NatGraph.succs_of g 1 = [2; 3] /\ NatGraph.weight_of g 1 2 = Some 12
+    | Err _ => False
+    end.
+  Proof. vm_compute. auto. Qed.
+
+  (** A label that [NatLabel] did not write is not read. *)
+  Example bad_vertex :
+    NatSerde.of_doc {| doc_kind := View.OneWay; doc_name := ""; doc_attrs := [];
+                       doc_stmts := [Node "0x1" []; Link "0x1" "two" []] |} =
+    Err (BadVertex "two").
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** An undirected document gives a directed graph each edge both ways. *)
+  Example both_ways :
+    match NatSerde.of_doc {| doc_kind := View.TwoWay; doc_name := ""; doc_attrs := [];
+                             doc_stmts := [Link "0x1" "0x2" [("label", "0x5")]] |} with
+    | Ok g  => NatGraph.weight_of g 1 2 = Some 5 /\ NatGraph.weight_of g 2 1 = Some 5
+    | Err _ => False
+    end.
+  Proof. vm_compute. auto. Qed.
+End Serde.
 
 (** ** Paths in a semiring
 

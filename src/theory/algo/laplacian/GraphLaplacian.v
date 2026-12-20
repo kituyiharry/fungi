@@ -189,14 +189,6 @@ Module Laws (Vec : VecSig) (Mat : MatSig) (N : LawfulNumSig).
             `{GraphOps V G1} `{Weighted V N.t G1} `{GraphOps V G2} `{Weighted V N.t G2}.
     Implicit Types (u v : V).
 
-    Lemma succs_wequiv (g1 : G1) (g2 : G2) u v :
-      wequiv g1 g2 -> vertex g1 u -> In v (succs g1 u) <-> In v (succs g2 u).
-    Proof.
-      intros [[Hv He] _] Hu. split; intro Hin.
-      - exact (proj2 (proj1 (He u v) (conj Hu Hin))).
-      - exact (proj2 (proj2 (He u v) (conj (proj1 (Hv u) Hu) Hin))).
-    Qed.
-
     Lemma edge_value_wequiv (g1 : G1) (g2 : G2) u v :
       wequiv g1 g2 -> vertex g1 u -> In v (succs g1 u) -> edge_value g1 u v = edge_value g2 u v.
     Proof. intros [_ Hw] Hu Hin. unfold edge_value. rewrite (Hw u v (conj Hu Hin)). reflexivity. Qed.
@@ -206,8 +198,8 @@ Module Laws (Vec : VecSig) (Mat : MatSig) (N : LawfulNumSig).
       intros He Hu. unfold adj.
       destruct (in_dec dec_eq v (succs g1 u)) as [I1 | I1], (in_dec dec_eq v (succs g2 u)) as [I2 | I2].
       - exact (edge_value_wequiv g1 g2 u v He Hu I1).
-      - exfalso. apply I2, (succs_wequiv g1 g2 u v He Hu), I1.
-      - exfalso. apply I1, (succs_wequiv g1 g2 u v He Hu), I2.
+      - exfalso. apply I2, (gequiv_succs_in g1 g2 u v (proj1 He) Hu), I1.
+      - exfalso. apply I1, (gequiv_succs_in g1 g2 u v (proj1 He) Hu), I2.
       - reflexivity.
     Qed.
 
@@ -220,7 +212,7 @@ Module Laws (Vec : VecSig) (Mat : MatSig) (N : LawfulNumSig).
       rewrite (map_ext_in _ (edge_value g2 u) (succs g1 u)
                  (fun v Hin => edge_value_wequiv g1 g2 u v He Hu Hin)).
       apply sum_list_perm, Permutation_map, NoDup_Permutation; [exact N1 | exact N2 |].
-      intro v. exact (succs_wequiv g1 g2 u v He Hu).
+      intro v. exact (gequiv_succs_in g1 g2 u v (proj1 He) Hu).
     Qed.
 
     (** Two graphs with the same vertices, edges and weights have the same
@@ -348,7 +340,7 @@ End DirectedLaws.
 Module UndirectedLaws (Vec : VecSig) (Mat : MatSig) (N : LawfulNumSig) (U : UGraph.UndirectedSig).
   Module L  := Laws Vec Mat N.
   Module UM := UndirectedMatrix.Laws Mat U.
-  Import L.MatView UM.UI.
+  Import L.MatView UM.UB.UI.
 
   Section Laws.
     Context {dec : DecEq U.elt}.

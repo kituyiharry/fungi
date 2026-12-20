@@ -23,7 +23,8 @@ Two passes:
            or with [Include]; a functor that is never instantiated is
            reported as unchecked. A module sealed by a signature
            ([Module M : SIG], e.g. UGraph.Make) hides what SIG doesn't
-           name, so that can't be asked about by name: it is counted as
+           name, also of a functor it includes (UGraph.Core), so that
+           can't be asked about by name: it is counted as
            hidden. Its assumptions still show in the public declarations
            that use it, and it is reported as unchecked if none does.
 
@@ -472,6 +473,13 @@ def assumption_queries(all_stats):
                 if mod not in instances[f]:
                     instances[f].append(mod)
                     changed = True
+    # A functor included ([Include F X], path "") in a sealed one is sealed
+    # too: in its instances, only the names of that signature are visible.
+    sealed = {m: sig for st in all_stats for m, sig in st.sealed.items()}
+    inherited = defaultdict(set)   # functor -> signatures that seal it
+    for f, outer, path in applied:
+        if not path and outer in sealed:
+            inherited[f].add(sealed[outer])
     public = defaultdict(set)      # signature -> the names in it
     for st in all_stats:
         for d in st.decls:
@@ -488,7 +496,8 @@ def assumption_queries(all_stats):
             if not checkable(d):
                 continue
             scope = d.functor or d.qualname.rpartition(".")[0]
-            if scope in st.sealed and d.name not in public[st.sealed[scope]]:
+            seals = ({st.sealed[scope]} if scope in st.sealed else set()) | inherited.get(d.functor, set())
+            if any(d.name not in public[sig] for sig in seals):
                 # nothing else in the file mentions it: no public one uses it
                 (hidden if st.identifiers[d.name] > 1 else unchecked).append(d)
                 continue

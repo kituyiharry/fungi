@@ -11,10 +11,11 @@ needed).
 ## The workloads
 
 `workloads.ml` lists what is measured: building each kind of graph, removing
-vertices, the conversions, the matrix, finding cycles, and each traversal. Each
-workload builds its input once, outside what is measured, from a random graph
-that is the same on every run. To measure something new, add a workload there:
-the benchmarks and the profiles both pick it up.
+vertices, the conversions, the matrix, the Laplacian, finding cycles, each
+traversal, and writing and reading DOT. Each workload builds its input once,
+outside what is measured, from a random graph that is the same on every run.
+To measure something new, add a workload there: the benchmarks and the
+profiles both pick it up.
 
 ```sh
 dune exec bench/bench.exe -- -list

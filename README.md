@@ -142,9 +142,11 @@ For an undirected graph, use `Ordgraph.Make_undirected`:
     Roads.edges_of r;;             (* [("A", "B")], once *)
 ```
 
-It is `Ugraph.Make`, which makes an undirected graph from any of the verified
-directed ones. `Roads.to_directed r` gives the directed graph, with both arcs
-of each edge, to run the algorithms on.
+It is `Ugraph.MakeOrd`, which makes an undirected graph from any of the
+verified directed ones and an order on the vertices, used to list each edge
+once, from its smaller end. `Ugraph.Make` needs no order, but lists the edges
+more slowly. `Roads.to_directed r` gives the directed graph, with both arcs of
+each edge, to run the algorithms on.
 
 `Convert.Make` converts between this graph and `Arcgraph`, the arc-list one. The
 conversions are proved to keep the vertices, edges and weights, and to commute
@@ -241,6 +243,35 @@ weight counts as one. For an undirected graph it is symmetric:
 It is proved that each row sums to zero, that the Laplacian of an undirected
 graph is symmetric with columns that sum to zero too, and that each entry is
 that of the graph itself, whichever representation the matrix was made from.
+
+`Serde` writes a graph out and reads it back, in DOT for Graphviz or in a
+format of your own. A label says how to write a vertex or a weight as text and
+read it back: `Serde` has them for `int`, `float`, `string`, `bool` and
+`unit`, `Serde.Of_string` makes one from `to_string` and `of_string`, and the
+optional library `fungi.sexp` makes one for any type with
+`[@@deriving sexp]`. In Rocq, `GraphSerde.FiniteLabel` does the same for a
+type with finitely many values, from a printer such as QuickChick's
+`QCDerive Show` (see `test/rocq/theory/SerdeLabels.v`):
+
+```ocaml
+    module Net_io = Serde.Make(Serde.String)(Serde.Float)(Net);;
+
+    print_string (Net_io.to_dot ~name:"net" g);;
+    (* digraph "net" {
+         "A";
+         "B";
+         "A" -> "B" ["label"="2"];
+       } *)
+    Net_io.of_dot {|digraph { A -> B [label=2.5]; B -> C }|};;   (* Ok: A, B and C *)
+    Net_io.of_dot "graph { A -> B }";;
+    (* Error: line 1, column 11: '->' in an undirected graph: write '--' *)
+```
+
+The weight of an edge is its `label`, which Graphviz shows. `to_dot` takes
+attributes for the graph, its vertices and its edges, for Graphviz to draw
+with, and `of_dot` reads the DOT that people and Graphviz write: chains,
+subgraphs, defaults, comments. It is proved that reading what was written
+gives the same graph, and the DOT text is tested to read back what it writes.
 
 `examples/ordgraph/flights.ml` is a complete program, including how to run the
 algorithms above on it. `examples/matrix/distances.ml` finds the fastest way

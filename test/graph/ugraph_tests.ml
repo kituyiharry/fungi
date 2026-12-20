@@ -1,5 +1,6 @@
-(* Ugraph.Make: the undirected graph over each directed one. Each must agree
-   with a naive model, written here, on the same random operations. *)
+(* Ugraph.Make and Ugraph.MakeOrd: the undirected graph over each directed
+   one. Each must agree with a naive model, written here, on the same random
+   operations; MakeOrd must list each edge from its smaller end. *)
 
 open Fungi
 open Alcotest
@@ -97,8 +98,7 @@ let arb_ops =
     QCheck.make ~print:QCheck.Print.(list print_op) ~shrink:QCheck.Shrink.list
         (list_size (int_bound 40) op)
 
-let agrees name (module D : Ugraph.DirectedSig with type elt = int) =
-    let module G = Ugraph.Make (D) in
+let agrees_on ?(ordered = false) name (module G : Graphmatrix.UndirectedSig with type elt = int) =
     let build = List.fold_left (fun g -> function
         | Vertex v           -> G.add_vertex v g
         | Edge (u, v)        -> G.add_edge u v g
@@ -113,6 +113,7 @@ let agrees name (module D : Ugraph.DirectedSig with type elt = int) =
         let once = Naive.E.filter (fun (u, v) _ -> u <= v) n.es |> Naive.E.bindings in
         sorted (G.vertices_of g) = Naive.V.elements n.vs
         && sorted (List.map ends (G.edges_of g)) = List.map fst once
+        && (not ordered || List.for_all (fun (u, v) -> u <= v) (G.edges_of g))
         && sorted (List.map (fun (e, w) -> (ends e, w)) (G.wedges_of g))
            = List.filter_map (fun (e, w) -> Option.map (fun w -> (e, w)) w) once
         && List.for_all (fun u ->
@@ -122,6 +123,12 @@ let agrees name (module D : Ugraph.DirectedSig with type elt = int) =
             && List.for_all (fun v ->
                 G.has_edge g u v = Naive.E.mem (u, v) n.es
                 && G.weight_of g u v = Naive.weight n u v) vs) vs)
+
+let agrees name (module D : Ugraph.DirectedSig with type elt = int) =
+    agrees_on name (module Ugraph.Make (D))
+
+let agrees_ord name (module D : Ugraph.DirectedSig with type elt = int) =
+    agrees_on ~ordered:true name (module Ugraph.MakeOrd (D) (Ordgraph.Leb (Int)))
 
 let () =
     Alcotest.run "Ugraph" [
@@ -135,5 +142,8 @@ let () =
             agrees "over Adjgraph" (module Adjgraph.Make (Set.Make (Int)) (Map.Make (Int)));
             agrees "over Ordgraph" (module Ordgraph.Make_ord (Int));
             agrees "over Arcgraph" (module Arcgraph.Make (Int));
+            agrees_ord "ordered, over Ordgraph" (module Ordgraph.Make_ord (Int));
+            agrees_ord "ordered, over Arcgraph" (module Arcgraph.Make (Int));
+            agrees_on ~ordered:true "Ordgraph.Make_undirected" (module Ordgraph.Make_undirected (Int));
         ]);
     ]

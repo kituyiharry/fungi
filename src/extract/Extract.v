@@ -8,7 +8,8 @@
       [Fungi.Adjarc] and [Fungi.Graphmatrix];
     - src/applic/algorithms has those for the algorithms, each in a directory of
       its own: acyclic/dune for [Fungi.Findcycle], traverse/dune for
-      [Fungi.Traversal], laplacian/dune for [Fungi.Graphlaplacian].
+      [Fungi.Traversal], laplacian/dune for [Fungi.Graphlaplacian], serde/dune
+      for [Fungi.Graphserde].
 
     Each file is self-contained: the spec's types they share are copied into
     each that uses them. What each has:
@@ -24,7 +25,8 @@
       lists; use it as an oracle or for small graphs.
     - [UGraph.Make] -> [ugraph.ml]: the undirected graph over a directed one,
       as a functor over either of the above: [Ugraph.Make (Arcgraph.Make
-      (String))].
+      (String))]. [UGraph.MakeOrd] is the same with an order on the
+      vertices, for a faster [edges_of]: [Ordgraph.Make_undirected] is one.
     - [AdjArc.Make] -> [adjarc.ml]: the conversions between the first two,
       [adj_to_arc] and [arc_to_adj], as a functor over both.
 
@@ -41,6 +43,10 @@
     - [GraphLaplacian.Make] -> [graphlaplacian.ml]: the Laplacian of a matrix,
       as a functor over a vector, a matrix and numbers ([NumSig]), which
       OCaml's [Array], [Matrix] and [Int] or [Float] are.
+    - [GraphSerde.Make] and [GraphSerde.MakeUndirected] -> [graphserde.ml]:
+      a graph as the statements of a DOT file and back, as functors over the
+      labels of the vertices and of the weights ([LabelSig]) and a directed
+      or undirected graph.
 
     Extraction drops comments. The same rules put the doc ones back: each [(** ... *)] directly above a definition in the model is copied to
     the .ml and .mli, so write it for OCaml readers too.
@@ -69,6 +75,7 @@ From Fungi.transform Require AdjArc GraphMatrix UndirectedMatrix.
 From Fungi.algo.acyclic Require FindCycle.
 From Fungi.algo.traverse Require Frontier Traversal.
 From Fungi.algo.laplacian Require GraphLaplacian.
+From Fungi.algo.serde Require GraphSerde.
 
 (** ** Rocq's list functions as OCaml's [List]
 
@@ -114,7 +121,7 @@ Extraction Inline Sigs.dec_of_eqb.
 
 Extraction "adjgraph.ml" AdjGraph.Make.
 Extraction "arcgraph.ml" ArcGraph.Make.
-Extraction "ugraph.ml"   UGraph.Make.
+Extraction "ugraph.ml"   UGraph.Make UGraph.MakeOrd.
 Extraction "adjarc.ml"   AdjArc.Make.
 Extraction "graphmatrix.ml"
   Matrix.Make GraphMatrix.Conversions UndirectedMatrix.UndirectedConversions.
@@ -128,3 +135,10 @@ Extraction "traversal.ml" Frontier.Fifo Frontier.Lifo Traversal.Traverse.
 Extract Inductive Matrix.cell => "Matrix.cell" [ "Matrix.NoEdge" "Matrix.Edge" ].
 
 Extraction "graphlaplacian.ml" GraphLaplacian.Make.
+
+(* From here on, a Rocq [string] is an OCaml [string], and [String.eqb] is
+   [(=)]: trusted, like the list functions above. Only graphserde.ml has
+   strings. A [result] is OCaml's, whose constructors are in the same order. *)
+From Stdlib Require Import ExtrOcamlNativeString.
+Extract Inductive GraphSerde.result => "Stdlib.result" [ "Stdlib.Ok" "Stdlib.Error" ].
+Extraction "graphserde.ml" GraphSerde.Make GraphSerde.MakeUndirected.

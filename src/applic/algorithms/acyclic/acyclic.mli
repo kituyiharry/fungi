@@ -62,7 +62,12 @@
     logarithmic in their number, at each step. The search is recursive, as deep as
     the longest path that it follows. *)
 
-(** Finding a cycle in the graph [G]. *)
+(** Finding a cycle in the graph [G]:
+
+    {[
+      module Cycle = Acyclic.Make (Net)   (* Net = Ordgraph.Make_ord (String) *)
+      let c = Cycle.find_cycle g          (* Some [...] or None *)
+    ]} *)
 module Make (G : View.S) : sig
 
     (** [find_cycle g]: the vertices of a cycle of [g] in order, each once; [None]

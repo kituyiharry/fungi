@@ -125,6 +125,8 @@ let rec msum_from add0 f acc i k =
 let msum zero0 add0 n f =
   msum_from add0 f zero0 0 n
 
+(** The Laplacian of a matrix [Mat] with numbers [N], into vectors [Vec]. From
+    OCaml, use [Laplacian.Make], which is this with [Array] and [Matrix]. *)
 module Make =
  functor (Vec:VecSig) ->
  functor (Mat:MatSig) ->

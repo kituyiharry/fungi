@@ -83,7 +83,13 @@ module type Number = sig
     val sub  : t -> t -> t
 end
 
-(** The Laplacian of a matrix with weights in [N]. *)
+(** The Laplacian of a matrix with weights in [N]:
+
+    {[
+      module Conv = Convert.Make_matrix (Net)
+      module L    = Laplacian.Make (Int)      (* or (Float) *)
+      let l = L.laplacian (Conv.to_matrix g)
+    ]} *)
 module Make (N : Number) : sig
     (** [value c]: the number for a cell: [N.zero] for no edge, [N.one] for an
         edge that has no weight, and its weight for one that has. *)

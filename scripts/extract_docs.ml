@@ -9,9 +9,11 @@
 
    An item is found by its module path, so [add_edge] and [Make.add_edge] each
    get their own comment. Plain [(* ... *)] comments and section headings are
-   not copied. A path defined more than once across the sources is left without
-   a comment: extraction renames one of the two, and no comment is better than
-   the wrong one.
+   not copied. A path that the model defines gets the model's comment, even if
+   another source defines it too: [GraphSerde.Make] is not [UGraph.Make]. A path
+   defined more than once otherwise, in the model or across the other sources,
+   is left without a comment: extraction renames one of the two, and no comment
+   is better than the wrong one.
 
    In an interface, the types that extraction leaves behind for erased proofs
    are kept out of odoc's output, between two [(**/**)].
@@ -424,13 +426,23 @@ let () =
   match List.tl (Array.to_list Sys.argv) with
   | file :: (_ :: _ as sources) ->
       let sources = List.map read_file sources in
-      let docs = Hashtbl.create 256 in
-      List.iter
-        (fun (key, doc) ->
-          Hashtbl.replace docs key (if Hashtbl.mem docs key then None else doc))
-        (List.concat_map scan sources);
-      let find key = Option.join (Hashtbl.find_opt docs key) in
       let model = List.nth sources (List.length sources - 1) in
+      let others = List.filteri (fun i _ -> i < List.length sources - 1) sources in
+      let table defs =
+        let t = Hashtbl.create 256 in
+        List.iter
+          (fun (key, doc) ->
+            Hashtbl.replace t key (if Hashtbl.mem t key then None else doc))
+          defs;
+        t
+      in
+      (* the model's own definitions first *)
+      let own = table (scan model) and docs = table (List.concat_map scan others) in
+      let find key =
+        match Hashtbl.find_opt own key with
+        | Some doc -> doc
+        | None -> Option.join (Hashtbl.find_opt docs key)
+      in
       Option.iter (fun d -> print_string ("\n" ^ comment "" d ^ "\n")) (opening model);
       let lines = String.split_on_char '\n' (read_file file) in
       let lines = document find lines in

@@ -173,14 +173,29 @@ module type S = sig
     val order : 'w graph -> elt list -> elt list
 end
 
-(** A traversal of the graph [G], in the order of the frontier [F]. *)
+(** A traversal of the graph [G], in the order of the frontier [F]:
+
+    {[
+      module T = Traverse.Make (Traverse.Queue) (Net)   (* breadth-first *)
+      let o = T.order g ["a"]
+    ]} *)
 module Make (F : Frontier) (G : View.S) : S with type elt = G.elt and type 'w graph = 'w G.graph
 
 (** Breadth-first: [Make (Fifo)]. From each start vertex, it visits the vertices
-    one edge away, then those two edges away, and so on. *)
+    one edge away, then those two edges away, and so on:
+
+    {[
+      module B = Traverse.Bfs (Net)
+      let o = B.order g ["a"]       (* nearest first *)
+    ]} *)
 module Bfs (G : View.S) : S with type elt = G.elt and type 'w graph = 'w G.graph
 
 (** Depth-first: [Make (Lifo)]. From each vertex, it goes as far as it can
     before it comes back. It follows the edges of a vertex from the last in
-    [succs_of] to the first. *)
+    [succs_of] to the first:
+
+    {[
+      module D = Traverse.Dfs (Net)
+      let v = D.visits g ["a"]      (* [(None, "a"); (Some "a", ...); ...] *)
+    ]} *)
 module Dfs (G : View.S) : S with type elt = G.elt and type 'w graph = 'w G.graph

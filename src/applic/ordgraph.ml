@@ -46,6 +46,18 @@ module Make_ord (O : Set.OrderedType) = struct
     let kind    = View.Directed
 end
 
+(** The order of [O] as {!Ugraph.MakeOrd} takes it: [leb u v] is
+    [O.compare u v <= 0]:
+
+    {[
+      (* what Make_undirected (String) is *)
+      module Roads = Ugraph.MakeOrd (Ordgraph.Make_ord (String)) (Ordgraph.Leb (String))
+    ]} *)
+module Leb (O : Set.OrderedType) = struct
+    type t = O.t
+    let leb u v = O.compare u v <= 0
+end
+
 (** An undirected graph, from a vertex order. Usage:
 
     {[
@@ -57,7 +69,7 @@ end
       let d = Roads.to_directed r        (* a graph of Ordgraph.Make_ord (String) *)
     ]} *)
 module Make_undirected (O : Set.OrderedType) = struct
-    include Ugraph.Make (Make_ord (O))
+    include Ugraph.MakeOrd (Make_ord (O)) (Leb (O))
 
     let compare  = O.compare
     let kind     = View.Undirected
