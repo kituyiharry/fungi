@@ -114,62 +114,87 @@ module type DirectedSig =
 module Make =
  functor (G:DirectedSig) ->
  struct
+  (** The vertices. *)
   type elt = G.elt
 
+  (** An undirected graph with edge weights of type [W]. An edge need not have
+      a weight. *)
   type 'w graph = 'w G.graph
 
   (** val empty : 'a1 graph **)
 
+  (** The graph with no vertices. *)
   let empty =
     G.empty
 
   (** val add_vertex : G.elt -> 'a1 graph -> 'a1 graph **)
 
+  (** [add_vertex v g]: [g] with the vertex [v]. If [v] is already there, it
+      keeps its edges. *)
   let add_vertex =
     G.add_vertex
 
   (** val add_edge : G.elt -> G.elt -> 'a1 graph -> 'a1 graph **)
 
+  (** [add_edge u v g]: [g] with an edge between [u] and [v]. If [u] or [v] is
+      not a vertex, nothing is added. A new edge has no weight; an existing
+      one keeps its own. *)
   let add_edge u v g =
     G.add_edge v u (G.add_edge u v g)
 
   (** val add_weight : 'a1 -> G.elt -> G.elt -> 'a1 graph -> 'a1 graph **)
 
+  (** [add_weight w u v g]: [g] with an edge of weight [w] between [u] and
+      [v], replacing any weight it had. If [u] or [v] is not a vertex,
+      nothing is added. *)
   let add_weight w u v g =
     G.add_weight w v u (G.add_weight w u v g)
 
   (** val remove_vertex : G.elt -> 'a1 graph -> 'a1 graph **)
 
+  (** [remove_vertex v g]: [g] without [v] and every edge that touches it. If
+      [v] is not a vertex, nothing is removed. *)
   let remove_vertex =
     G.remove_vertex
 
   (** val remove_edge : G.elt -> G.elt -> 'a1 graph -> 'a1 graph **)
 
+  (** [remove_edge u v g]: [g] without the edge between [u] and [v], and
+      without its weight. The vertices stay. If there is no such edge,
+      nothing is removed. *)
   let remove_edge u v g =
     G.remove_edge v u (G.remove_edge u v g)
 
   (** val has_vertex : 'a1 graph -> G.elt -> bool **)
 
+  (** [has_vertex g v]: whether [v] is a vertex. *)
   let has_vertex =
     G.has_vertex
 
   (** val has_edge : 'a1 graph -> G.elt -> G.elt -> bool **)
 
+  (** [has_edge g u v]: whether there is an edge between [u] and [v]. *)
   let has_edge =
     G.has_edge
 
   (** val weight_of : 'a1 graph -> G.elt -> G.elt -> 'a1 option **)
 
+  (** [weight_of g u v]: the weight of the edge between [u] and [v]; [None] if
+      it has no weight or there is no such edge. *)
   let weight_of =
     G.weight_of
 
   (** val vertices_of : 'a1 graph -> G.elt list **)
 
+  (** The vertices, each once, in the order of [G.vertices_of]. *)
   let vertices_of =
     G.vertices_of
 
   (** val neighbours_of : 'a1 graph -> G.elt -> G.elt list **)
 
+  (** [neighbours_of g u]: the vertices that share an edge with [u], each
+      once, in the order of [G.succs_of]; [[]] if [u] is not a vertex. [u]
+      itself is one of them if it has an edge to itself. *)
   let neighbours_of g u =
     if has_vertex g u then G.succs_of g u else []
 
@@ -193,6 +218,9 @@ module Make =
 
   (** val to_directed : 'a1 graph -> 'a1 G.graph **)
 
+  (** The same graph as a directed one, with both arcs of every edge. It costs
+      nothing. Use it to read the graph with functions on [G], not to change
+      it: the result is a [G.graph] and there is no way back. *)
   let to_directed g =
     g
 
@@ -390,62 +418,87 @@ module MakeOrd =
  functor (G:DirectedSig) ->
  functor (O:LawfulOrderSig with type t = G.elt) ->
  struct
+  (** The vertices. *)
   type elt = G.elt
 
+  (** An undirected graph with edge weights of type [W]. An edge need not have
+      a weight. *)
   type 'w graph = 'w G.graph
 
   (** val empty : 'a1 graph **)
 
+  (** The graph with no vertices. *)
   let empty =
     G.empty
 
   (** val add_vertex : G.elt -> 'a1 graph -> 'a1 graph **)
 
+  (** [add_vertex v g]: [g] with the vertex [v]. If [v] is already there, it
+      keeps its edges. *)
   let add_vertex =
     G.add_vertex
 
   (** val add_edge : G.elt -> G.elt -> 'a1 graph -> 'a1 graph **)
 
+  (** [add_edge u v g]: [g] with an edge between [u] and [v]. If [u] or [v] is
+      not a vertex, nothing is added. A new edge has no weight; an existing
+      one keeps its own. *)
   let add_edge u v g =
     G.add_edge v u (G.add_edge u v g)
 
   (** val add_weight : 'a1 -> G.elt -> G.elt -> 'a1 graph -> 'a1 graph **)
 
+  (** [add_weight w u v g]: [g] with an edge of weight [w] between [u] and
+      [v], replacing any weight it had. If [u] or [v] is not a vertex,
+      nothing is added. *)
   let add_weight w u v g =
     G.add_weight w v u (G.add_weight w u v g)
 
   (** val remove_vertex : G.elt -> 'a1 graph -> 'a1 graph **)
 
+  (** [remove_vertex v g]: [g] without [v] and every edge that touches it. If
+      [v] is not a vertex, nothing is removed. *)
   let remove_vertex =
     G.remove_vertex
 
   (** val remove_edge : G.elt -> G.elt -> 'a1 graph -> 'a1 graph **)
 
+  (** [remove_edge u v g]: [g] without the edge between [u] and [v], and
+      without its weight. The vertices stay. If there is no such edge,
+      nothing is removed. *)
   let remove_edge u v g =
     G.remove_edge v u (G.remove_edge u v g)
 
   (** val has_vertex : 'a1 graph -> G.elt -> bool **)
 
+  (** [has_vertex g v]: whether [v] is a vertex. *)
   let has_vertex =
     G.has_vertex
 
   (** val has_edge : 'a1 graph -> G.elt -> G.elt -> bool **)
 
+  (** [has_edge g u v]: whether there is an edge between [u] and [v]. *)
   let has_edge =
     G.has_edge
 
   (** val weight_of : 'a1 graph -> G.elt -> G.elt -> 'a1 option **)
 
+  (** [weight_of g u v]: the weight of the edge between [u] and [v]; [None] if
+      it has no weight or there is no such edge. *)
   let weight_of =
     G.weight_of
 
   (** val vertices_of : 'a1 graph -> G.elt list **)
 
+  (** The vertices, each once, in the order of [G.vertices_of]. *)
   let vertices_of =
     G.vertices_of
 
   (** val neighbours_of : 'a1 graph -> G.elt -> G.elt list **)
 
+  (** [neighbours_of g u]: the vertices that share an edge with [u], each
+      once, in the order of [G.succs_of]; [[]] if [u] is not a vertex. [u]
+      itself is one of them if it has an edge to itself. *)
   let neighbours_of g u =
     if has_vertex g u then G.succs_of g u else []
 
@@ -460,6 +513,9 @@ module MakeOrd =
 
   (** val to_directed : 'a1 graph -> 'a1 G.graph **)
 
+  (** The same graph as a directed one, with both arcs of every edge. It costs
+      nothing. Use it to read the graph with functions on [G], not to change
+      it: the result is a [G.graph] and there is no way back. *)
   let to_directed g =
     g
 

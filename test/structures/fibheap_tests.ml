@@ -132,7 +132,8 @@ let step (h, m) op =
     | Merge l -> Some (H.merge h (H.of_list l), m @ l)
 
 let agrees (h, m) =
-    sorted (H.elements h) = sorted m
+    H.invb h
+    && sorted (H.elements h) = sorted m
     && H.to_sorted h = sorted m
     && H.size h = List.length m
     && H.is_empty h = (m = [])
@@ -160,7 +161,8 @@ let max_sorts =
         QCheck.(list nat_small) (fun l ->
         let desc = List.sort (fun a b -> compare b a) l in
         let h = Max.of_list l in
-        Max.to_sorted h = desc
+        Max.invb h
+        && Max.to_sorted h = desc
         && Max.find_min h = (match desc with [] -> None | x :: _ -> Some x))
 
 let () =

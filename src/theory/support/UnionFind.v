@@ -39,12 +39,16 @@
     that keep the laws of [MapSig] and [PArraySig]. The time bounds are not
     proved.
 
-    - [Make] is the union-find, extracted to OCaml as [Disjoint.Make], over
-      OCaml's maps and the library's persistent arrays:
-      [Disjoint.Make (String) (Map.Make (String)) (Parray)].
-    - [Laws] proves the laws ([LawfulUnionFindOf]), with the invariant [inv]:
-      every link goes to an index of the array, of a higher rank, and the map
-      and the array of elements are inverses.
+    - [Core] is the code: the nodes and every function on them.
+    - [Make] is [Core] sealed with the spec's [UnionFindOf], extracted to
+      OCaml as [Disjoint.Make], over OCaml's maps and the library's
+      persistent arrays: [Disjoint.Make (String) (Map.Make (String)) (Parray)].
+      Its type [t] is abstract, so code outside can only build union-finds
+      with the operations, which keep the invariant.
+    - [Laws] proves the laws of [Core] ([LawfulUnionFindOf]), with the
+      invariant [inv]: every link goes to an index of the array, of a higher
+      rank, and the map and the array of elements are inverses. [invb]
+      decides it, and [depth] counts the steps of [find], for tests.
 
     Usage, from OCaml:
 [[
@@ -66,9 +70,10 @@ From Fungi.model Require Import Sigs.
 From Fungi.model Require Import UnionFind.
 From Fungi.spec Require Import UnionFind.
 
-(** A union-find of elements [E], over maps [M] from them and persistent
-    arrays [A]. *)
-Module Make (E : EqSig) (M : MapSig with Definition key := E.t) (A : PArraySig).
+(** The code of a union-find of elements [E], over maps [M] from them and
+    persistent arrays [A], with its representation open, for the proofs;
+    [Make] is what the rest of the world sees. *)
+Module Core (E : EqSig) (M : MapSig with Definition key := E.t) (A : PArraySig).
   (* no eliminators: they would be extracted, and nothing uses them *)
   Local Unset Elimination Schemes.
 
@@ -196,12 +201,48 @@ Module Make (E : EqSig) (M : MapSig with Definition key := E.t) (A : PArraySig).
       linear in the number of elements. *)
   Definition count (u : t) : nat :=
     length (filter (fun b => is_root_node (node_at (nodes u) (snd b))) (M.bindings (index u))).
+
+  (** [steps fuel ns i]: the number of links from [i] to its root, counting
+      at most [fuel] of them. *)
+  Fixpoint steps (fuel : nat) (ns : A.t node) (i : nat) : nat :=
+    match fuel with
+    | O => 0
+    | S f => match node_at ns i with Root _ => 0 | Link p _ => S (steps f ns p) end
+    end.
+
+  (** [depth x u]: the number of links from [x] to its root; [0] if [u] has
+      no [x]. *)
+  Definition depth (x : E.t) (u : t) : nat :=
+    match M.find_opt x (index u) with
+    | Some i => steps (S (A.length (nodes u))) (nodes u) i
+    | None => 0
+    end.
+
+  (** Whether [u] keeps the invariant: the map and the array of elements are
+      inverses, with as many elements as nodes, and every link goes to an
+      index, of a higher rank. *)
+  Definition invb (u : t) : bool :=
+    let n := A.length (nodes u) in
+    Init.Nat.eqb (A.length (elts u)) n &&
+    Init.Nat.eqb (length (M.bindings (index u))) n &&
+    forallb (fun b => Init.Nat.ltb (snd b) n && E.equal (A.get (elts u) (snd b) (fst b)) (fst b))
+      (M.bindings (index u)) &&
+    forallb (fun i => match node_at (nodes u) i with
+                      | Root _ => true
+                      | Link p k => Init.Nat.ltb p n && Init.Nat.ltb k (rank_of (node_at (nodes u) p))
+                      end) (seq 0 n).
+End Core.
+
+(** A union-find of elements [E], over maps [M] from them and persistent
+    arrays [A]: [Core], with its type abstract. *)
+Module Make (E : EqSig) (M : MapSig with Definition key := E.t) (A : PArraySig) : UnionFindOf E.
+  Include Core E M A.
 End Make.
 
 (** ** The laws *)
 
 Module Laws (E : EqSig) (M : MapSig with Definition key := E.t) (A : PArraySig) <: LawfulUnionFindOf E.
-  Include Make E M A.
+  Include Core E M A.
   Local Set Elimination Schemes.
 
   Definition eq_dec (x y : E.t) : {x = y} + {x <> y} := dec_of_eqb E.equal E.equal_spec x y.
@@ -253,11 +294,21 @@ Module Laws (E : EqSig) (M : MapSig with Definition key := E.t) (A : PArraySig) 
     forall i p k, i < A.length ns -> node_at ns i = Link p k -> p < A.length ns /\ k < rank_at ns p.
 
   (** The map and the array of elements are inverses, over the indexes of
-      the nodes. *)
+      the nodes: each element's index holds it, and each index is an
+      element's. *)
   Definition indexed (u : t) : Prop :=
     A.length (elts u) = A.length (nodes u) /\
     (forall x i, M.find_opt x (index u) = Some i -> i < A.length (nodes u) /\ A.get (elts u) i x = x) /\
-    (forall r d, r < A.length (nodes u) -> M.find_opt (A.get (elts u) r d) (index u) = Some r).
+    (forall r, r < A.length (nodes u) -> exists x, M.find_opt x (index u) = Some r).
+
+  (** The element at an index has that index. *)
+  Lemma index_elt u : indexed u ->
+    forall r d, r < A.length (nodes u) -> M.find_opt (A.get (elts u) r d) (index u) = Some r.
+  Proof.
+    intros (Hel & Hidx & Hsurj) r d Hr. destruct (Hsurj r Hr) as [x Hx].
+    destruct (Hidx x r Hx) as [_ Hg]. rewrite (A.get_default _ _ r d x) by (rewrite Hel; exact Hr).
+    rewrite Hg. exact Hx.
+  Qed.
 
   (** The union-finds that the operations make. *)
   Definition inv (u : t) : Prop := ranked (nodes u) /\ indexed u.
@@ -670,7 +721,7 @@ Module Laws (E : EqSig) (M : MapSig with Definition key := E.t) (A : PArraySig) 
   (** The representative is the element at the index of the root. *)
   Lemma find_iff u x y : inv u -> find x u = Some y <-> exists r, cls u x r /\ M.find_opt y (index u) = Some r.
   Proof.
-    intros [Hr (Hel & Hidx & Hinv)]. unfold find, cls.
+    intros [Hr Hix]. pose proof Hix as (Hel & Hidx & _). pose proof (index_elt u Hix) as Hinv. unfold find, cls.
     destruct (M.find_opt x (index u)) as [i |] eqn:Hi;
       [| split; [discriminate | intros (r & (i & Hi' & _) & _); discriminate]].
     destruct (root_of_spec _ i Hr (proj1 (Hidx x i Hi))) as [Ri _].
@@ -701,7 +752,7 @@ Module Laws (E : EqSig) (M : MapSig with Definition key := E.t) (A : PArraySig) 
     - intros i p k Hi. rewrite A.length_empty in Hi. lia.
     - rewrite !A.length_empty. reflexivity.
     - intros x i H. rewrite M.find_empty in H. discriminate.
-    - intros r d Hr. rewrite A.length_empty in Hr. lia.
+    - intros r Hr. rewrite A.length_empty in Hr. lia.
   Qed.
 
   Lemma same_empty a b : same a b empty = true <-> part_empty a b.
@@ -758,11 +809,10 @@ Module Laws (E : EqSig) (M : MapSig with Definition key := E.t) (A : PArraySig) 
       + injection Hz as <-. split; [lia |]. rewrite Hel. destruct (Nat.eq_dec _ _); [reflexivity | contradiction].
       + destruct (Hidx z i Hz) as [Li Hg]. split; [lia |].
         destruct (Nat.eq_dec i (A.length (elts u))); [lia | exact Hg].
-    - intros r d Lr. rewrite get_push, find_add. destruct (Nat.eq_dec r (A.length (elts u))) as [-> | Hrn].
-      + destruct (eq_dec x x); [rewrite Hel; reflexivity | contradiction].
-      + assert (Lr' : r < A.length (nodes u)) by lia.
-        pose proof (Hinv r d Lr') as Hg.
-        destruct (eq_dec (A.get (elts u) r d) x) as [E' | _]; [rewrite E' in Hg; congruence | exact Hg].
+    - intros r Lr. destruct (Nat.eq_dec r (A.length (nodes u))) as [-> | Hrn].
+      + exists x. rewrite find_add. destruct (eq_dec x x); [reflexivity | contradiction].
+      + destruct (Hinv r ltac:(lia)) as [y Hy]. exists y. rewrite find_add.
+        destruct (eq_dec y x) as [-> | _]; [congruence | exact Hy].
   Qed.
 
   Lemma same_add x u a b : inv u ->
@@ -934,11 +984,10 @@ Module Laws (E : EqSig) (M : MapSig with Definition key := E.t) (A : PArraySig) 
   Lemma same_find a b u : inv u -> same a b u = true <-> find a u <> None /\ find a u = find b u.
   Proof.
     intro Hu. rewrite (same_iff u _ _ Hu). split.
-    - intros (r & Ha & Hb). destruct Hu as [Hr (Hel & Hidx & Hinv)].
+    - intros (r & Ha & Hb).
       assert (Lr : r < A.length (nodes u)).
       { destruct Ha as (i & _ & Hir). exact (proj1 (is_root_target _ _ _ Hir)). }
-      pose proof (Hinv r a Lr) as Hy.
-      assert (Hu : inv u) by (split; [| split; [| split]]; assumption).
+      pose proof (index_elt u (proj2 Hu) r a Lr) as Hy.
       assert (Fa : find a u = Some (A.get (elts u) r a)) by (apply (find_iff u _ _ Hu); eauto).
       assert (Fb : find b u = Some (A.get (elts u) r a)) by (apply (find_iff u _ _ Hu); eauto).
       rewrite Fa, Fb. split; [discriminate | reflexivity].
@@ -965,7 +1014,8 @@ Module Laws (E : EqSig) (M : MapSig with Definition key := E.t) (A : PArraySig) 
                                        | None => false
                                        end) (elements u)).
   Proof.
-    intro Hu. pose proof Hu as [Hr (Hel & Hidx & Hinv)]. unfold count, elements.
+    intro Hu. pose proof Hu as [Hr Hix]. pose proof Hix as (Hel & Hidx & _).
+    pose proof (index_elt u Hix) as Hinv. unfold count, elements.
     assert (G : forall l, (forall b, In b l -> M.find_opt (fst b) (index u) = Some (snd b)) ->
       length (filter (fun b => is_root_node (node_at (nodes u) (snd b))) l) =
       length (filter (fun x => match find x u with Some r => E.equal r x | None => false end) (map fst l))).
@@ -985,5 +1035,88 @@ Module Laws (E : EqSig) (M : MapSig with Definition key := E.t) (A : PArraySig) 
           rewrite <- Hk' in Hkr. congruence. }
       cbn [filter map snd fst]. rewrite <- E'. destruct (is_root_node (node_at (nodes u) i)); cbn; rewrite IH; reflexivity. }
     apply G. intros [k i] Hin. apply M.bindings_spec. exact Hin.
+  Qed.
+  (** *** Depth *)
+
+  Lemma depth_find x u : inv u -> find x u = Some x -> depth x u = 0.
+  Proof.
+    intros Hu Hf. apply (find_iff u _ _ Hu) in Hf as (r & (i & Hi & Hir) & Hx).
+    rewrite Hi in Hx. injection Hx as <-.
+    unfold depth. rewrite Hi. destruct (is_root_target _ _ _ Hir) as [_ [k Hk]].
+    cbn [steps]. rewrite Hk. reflexivity.
+  Qed.
+
+  Lemma depth_missing x u : mem x u = false -> depth x u = 0.
+  Proof. unfold depth, mem. destruct (M.find_opt x (index u)); [discriminate | reflexivity]. Qed.
+
+  (** *** The invariant, decided *)
+
+  (** The second parts of a list of pairs are distinct when the first parts
+      are, and the second part determines the first. *)
+  Lemma nodup_snd {X Y : Type} (l : list (X * Y)) : NoDup (map fst l) ->
+    (forall a b, In a l -> In b l -> snd a = snd b -> fst a = fst b) -> NoDup (map snd l).
+  Proof.
+    induction l as [| [x y] l IH]; cbn; intros Hd Hinj; [constructor |].
+    inversion Hd as [| ? ? Hx Hd']; subst. constructor.
+    - intro Hy. apply in_map_iff in Hy as [[x' y'] [Ey Hin]]. cbn in Ey. subst y'.
+      assert (x' = x) by exact (Hinj (x', y) (x, y) (or_intror Hin) (or_introl eq_refl) eq_refl). subst x'.
+      apply Hx. apply in_map_iff. exists (x, y). split; [reflexivity | exact Hin].
+    - apply IH; [exact Hd' | intros a b Ha Hb; apply Hinj; right; assumption].
+  Qed.
+
+  (** Each index is the index of one element at most. *)
+  Lemma snd_nodup u : A.length (elts u) = A.length (nodes u) ->
+    (forall x i, M.find_opt x (index u) = Some i -> i < A.length (nodes u) /\ A.get (elts u) i x = x) ->
+    NoDup (map snd (M.bindings (index u))).
+  Proof.
+    intros Hel Hidx. apply nodup_snd; [apply M.bindings_nodup |].
+    intros [x i] [y j] Hx Hy Eij. cbn in *. subst j. apply M.bindings_spec in Hx, Hy.
+    destruct (Hidx x i Hx) as [Li Gx]. destruct (Hidx y i Hy) as [_ Gy].
+    rewrite <- Gx, <- Gy. apply A.get_default. rewrite Hel. exact Li.
+  Qed.
+
+  Lemma invb_spec u : invb u = true <-> inv u.
+  Proof.
+    unfold invb, inv, indexed, ranked, rank_at.
+    set (n := A.length (nodes u)). set (bs := M.bindings (index u)).
+    rewrite !andb_true_iff, !forallb_forall.
+    assert (Hbs : forall x i, In (x, i) bs <-> M.find_opt x (index u) = Some i) by (intros; apply M.bindings_spec).
+    split.
+    - intros [[[E1 E2] F1] F2]. apply Nat.eqb_eq in E1, E2.
+      assert (Hidx : forall x i, M.find_opt x (index u) = Some i -> i < n /\ A.get (elts u) i x = x).
+      { intros x i Hx. apply Hbs in Hx. specialize (F1 _ Hx). cbn [fst snd] in F1.
+        apply andb_true_iff in F1 as [F1 F1'].
+        split; [apply Nat.ltb_lt; exact F1 | apply E.equal_spec; exact F1']. }
+      split; [| split; [exact E1 | split; [exact Hidx |]]].
+      + intros i p k Hi Hn. assert (Hs : In i (seq 0 n)) by (apply in_seq; lia).
+        specialize (F2 i Hs). rewrite Hn in F2. apply andb_true_iff in F2 as [F2 F2'].
+        split; apply Nat.ltb_lt; assumption.
+      + intros r Hr.
+        assert (Hincl : incl (seq 0 n) (map snd bs)).
+        { apply NoDup_length_incl.
+          - exact (snd_nodup u E1 Hidx).
+          - rewrite length_seq, length_map. lia.
+          - intros i Hi. apply in_map_iff in Hi as [[x i'] [<- Hx]]. apply Hbs in Hx.
+            apply in_seq. destruct (Hidx x i' Hx). cbn. lia. }
+        assert (Hin : In r (map snd bs)) by (apply Hincl, in_seq; lia).
+        apply in_map_iff in Hin as [[x r'] [Er Hx]]. cbn in Er. subst r'. exists x. apply Hbs. exact Hx.
+    - intros (Hr & E1 & Hidx & Hsurj).
+      split; [split; [split |] |].
+      + apply Nat.eqb_eq. exact E1.
+      + apply Nat.eqb_eq.
+        pose proof (snd_nodup u E1 Hidx) as Hnd.
+        assert (I1 : incl (map snd bs) (seq 0 n)).
+        { intros i Hi. apply in_map_iff in Hi as [[x i'] [<- Hx]]. apply Hbs in Hx.
+          apply in_seq. destruct (Hidx x i' Hx). cbn. lia. }
+        assert (I2 : incl (seq 0 n) (map snd bs)).
+        { intros r Hr'. apply in_seq in Hr'. destruct (Hsurj r ltac:(lia)) as [x Hx].
+          apply in_map_iff. exists (x, r). split; [reflexivity | apply Hbs; exact Hx]. }
+        assert (L1 : length (map snd bs) <= length (seq 0 n)) by (apply NoDup_incl_length; assumption).
+        assert (L2 : length (seq 0 n) <= length (map snd bs)) by (apply NoDup_incl_length; [apply seq_NoDup | exact I2]).
+        rewrite length_map, length_seq in L1, L2. lia.
+      + intros [x i] Hx. apply Hbs in Hx. destruct (Hidx x i Hx) as [Li Gi]. cbn [fst snd].
+        apply andb_true_iff. split; [apply Nat.ltb_lt; exact Li | apply E.equal_spec; exact Gi].
+      + intros i Hi. apply in_seq in Hi. destruct (node_at (nodes u) i) as [s | p k] eqn:Hn; [reflexivity |].
+        destruct (Hr i p k ltac:(lia) Hn) as [Hp Hlt]. apply andb_true_iff. split; apply Nat.ltb_lt; assumption.
   Qed.
 End Laws.

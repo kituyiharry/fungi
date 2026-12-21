@@ -48,9 +48,7 @@ let unions _ =
     check bool "missing is with nothing" false (U.same 9 9 u)
 
 (* the number of links from [x] to its root *)
-let depth u x =
-    let rec go i = match Parray.get u.U.nodes i (U.Root 0) with U.Link (p, _) -> 1 + go p | U.Root _ -> 0 in
-    match IM.find_opt x u.U.index with Some i -> go i | None -> 0
+let depth u x = U.depth x u
 
 let deepest u n = List.fold_left (fun d x -> max d (depth u x)) 0 (List.init n Fun.id)
 
@@ -61,6 +59,7 @@ let large _ =
     (* a chain *)
     let u = List.fold_left (fun u i -> U.union i (i + 1) u) u0 (List.init (n - 1) Fun.id) in
     check int "one class" 1 (U.count u);
+    check bool "the invariant" true (U.invb u);
     check bool "the ends" true (U.same 0 (n - 1) u);
     check bool "chain: logarithmic depth" true (deepest u n <= 17);
     (* in rounds, pairs of classes of the same size: the worst case for rank *)
@@ -87,9 +86,13 @@ let compression _ =
     check bool "a deep element" true (d >= 3);
     let c = U.compress x u in
     check int "compressed: straight to the root" 1 (depth c x);
+    check bool "compressed: the invariant" true (U.invb c);
     check bool "same representatives" true (List.for_all (fun y -> U.find y c = U.find y u) (List.init n Fun.id));
     check int "the old one is as it was" d (depth u x);
     check bool "compressing a missing element changes nothing" true (U.compress 999 u == u);
+    check bool "a representative is no steps away" true
+        (List.for_all (fun y -> U.find y u <> Some y || depth u y = 0) (List.init n Fun.id));
+    check int "a missing element is no steps away" 0 (depth u 999);
     let v = U.union x n (U.add n u) in
     check bool "union compresses: x straight to its root, or one below" true (depth v x <= 2)
 
@@ -125,7 +128,8 @@ let model_same a b cs = match class_of a cs with Some c -> List.mem b c | None -
 let elts = List.init 18 Fun.id   (* 16 and 17 are never added *)
 
 let agrees u cs =
-    List.for_all (fun a ->
+    U.invb u
+    && List.for_all (fun a ->
         U.mem a u = (class_of a cs <> None)
         && (match U.find a u, class_of a cs with
             | None, None -> true

@@ -82,6 +82,9 @@ Module Type FibHeapOf (E : ElemSig).
   Parameter to_sorted  : t -> list E.t.
   (** The elements, in no particular order: the model of the heap. *)
   Parameter elements   : t -> list E.t.
+  (** Whether a heap keeps the invariant [inv] of the laws, decided: every
+      heap that the operations make does. For tests. *)
+  Parameter invb       : t -> bool.
 End FibHeapOf.
 
 Module Type FibHeapLaws (Import E : LawfulElemSig) (Import H : FibHeapOf E).
@@ -94,6 +97,8 @@ Module Type FibHeapLaws (Import E : LawfulElemSig) (Import H : FibHeapOf E).
   Axiom inv_delete_min : forall h m h', inv h -> delete_min h = Some (m, h') -> inv h'.
   Axiom inv_decrease   : forall x y h h', inv h -> decrease x y h = Some h' -> inv h'.
   Axiom inv_of_list    : forall l, inv (of_list l).
+  (** [invb] decides [inv]. *)
+  Axiom invb_spec      : forall h, invb h = true <-> inv h.
 
   (** Each operation does what the model does, up to order. *)
   Axiom elements_empty  : elements empty = pq_empty.

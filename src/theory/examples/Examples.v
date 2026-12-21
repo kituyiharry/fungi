@@ -611,6 +611,10 @@ Section Heaps.
   Example heap_increase : NatHeap.decrease 3 6 heap9 = None.
   Proof. vm_compute. reflexivity. Qed.
 
+  (** [invb] decides the invariant: heap order, and the least root first. *)
+  Example heap_invb : NatHeap.invb heap9 = true.
+  Proof. vm_compute. reflexivity. Qed.
+
   (** Distances: vertex [2] is found at [9], then nearer, at [4]. *)
   Example heap_distances :
     option_map DistHeap.to_sorted
@@ -666,6 +670,14 @@ Section UnionFinds.
   (** [compress] changes no representative. *)
   Example uf_compress : NatUnionFind.find 3 (NatUnionFind.compress 3 uf6) = NatUnionFind.find 3 uf6.
   Proof. vm_compute. reflexivity. Qed.
+
+  (** [invb] decides the invariant, and [depth] counts the links to the
+      representative. *)
+  Example uf_invb : NatUnionFind.invb uf6 = true.
+  Proof. vm_compute. reflexivity. Qed.
+
+  Example uf_depth : NatUnionFind.depth 0 uf6 <= 2.
+  Proof. vm_compute. repeat constructor. Qed.
 
   (** After [union x y], [x] and [y] are in the same class, for every
       union-find that holds them: from the laws. *)

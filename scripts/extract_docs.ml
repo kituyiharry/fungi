@@ -18,6 +18,11 @@
    In an interface, the types that extraction leaves behind for erased proofs
    are kept out of odoc's output, between two [(**/**)].
 
+   A module that [Include]s another, such as a functor sealed with a signature
+   around the definitions it includes, gets the comments of the included
+   module for the items it has no comments of its own for: a [Make] that
+   includes [Core] documents [Make.add] with the comment of [Core.add].
+
    Only lines holding comments are added; the code is never changed. Fields of
    a record that extracts to an OCaml record type get no comment of their own:
    describe them in the record's. *)
@@ -214,6 +219,9 @@ let records = [ "Record"; "Structure"; "Class" ]
 
 type key = Module of string list | Item of string list
 
+(* [(m, n)]: module [m] includes module [n], both paths innermost first *)
+let aliases : (string list * string list) list ref = ref []
+
 (* Every definition in [source], with the doc comment above it, if any. *)
 let scan source =
   let defs = ref [] in
@@ -228,6 +236,13 @@ let scan source =
     | Some (("Section" | "Module" | "End") as k, j) -> scope k doc text j
     | Some (k, j) when List.mem k definitions ->
         Option.iter (fun (x, _) -> item doc x) (next_ident text j)
+    | Some ("Include", j) ->
+        let here = List.filter_map Fun.id !scopes in
+        Option.iter (fun (x, _) ->
+            match here with
+            | _ :: outer -> aliases := (here, x :: outer) :: !aliases
+            | [] -> ())
+          (next_ident text j)
     | Some (k, j) when List.mem k records ->
         Option.iter (fun (x, _) -> item doc x) (next_ident text j);
         List.iter (fun (x, d) -> item d x) (field_docs text inner)
@@ -438,10 +453,20 @@ let () =
       in
       (* the model's own definitions first *)
       let own = table (scan model) and docs = table (List.concat_map scan others) in
-      let find key =
+      let lookup key =
         match Hashtbl.find_opt own key with
         | Some doc -> doc
         | None -> Option.join (Hashtbl.find_opt docs key)
+      in
+      (* else the comment of the same item in a module that this one includes *)
+      let find key =
+        match lookup key, key with
+        | Some doc, _ -> Some doc
+        | None, Item (x :: path) ->
+            List.find_map
+              (fun (m, n) -> if m = path then lookup (Item (x :: n)) else None)
+              !aliases
+        | None, _ -> None
       in
       Option.iter (fun d -> print_string ("\n" ^ comment "" d ^ "\n")) (opening model);
       let lines = String.split_on_char '\n' (read_file file) in

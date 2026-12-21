@@ -43,12 +43,16 @@
     that keep the laws of [MapSig] and [PArraySig]. The time bounds are not
     proved.
 
-    - [Make] is the union-find, extracted to OCaml as [Disjoint.Make], over
-      OCaml's maps and the library's persistent arrays:
-      [Disjoint.Make (String) (Map.Make (String)) (Parray)].
-    - [Laws] proves the laws ([LawfulUnionFindOf]), with the invariant [inv]:
-      every link goes to an index of the array, of a higher rank, and the map
-      and the array of elements are inverses.
+    - [Core] is the code: the nodes and every function on them.
+    - [Make] is [Core] sealed with the spec's [UnionFindOf], extracted to
+      OCaml as [Disjoint.Make], over OCaml's maps and the library's
+      persistent arrays: [Disjoint.Make (String) (Map.Make (String)) (Parray)].
+      Its type [t] is abstract, so code outside can only build union-finds
+      with the operations, which keep the invariant.
+    - [Laws] proves the laws of [Core] ([LawfulUnionFindOf]), with the
+      invariant [inv]: every link goes to an index of the array, of a higher
+      rank, and the map and the array of elements are inverses. [invb]
+      decides it, and [depth] counts the steps of [find], for tests.
 
     Usage, from OCaml:
     {[
@@ -62,6 +66,14 @@
       let _ = Uf.count u             (* 2 *)
       let _ = Uf.union "a" "b" u == u  (* true: already together *)
     ]} *)
+
+(** val seq : int -> int -> int list **)
+
+let rec seq start len =
+  (fun fO fS n -> if n=0 then fO () else fS (n-1))
+    (fun _ -> [])
+    (fun len0 -> start :: (seq (Stdlib.Int.succ start) len0))
+    len
 
 (** A type with a boolean equality: what [ArcGraph.Make] needs of the
     vertices, and [UnionFind.Make] of the elements. *)
@@ -125,7 +137,7 @@ module type PArraySig =
  end
 
 (** A union-find of elements [E], over maps [M] from them and persistent
-    arrays [A]. *)
+    arrays [A]: [Core], with its type abstract. *)
 module Make =
  functor (E:EqSig) ->
  functor (M:MapSig with type key = E.t) ->
@@ -323,4 +335,47 @@ module Make =
     List.length
       (List.filter (fun b -> is_root_node (node_at u.nodes (snd b)))
         (M.bindings u.index))
+
+  (** val steps : int -> node A.t -> int -> int **)
+
+  (** [steps fuel ns i]: the number of links from [i] to its root, counting
+      at most [fuel] of them. *)
+  let rec steps fuel ns i =
+    (fun fO fS n -> if n=0 then fO () else fS (n-1))
+      (fun _ -> 0)
+      (fun f ->
+      match node_at ns i with
+      | Root _ -> 0
+      | Link (p, _) -> Stdlib.Int.succ (steps f ns p))
+      fuel
+
+  (** val depth : E.t -> t -> int **)
+
+  (** [depth x u]: the number of links from [x] to its root; [0] if [u] has
+      no [x]. *)
+  let depth x u =
+    match M.find_opt x u.index with
+    | Some i -> steps (Stdlib.Int.succ (A.length u.nodes)) u.nodes i
+    | None -> 0
+
+  (** val invb : t -> bool **)
+
+  (** Whether [u] keeps the invariant: the map and the array of elements are
+      inverses, with as many elements as nodes, and every link goes to an
+      index, of a higher rank. *)
+  let invb u =
+    let n = A.length u.nodes in
+    (&&)
+      ((&&)
+        ((&&) ((=) (A.length u.elts) n)
+          ((=) (List.length (M.bindings u.index)) n))
+        (List.for_all (fun b ->
+          (&&) ((<) (snd b) n)
+            (E.equal (A.get u.elts (snd b) (fst b)) (fst b)))
+          (M.bindings u.index)))
+      (List.for_all (fun i ->
+        match node_at u.nodes i with
+        | Root _ -> true
+        | Link (p, k) -> (&&) ((<) p n) ((<) k (rank_of (node_at u.nodes p))))
+        (seq 0 n))
  end

@@ -80,6 +80,9 @@ From Stdlib Require Import ExtrOcamlNatInt.
    empty. The algorithms use [Init.Nat.eqb], the same function outside any
    module, so it is mapped too. *)
 Extract Inlined Constant Init.Nat.eqb => "(=)".
+(* [Init.Nat.ltb] is not mapped by ExtrOcamlNatInt either: without this, it would
+   be extracted as a recursive [leb] on the predecessors. *)
+Extract Inlined Constant Init.Nat.ltb => "(<)".
 From Fungi.model Require Sigs AdjGraph ArcGraph UGraph Matrix View.
 From Fungi.transform Require AdjArc GraphMatrix UndirectedMatrix.
 From Fungi.algo.acyclic Require FindCycle.

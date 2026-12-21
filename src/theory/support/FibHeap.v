@@ -28,13 +28,17 @@
     least element comes out first, for elements whose order is total and
     transitive. The time bounds of a Fibonacci heap are not proved.
 
-    - [Make] is the heap, extracted to OCaml as [Fibheap.Make]. The order is
+    - [Core] is the code: the trees and every function on them.
+    - [Make] is [Core] sealed with the spec's [FibHeapOf], extracted to OCaml
+      as [Fibheap.Make]: its type [t] is abstract, so code outside can only
+      build heaps with the operations, which keep the invariant. The order is
       the [leb] of its elements, fixed for each heap module: a max-heap is a
       min-heap with [leb] flipped, and the laws hold for it too, as the
       flipped order is total and transitive as well. Its [find_min] gives a
       greatest element, and its [decrease] raises one.
-    - [Laws] proves the laws ([LawfulFibHeapOf]), with the invariant [inv]:
-      each tree is heap-ordered, and the pointer is to a least root.
+    - [Laws] proves the laws of [Core] ([LawfulFibHeapOf]), with the
+      invariant [inv]: each tree is heap-ordered, and the pointer is to a
+      least root. [invb] decides it, for tests.
 
     Usage, from OCaml:
 [[
@@ -54,8 +58,9 @@ Import ListNotations.
 From Fungi.model Require Import FibHeap.
 From Fungi.spec Require Import FibHeap.
 
-(** A Fibonacci heap of elements [E]. *)
-Module Make (E : ElemSig).
+(** The code of a Fibonacci heap of elements [E], with its representation
+    open, for the proofs; [Make] is what the rest of the world sees. *)
+Module Core (E : ElemSig).
 
   (** A tree: its root, its rank, whether it is marked, and its children. The
       rank is the number of children. A node is marked when it has lost a
@@ -295,12 +300,29 @@ Module Make (E : ElemSig).
 
   (** [to_sorted h]: the elements of [h], least first. *)
   Definition to_sorted (h : t) : list E.t := drain (size h) h.
+
+  (** Whether each child of each node of [u] comes after or with it. *)
+  Fixpoint orderedb (u : tree) : bool :=
+    let '(Node x _ _ ks) := u in forallb (fun k => E.leb x (root k) && orderedb k) ks.
+
+  (** Whether [h] keeps the invariant: its trees are heap-ordered, and the
+      root that [Heap] points to comes before or with the others. *)
+  Definition invb (h : t) : bool :=
+    match h with
+    | Empty => true
+    | Heap m rs => forallb orderedb (m :: rs) && forallb (fun u => E.leb (root m) (root u)) rs
+    end.
+End Core.
+
+(** A Fibonacci heap of elements [E]: [Core], with its type abstract. *)
+Module Make (E : ElemSig) : FibHeapOf E.
+  Include Core E.
 End Make.
 
 (** ** The laws *)
 
 Module Laws (E : LawfulElemSig) <: LawfulFibHeapOf E.
-  Include Make E.
+  Include Core E.
 
   Lemma leb_refl x : E.leb x x = true.
   Proof. destruct (E.leb_total x x); assumption. Qed.
@@ -376,6 +398,25 @@ Module Laws (E : LawfulElemSig) <: LawfulFibHeapOf E.
   Lemma ordered_inv x r mk ks :
     ordered (Node x r mk ks) <-> forall k, In k ks -> E.leb x (root k) = true /\ ordered k.
   Proof. split; [intro H; inversion H; assumption | apply ordered_node]. Qed.
+
+  Lemma orderedb_spec u : orderedb u = true <-> ordered u.
+  Proof.
+    induction u as [x r mk ks IH] using tree_ind'. rewrite Forall_forall in IH.
+    cbn [orderedb]. rewrite forallb_forall, ordered_inv.
+    split; intros H k Hk; specialize (H k Hk).
+    - apply andb_true_iff in H as [H1 H2]. split; [exact H1 | apply (IH k Hk); exact H2].
+    - destruct H as [H1 H2]. apply andb_true_iff. split; [exact H1 | apply (IH k Hk); exact H2].
+  Qed.
+
+  Lemma invb_spec h : invb h = true <-> inv h.
+  Proof.
+    destruct h as [| m rs]; [cbn; split; auto |].
+    change (forallb orderedb (m :: rs) && forallb (fun u => E.leb (root m) (root u)) rs = true <->
+            Forall ordered (m :: rs) /\ Forall (fun u => E.leb (root m) (root u) = true) rs).
+    rewrite andb_true_iff, !forallb_forall, !Forall_forall.
+    split; intros [H1 H2]; split; intros u Hu;
+      [apply orderedb_spec, H1, Hu | apply H2, Hu | apply orderedb_spec, H1, Hu | apply H2, Hu].
+  Qed.
 
   Lemma ordered_relabel x r mk ks r' mk' : ordered (Node x r mk ks) -> ordered (Node x r' mk' ks).
   Proof. rewrite !ordered_inv. exact (fun H => H). Qed.

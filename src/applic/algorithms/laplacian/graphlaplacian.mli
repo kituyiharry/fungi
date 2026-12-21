@@ -45,10 +45,13 @@
     weights. A monoid, with [one] and [sub]. *)
 module type NumSig =
  sig
+  (** The values. *)
   type t
 
+  (** The identity of [add]: the sum of nothing. *)
   val zero : t
 
+  (** [add x y]: [x] and [y] combined. *)
   val add : t -> t -> t
 
   (** [1]. *)

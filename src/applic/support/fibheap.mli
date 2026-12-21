@@ -32,13 +32,17 @@
     least element comes out first, for elements whose order is total and
     transitive. The time bounds of a Fibonacci heap are not proved.
 
-    - [Make] is the heap, extracted to OCaml as [Fibheap.Make]. The order is
+    - [Core] is the code: the trees and every function on them.
+    - [Make] is [Core] sealed with the spec's [FibHeapOf], extracted to OCaml
+      as [Fibheap.Make]: its type [t] is abstract, so code outside can only
+      build heaps with the operations, which keep the invariant. The order is
       the [leb] of its elements, fixed for each heap module: a max-heap is a
       min-heap with [leb] flipped, and the laws hold for it too, as the
       flipped order is total and transitive as well. Its [find_min] gives a
       greatest element, and its [decrease] raises one.
-    - [Laws] proves the laws ([LawfulFibHeapOf]), with the invariant [inv]:
-      each tree is heap-ordered, and the pointer is to a least root.
+    - [Laws] proves the laws of [Core] ([LawfulFibHeapOf]), with the
+      invariant [inv]: each tree is heap-ordered, and the pointer is to a
+      least root. [invb] decides it, for tests.
 
     Usage, from OCaml:
     {[
@@ -78,51 +82,12 @@ module type ElemSig =
   val equal : t -> t -> bool
  end
 
-(** A Fibonacci heap of elements [E]. *)
+(** A Fibonacci heap of elements [E]: [Core], with its type abstract. *)
 module Make :
  functor (E:ElemSig) ->
  sig
-  type tree =
-  | Node of E.t * int * bool * tree list
-
-  (** A heap: empty, or a least root and the other roots. *)
-  type heap =
-  | Empty
-  | Heap of tree * tree list
-
   (** A heap. *)
-  type t = heap
-
-  (** The element at the root of a tree. *)
-  val root : tree -> E.t
-
-  (** The rank of a tree. *)
-  val rank : tree -> int
-
-  (** The tree of one node. *)
-  val single : E.t -> tree
-
-  (** [u], unmarked: what a child becomes when it is made a root. *)
-  val unmark : tree -> tree
-
-  (** [link u v]: the larger root of the two, made the first child of the
-      smaller. *)
-  val link : tree -> tree -> tree
-
-  (** [meld u ts]: [u] added to [ts], a list of trees by increasing rank,
-      linking it with any tree of the same rank, and the result with the next,
-      and so on. *)
-  val meld : tree -> tree list -> tree list
-
-  (** [consolidate ts]: the trees of [ts], linked until no two have the same
-      rank. *)
-  val consolidate : tree list -> tree list
-
-  (** [pick m ts]: a tree with the least root of [m :: ts], and the others. *)
-  val pick : tree -> tree list -> tree * tree list
-
-  (** The heap with the roots [ts]. *)
-  val of_roots : tree list -> heap
+  type t
 
   (** The heap with no elements. *)
   val empty : t
@@ -130,22 +95,11 @@ module Make :
   (** Whether a heap has no elements. *)
   val is_empty : t -> bool
 
-  (** The number of nodes of a tree. *)
-  val tsize : tree -> int
-
   (** [size h]: the number of elements of [h], in time linear in it. *)
   val size : t -> int
 
   (** [insert x h]: [h] with [x], as a new root, in constant time. *)
   val insert : E.t -> t -> t
-
-  (** [shorter l1 l2]: whether [l1] has no more trees than [l2], in time
-      linear in the shorter. *)
-  val shorter : tree list -> tree list -> bool
-
-  (** [join r1 r2]: the trees of both, in any order: the shorter list is
-      added onto the longer, which is shared, not copied. *)
-  val join : tree list -> tree list -> tree list
 
   (** [merge h1 h2]: the roots of both, in time linear in the fewer of
       them. *)
@@ -158,35 +112,6 @@ module Make :
       children become roots, and the roots are consolidated. *)
   val delete_min : t -> (E.t * t) option
 
-  (** [dec_list f ts]: [f] on the first of the trees [ts] for which it gives
-      something; [None] if it gives nothing for any. What [f] gives for a tree
-      replaces it in [ts]. *)
-  val dec_list :
-    (tree -> ((tree list * tree list) * bool) option) -> tree list -> ((tree
-    list * tree list) * bool) option
-
-  (** [dec_tree x y p u]: [y] in place of the first [x] in [u], a child of a
-      node [p]; [None] if [u] has no [x]. It gives what replaces [u] among the
-      children of [p], none or one tree, the trees cut off, to be made roots,
-      and whether [p] lost a child. The node of [x] is cut if [y] does not come
-      after [p]. A node that loses a child is cut if it is marked, and marked
-      if not. *)
-  val dec_tree :
-    E.t -> E.t -> E.t -> tree -> ((tree list * tree list) * bool) option
-
-  (** [dec_root x y u]: [y] in place of the first [x] in a root [u]: what
-      replaces [u], and the trees cut off, to be made roots; [None] if [u] has
-      no [x]. *)
-  val dec_root : E.t -> E.t -> tree -> (tree * tree list) option
-
-  (** [dec_roots x y seen ts]: [dec_root x y] on the first of the roots [ts]
-      with an [x], and the other roots, with those of [seen]; [None] if none
-      has an [x]. The roots before it are kept in [seen], so that the search
-      takes no stack, and the roots after it are shared. *)
-  val dec_roots :
-    E.t -> E.t -> tree list -> tree list -> ((tree * tree list) * tree list)
-    option
-
   (** [decrease x y h]: [h] with [y] in place of [x]; [None] if [h] has no [x],
       or if [y] does not come before or with [x]. It searches the least root
       for [x], then the others. The other roots come after or with the least
@@ -197,15 +122,13 @@ module Make :
   (** [of_list l]: the heap of the elements of [l]. *)
   val of_list : E.t list -> t
 
-  (** The elements of a tree, root first. *)
-  val elems : tree -> E.t list
+  (** [to_sorted h]: the elements of [h], least first. *)
+  val to_sorted : t -> E.t list
 
   (** [elements h]: the elements of [h], in no particular order. *)
   val elements : t -> E.t list
 
-  (** [drain n h]: the first [n] elements to come out of [h]. *)
-  val drain : int -> t -> E.t list
-
-  (** [to_sorted h]: the elements of [h], least first. *)
-  val to_sorted : t -> E.t list
+  (** Whether [h] keeps the invariant: its trees are heap-ordered, and the
+      root that [Heap] points to comes before or with the others. *)
+  val invb : t -> bool
  end

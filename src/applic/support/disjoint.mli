@@ -43,12 +43,16 @@
     that keep the laws of [MapSig] and [PArraySig]. The time bounds are not
     proved.
 
-    - [Make] is the union-find, extracted to OCaml as [Disjoint.Make], over
-      OCaml's maps and the library's persistent arrays:
-      [Disjoint.Make (String) (Map.Make (String)) (Parray)].
-    - [Laws] proves the laws ([LawfulUnionFindOf]), with the invariant [inv]:
-      every link goes to an index of the array, of a higher rank, and the map
-      and the array of elements are inverses.
+    - [Core] is the code: the nodes and every function on them.
+    - [Make] is [Core] sealed with the spec's [UnionFindOf], extracted to
+      OCaml as [Disjoint.Make], over OCaml's maps and the library's
+      persistent arrays: [Disjoint.Make (String) (Map.Make (String)) (Parray)].
+      Its type [t] is abstract, so code outside can only build union-finds
+      with the operations, which keep the invariant.
+    - [Laws] proves the laws of [Core] ([LawfulUnionFindOf]), with the
+      invariant [inv]: every link goes to an index of the array, of a higher
+      rank, and the map and the array of elements are inverses. [invb]
+      decides it, and [depth] counts the steps of [find], for tests.
 
     Usage, from OCaml:
     {[
@@ -62,6 +66,8 @@
       let _ = Uf.count u             (* 2 *)
       let _ = Uf.union "a" "b" u == u  (* true: already together *)
     ]} *)
+
+val seq : int -> int -> int list
 
 (** A type with a boolean equality: what [ArcGraph.Make] needs of the
     vertices, and [UnionFind.Make] of the elements. *)
@@ -125,76 +131,28 @@ module type PArraySig =
  end
 
 (** A union-find of elements [E], over maps [M] from them and persistent
-    arrays [A]. *)
+    arrays [A]: [Core], with its type abstract. *)
 module Make :
  functor (E:EqSig) ->
  functor (M:MapSig with type key = E.t) ->
  functor (A:PArraySig) ->
  sig
-  (** A node: a root of a class, or a link to the index of its parent. Each
-      has a rank; that of a link is the rank it had as a root, which no
-      longer changes. *)
-  type node =
-  | Root of int
-  | Link of int * int
-
-  (** The rank of a node. *)
-  val rank_of : node -> int
-
-  (** A union-find: the index of each element, the element at each index, and
-      the node at each index. *)
-  type uf = { index : int M.t; elts : E.t A.t; nodes : node A.t }
-
-  val index : uf -> int M.t
-
-  val elts : uf -> E.t A.t
-
-  val nodes : uf -> node A.t
-
   (** A union-find. *)
-  type t = uf
+  type t
 
   (** No elements. *)
   val empty : t
-
-  (** [mem x u]: whether [u] holds [x]. *)
-  val mem : E.t -> t -> bool
 
   (** [add x u]: [u], with [x] at the next index, a root of rank 0, if it is
       new. *)
   val add : E.t -> t -> t
 
-  (** The node at index [i]. *)
-  val node_at : node A.t -> int -> node
-
-  (** [walk fuel ns i]: the index of the root that the links from [i] lead
-      to, and its rank, following at most [fuel] of them. The proofs show
-      that the fuel does not run out. *)
-  val walk : int -> node A.t -> int -> int * int
-
-  (** The root of index [i], and its rank: the links from [i] are fewer than
-      the indexes. *)
-  val root_of : node A.t -> int -> int * int
+  (** [mem x u]: whether [u] holds [x]. *)
+  val mem : E.t -> t -> bool
 
   (** [find x u]: the representative of the class of [x], its root; [None]
       if [u] has no [x]. *)
   val find : E.t -> t -> E.t option
-
-  (** [same x y u]: whether [x] and [y] are both in [u], in the same class. *)
-  val same : E.t -> E.t -> t -> bool
-
-  (** [relink fuel ns i r]: [ns], with each index on the way from [i] to its
-      root [r] linked to [r] straight; those already are, and their ranks,
-      stay as they are. *)
-  val relink : int -> node A.t -> int -> int -> node A.t
-
-  (** Path compression: every index from [i] to its root [r], linked to it. *)
-  val compress_from : node A.t -> int -> int -> node A.t
-
-  (** [compress x u]: [u], with every element on the way from [x] to its
-      root linked to it straight. The classes and representatives stay the
-      same. *)
-  val compress : E.t -> t -> t
 
   (** [union x y u]: [u], with the classes of [x] and [y] joined. The paths
       from [x] and [y] are compressed, then the root of lower rank is linked
@@ -203,13 +161,27 @@ module Make :
       they are in the same class already. *)
   val union : E.t -> E.t -> t -> t
 
+  (** [same x y u]: whether [x] and [y] are both in [u], in the same class. *)
+  val same : E.t -> E.t -> t -> bool
+
+  (** [compress x u]: [u], with every element on the way from [x] to its
+      root linked to it straight. The classes and representatives stay the
+      same. *)
+  val compress : E.t -> t -> t
+
   (** The elements, each once, in the order of the map's bindings. *)
   val elements : t -> E.t list
-
-  (** Whether a node is a root. *)
-  val is_root_node : node -> bool
 
   (** [count u]: the number of classes, which is the number of roots, in time
       linear in the number of elements. *)
   val count : t -> int
+
+  (** [depth x u]: the number of links from [x] to its root; [0] if [u] has
+      no [x]. *)
+  val depth : E.t -> t -> int
+
+  (** Whether [u] keeps the invariant: the map and the array of elements are
+      inverses, with as many elements as nodes, and every link goes to an
+      index, of a higher rank. *)
+  val invb : t -> bool
  end

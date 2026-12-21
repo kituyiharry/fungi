@@ -32,13 +32,17 @@
     least element comes out first, for elements whose order is total and
     transitive. The time bounds of a Fibonacci heap are not proved.
 
-    - [Make] is the heap, extracted to OCaml as [Fibheap.Make]. The order is
+    - [Core] is the code: the trees and every function on them.
+    - [Make] is [Core] sealed with the spec's [FibHeapOf], extracted to OCaml
+      as [Fibheap.Make]: its type [t] is abstract, so code outside can only
+      build heaps with the operations, which keep the invariant. The order is
       the [leb] of its elements, fixed for each heap module: a max-heap is a
       min-heap with [leb] flipped, and the laws hold for it too, as the
       flipped order is total and transitive as well. Its [find_min] gives a
       greatest element, and its [decrease] raises one.
-    - [Laws] proves the laws ([LawfulFibHeapOf]), with the invariant [inv]:
-      each tree is heap-ordered, and the pointer is to a least root.
+    - [Laws] proves the laws of [Core] ([LawfulFibHeapOf]), with the
+      invariant [inv]: each tree is heap-ordered, and the pointer is to a
+      least root. [invb] decides it, for tests.
 
     Usage, from OCaml:
     {[
@@ -85,7 +89,7 @@ module type ElemSig =
   val equal : t -> t -> bool
  end
 
-(** A Fibonacci heap of elements [E]. *)
+(** A Fibonacci heap of elements [E]: [Core], with its type abstract. *)
 module Make =
  functor (E:ElemSig) ->
  struct
@@ -400,4 +404,21 @@ module Make =
   (** [to_sorted h]: the elements of [h], least first. *)
   let to_sorted h =
     drain (size h) h
+
+  (** val orderedb : tree -> bool **)
+
+  (** Whether each child of each node of [u] comes after or with it. *)
+  let rec orderedb = function
+  | Node (x, _, _, ks) ->
+    List.for_all (fun k -> (&&) (E.leb x (root k)) (orderedb k)) ks
+
+  (** val invb : t -> bool **)
+
+  (** Whether [h] keeps the invariant: its trees are heap-ordered, and the
+      root that [Heap] points to comes before or with the others. *)
+  let invb = function
+  | Empty -> true
+  | Heap (m, rs) ->
+    (&&) (List.for_all orderedb (m :: rs))
+      (List.for_all (fun u -> E.leb (root m) (root u)) rs)
  end

@@ -318,6 +318,12 @@ same union-find:
     Uf.count u;;                                        (* 2 *)
 ```
 
+The types of `Fibheap` and `Disjoint` are abstract: a heap or a union-find
+can only be built with their operations, which keep the invariant that the
+proofs assume (heap order; links that go up in rank). Each has `invb`, which
+checks that invariant, for tests, and `Disjoint` has `depth`, the number of
+links from an element to its representative.
+
 `examples/ordgraph/flights.ml` is a complete program, including how to run the
 algorithms above on it. `examples/matrix/distances.ml` finds the fastest way
 between every two cities on a `Matrix`.

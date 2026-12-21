@@ -56,6 +56,13 @@ Module Type UnionFindOf (E : EqSig).
   Parameter elements : t -> list E.t.
   (** The number of classes. *)
   Parameter count    : t -> nat.
+  (** [depth x u]: how many steps [find x u] takes to the representative,
+      for tests and measurements; [0] for a representative, and for an
+      element [u] does not have. *)
+  Parameter depth    : E.t -> t -> nat.
+  (** Whether a union-find keeps the invariant [inv] of the laws, decided:
+      every union-find that the operations make does. For tests. *)
+  Parameter invb     : t -> bool.
 End UnionFindOf.
 
 Module Type UnionFindLaws (E : EqSig) (Import U : UnionFindOf E).
@@ -66,6 +73,8 @@ Module Type UnionFindLaws (E : EqSig) (Import U : UnionFindOf E).
   Axiom inv_add   : forall x u, inv u -> inv (add x u).
   Axiom inv_union : forall x y u, inv u -> inv (union x y u).
   Axiom inv_compress : forall x u, inv u -> inv (compress x u).
+  (** [invb] decides [inv]. *)
+  Axiom invb_spec : forall u, invb u = true <-> inv u.
 
   (** Each operation does to "in the same class" what the model does. *)
   Axiom same_empty : forall a b, same a b empty = true <-> part_empty a b.
@@ -89,6 +98,10 @@ Module Type UnionFindLaws (E : EqSig) (Import U : UnionFindOf E).
 
   (** [compress] changes no representative, so no class. *)
   Axiom find_compress : forall x a u, inv u -> find a (compress x u) = find a u.
+
+  (** A representative, and a missing element, are no steps away. *)
+  Axiom depth_find    : forall x u, inv u -> find x u = Some x -> depth x u = 0.
+  Axiom depth_missing : forall x u, mem x u = false -> depth x u = 0.
 
   Axiom elements_spec  : forall x u, In x (elements u) <-> mem x u = true.
   Axiom elements_nodup : forall u, NoDup (elements u).

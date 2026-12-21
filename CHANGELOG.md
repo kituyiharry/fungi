@@ -220,18 +220,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   against a list of classes on random operations, with every version read
   back in any order, that `union` stops early, that compression links
   straight to the root, and that the trees stay logarithmic over 100,000
-  elements.
+  elements. The docs of `EqSig` and `MapSig` (`model/Sigs.v`) now speak of
+  elements as well as vertices. The `uf/` workloads of `bench/` compare it
+  with the legacy `Unionfind`: building, unions, same queries mixed with
+  unions, and `count` (`bench.exe -only uf/`).
 - **`Parray`: persistent arrays** (`src/applic/support/parray.ml`), for
   `Disjoint`: `get` and `set` take constant time on the newest version, and
   older ones stay readable, by rerooting (Baker; Conchon and Filliâtre).
   Handwritten and not verified, with `empty`, `length`, `get` (with the value
   to give outside the indexes), `set`, `push`, `of_list` and `to_list`;
   `test/structures/parray_tests.ml` checks it against lists, applying random
-  operations to random older versions. The docs of `EqSig` and `MapSig`
-  (`model/Sigs.v`) now speak of elements as well as vertices.
-  The `uf/` workloads of `bench/` compare it with the legacy `Unionfind`:
-  building, unions, same queries mixed with unions, and `count`
-  (`bench.exe -only uf/`).
+  operations to random older versions.
+- **`Fibheap` and `Disjoint` are abstract, and decide their invariants.**
+  `support/FibHeap.v` and `support/UnionFind.v` each split into `Core`, the
+  code with its representation open, which `Laws` proves, and `Make`,
+  `Core` sealed with the spec's signature (`FibHeapOf`, `UnionFindOf`),
+  which is what is extracted: the OCaml type `t` is abstract, and only the
+  spec's operations are exported, so OCaml code can no longer build a heap
+  or a union-find that breaks the invariant the laws assume. The trees,
+  nodes and helpers (`root`, `walk`, `relink`, ...) are no longer visible.
+  Each spec gains `invb`, the invariant decided, with the law
+  `invb_spec : invb x = true <-> inv x`, and `UnionFindOf` gains `depth x u`,
+  the number of links from `x` to its root, with `depth_find` and
+  `depth_missing`; the tests check `invb` after every operation and measure
+  the trees with `depth`. The union-find's invariant now says that each
+  index is an element's outright, rather than through a default element.
+  `Extract.v` maps `Init.Nat.ltb` to `(<)`. `scripts/extract_docs` gives a
+  module that `Include`s another the comments of the included one, which
+  documents the sealed `Make`s, and also fills in docs that were missing in
+  `ugraph.ml(i)` and `graphlaplacian.ml(i)`.
 - **`Serde`: writing graphs out and reading them back**
   (`src/theory/algo/serde/`, `src/applic/algorithms/serde/`, `src/sexp/`).
   A graph is written as a document, the statements of a DOT file, which a
