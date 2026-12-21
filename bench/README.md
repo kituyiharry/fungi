@@ -3,7 +3,8 @@
 For the OCaml code extracted from the Rocq theory: the graphs
 (`src/applic/internals`), the algorithms (`src/applic/algorithms`), through
 the modules that wrap them, the Fibonacci heap (`src/applic/support`),
-against other heaps, and the union-find, against the legacy one. The older benchmarks of `Graph` and the heap are in
+against other heaps, the union-find, against the legacy one, and the minimum
+spanning trees, against the legacy ones. The older benchmarks of `Graph` and the heap are in
 `test/bench`.
 
 Run everything from the repository, with dune on the `PATH` (`opam exec --` if
@@ -52,6 +53,28 @@ a hash table and arrays, union by size, path compression). The elements are
 ```sh
 dune exec bench/bench.exe -- -only uf/union       # the two side by side
 dune exec bench/bench.exe -- -only uf/            # every union-find workload
+```
+
+The `span/` workloads find minimum spanning trees two ways: `verified`,
+`Span.Make (Uadj) (Int)` (over `Disjoint` and `Fibheap`, returning the
+edges), and `legacy`, `Graph.Span` (over `Unionfind`, `List.fast_sort` and
+`Heap.MakeFibHeap`, building the tree as a graph). The graph is the same for
+both: n vertices, connected by a random tree, and random edges, about 5n in
+all, with random weights. Both list each edge both ways.
+
+| Workload | What it does |
+|---|---|
+| `span/kruskal-*` | Kruskal's algorithm on the whole graph |
+| `span/prim-*` | Prim's algorithm from vertex 0 |
+
+On one run (`-quota 1s`, 10000 vertices), the legacy Kruskal's took about a
+third of the time of the verified one (54 ms against 166 ms): it has a
+mutable union-find and sorts once, where the verified one keeps a persistent
+union-find and a heap. The verified Prim's took a little over half the time
+of the legacy one (69 ms against 118 ms).
+
+```sh
+dune exec bench/bench.exe -- -only span/          # the four side by side
 ```
 
 ```sh

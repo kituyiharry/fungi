@@ -4,7 +4,7 @@
 ; files into it. The graphs and their conversions, Fungi.Adjgraph, Fungi.Arcgraph,
 ; Fungi.Ugraph, Fungi.Adjarc and Fungi.Graphmatrix, go to ../applic/internals, and
 ; the algorithms, such as Fungi.Findcycle, Fungi.Traversal,
-; Fungi.Graphlaplacian and Fungi.Graphserde, to ../applic/algorithms, and the
+; Fungi.Graphlaplacian, Fungi.Graphserde and Fungi.Spanning, to ../applic/algorithms, and the
 ; supporting data structures, Fungi.Fibheap and Fungi.Disjoint, to ../applic/support. Building fungi therefore needs
 ; Rocq.
 ;
@@ -18,5 +18,5 @@
 (rocq.extraction
  (prelude Extract)
  (extracted_modules adjgraph arcgraph ugraph adjarc graphmatrix findcycle traversal
-  graphlaplacian graphserde fibheap disjoint)
+  graphlaplacian graphserde fibheap disjoint spanning)
  (theories Stdlib Fungi))

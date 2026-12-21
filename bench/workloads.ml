@@ -3,7 +3,8 @@
    graphs of a given size. The heap workloads run the same work on three
    priority queues, side by side: Fibheap, Binheap, a binary heap, and the
    legacy Heap.MakeFibHeap. The union-find workloads, in the same way, run
-   Disjoint and the legacy Unionfind.MakeDisjointSet.
+   Disjoint and the legacy Unionfind.MakeDisjointSet, and the spanning tree
+   workloads Span and the legacy Graph.Span.
 
    Each workload builds its input once, in [prepare], outside what is measured,
    and returns the function to measure. The graphs are random but fixed: the
@@ -39,6 +40,10 @@ end
 module Fib    = Fibheap.Make (Elem)
 module Bin    = Binheap.Make (Elem)
 module Legacy = Heap.MakeFibHeap (Heap.Adapt (Int))
+
+module Tree     = Span.Make (Uadj) (Int)
+module Old      = Graph.MakeGraph (struct type t = int type edge = int let compare = Int.compare end)
+module Old_span = Old.Span (Graph.Adapt (Int))
 
 module Dsu    = Disjoint.Make (Int) (Map.Make (Int)) (Parray)
 module Oldsu  = Unionfind.MakeDisjointSet (struct
@@ -86,6 +91,24 @@ let wadj n es : int Adj.graph =
     build Adj.add_vertex (fun u v -> Adj.add_weight (u + v) u v) Adj.empty n es
 let wuadj n es : int Uadj.graph =
     build Uadj.add_vertex (fun u v -> Uadj.add_weight (u + v) u v) Uadj.empty n es
+
+(* a connected undirected graph for the spanning trees: a random tree, so
+   that Prim's reaches every vertex, and the random edges, about five edges
+   per vertex in all, each with a random weight. The same edges, as an Uadj
+   graph and as a legacy Graph, both ways. *)
+let span_edges n =
+    let st = Random.State.make [| n; 7 |] in
+    List.map (fun (u, v) -> (u, v, Random.State.int st 1_000)) (tree_edges n @ random_edges n)
+
+let span_uadj n es : int Uadj.graph =
+    let g = List.fold_left (fun g v -> Uadj.add_vertex v g) Uadj.empty (List.init n Fun.id) in
+    List.fold_left (fun g (u, v, w) -> Uadj.add_weight w u v g) g es
+
+let span_old n es =
+    let g = List.fold_left (fun g v -> Old.add v g) Old.empty (List.init n Fun.id) in
+    List.fold_left (fun g (u, v, w) -> Old.add_weight2 w u v g) g es
+
+let span_sizes = [ 1_000; 10_000 ]
 
 (* n random priorities, some of them the same *)
 let random_ints n =
@@ -378,6 +401,22 @@ let all = [
       sizes = uf_sizes; profile = 1_000_000;
       prepare = (fun n -> let s = old_build n in old_unions (random_pairs n) s;
           fun () -> ignore (Sys.opaque_identity s.Oldsu.count)) };
+
+    { name = "span/kruskal-verified"; doc = "Span.kruskal (Disjoint, Fibheap) on a connected undirected graph of n vertices, 5n edges";
+      sizes = span_sizes; profile = 100_000;
+      prepare = (fun n -> let g = span_uadj n (span_edges n) in fun () -> ignore (Tree.kruskal g)) };
+
+    { name = "span/kruskal-legacy"; doc = "legacy Graph.Span.kruskal (sort, Unionfind) on the same graph";
+      sizes = span_sizes; profile = 100_000;
+      prepare = (fun n -> let g = span_old n (span_edges n) in fun () -> ignore (Old_span.kruskal g)) };
+
+    { name = "span/prim-verified"; doc = "Span.prim (Fibheap, a Set) from vertex 0, on the same graph";
+      sizes = span_sizes; profile = 100_000;
+      prepare = (fun n -> let g = span_uadj n (span_edges n) in fun () -> ignore (Tree.prim g 0)) };
+
+    { name = "span/prim-legacy"; doc = "legacy Graph.Span.prim (Heap.MakeFibHeap) from vertex 0, on the same graph";
+      sizes = span_sizes; profile = 100_000;
+      prepare = (fun n -> let g = span_old n (span_edges n) in fun () -> ignore (Old_span.prim 0 g)) };
 ]
 
 let find name = List.find_opt (fun w -> w.name = name) all

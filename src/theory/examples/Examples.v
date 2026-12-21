@@ -24,6 +24,7 @@ From Fungi.algo.acyclic Require Import Cycle.
 From Fungi.algo.traverse Require Import Traversal.
 From Fungi.model Require Import FibHeap.
 From Fungi.model Require Import UnionFind.
+From Fungi.algo.span Require Import Forest.
 From Stdlib Require Import Sorted Permutation.
 (* for their instances *)
 Import ArcGraph NatGraph NatArcGraph.
@@ -698,3 +699,64 @@ Section UnionFinds.
     exact (union_joins u x y Hu Hx Hy).
   Qed.
 End UnionFinds.
+
+(** ** Spanning trees
+
+    Kruskal's algorithm (algo/span/Kruskal.v) on a square,
+    [1 - 2 - 3 - 4 - 1], with its diagonal [1 - 3], each edge both ways with
+    the same weight:
+<<
+        1 --2-- 2
+        | \     |
+        4   1   3
+        |     \ |
+        4 --5-- 3
+>>
+    The lightest edges are [1 - 3] and [1 - 2]. The next one, [2 - 3], would
+    close a cycle with them, so [4 - 1] comes after: the tree costs
+    [1 + 2 + 4 = 7]. Kruskal's algorithm takes a directed graph as
+    undirected, so [NatKruskal] runs on the adjacency-set graph, which can be
+    computed here. The undirected graphs ([NatUndirected]) are abstract in
+    Rocq: what Prim's algorithm does on them is said by its theorems. *)
+
+Section Spanning.
+  Definition square : Adj :=
+    gc_uweight 2 1 2 (gc_uweight 3 2 3 (gc_uweight 5 3 4 (gc_uweight 4 4 1 (gc_uweight 1 1 3
+      (gc_run [GcVertex 1; GcVertex 2; GcVertex 3; GcVertex 4]))))).
+
+  Lemma wf_square : wf square.
+  Proof. unfold square, gc_uweight. repeat apply wf_gc_weight. apply wf_gc_run. Qed.
+
+  (** The edges it keeps, lightest first, each in one of its two directions. *)
+  Example kruskal_square : NatKruskal.kruskal square = [(1, 3, 1); (1, 2, 2); (1, 4, 4)].
+  Proof. vm_compute. reflexivity. Qed.
+
+  Example square_cost : NatKruskal.cost (NatKruskal.kruskal square) = 7.
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** No spanning tree of the square costs less than [7]: from the laws,
+      without listing the trees. *)
+  Theorem square_min F : spanning (NatKruskal.wedges_of square) F -> 7 <= NatKruskal.cost F.
+  Proof.
+    intro HF. apply PeanoNat.Nat.leb_le. rewrite <- square_cost.
+    exact (NatKruskal.kruskal_min square wf_square F HF).
+  Qed.
+
+  (** On every connected undirected graph, both algorithms find trees of the
+      same cost, as both are minimum: from the laws. *)
+  Theorem kruskal_prim_cost g s : In s (NatUndirectedView.vertices_of g) ->
+    (forall x, In x (NatUndirectedView.vertices_of g) -> conn (NatPrim.wedges_of g) s x) ->
+    NatUndirectedKruskal.cost (NatUndirectedKruskal.kruskal g) = NatPrim.cost (NatPrim.prim g s).
+  Proof.
+    intros Hs Hc.
+    destruct (NatPrim.MF.msf_cost _ _ _ (NatUndirectedKruskal.kruskal_msf g I)
+                (NatPrim.prim_msf_connected g I s Hs eq_refl Hc)) as [H1 H2].
+    apply NatWeight.leb_antisym; assumption.
+  Qed.
+
+  (** Prim's tree joins its start to every vertex that it is joined to in the
+      graph, in every undirected graph: from the laws. *)
+  Theorem prim_reaches g s x : In s (NatUndirectedView.vertices_of g) ->
+    conn (NatPrim.wedges_of g) s x -> conn (NatPrim.prim g s) s x.
+  Proof. intros Hs Hx. apply (NatPrim.prim_conn g I s Hs eq_refl), Hx. Qed.
+End Spanning.

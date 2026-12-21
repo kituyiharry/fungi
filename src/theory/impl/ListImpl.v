@@ -58,6 +58,12 @@
     [NatUnionFind] is the union-find of [nat] over [NatMap] and it
     (support/UnionFind.v).
 
+    [NatWeight] implements the weights of Sigs.v with [nat], [NatEdge] orders
+    edges of [nat] by them, and [NatEdgeHeap] is the Fibonacci heap of those.
+    [NatKruskal] and [NatUndirectedKruskal] find minimum spanning forests of
+    the adjacency-set graphs, directed and undirected, and [NatPrim] minimum
+    spanning trees of the undirected ones (algo/span).
+
     [NatUGraph] and [NatArcUGraph] are their undirected graphs ([ugraph],
     GraphUndirected.v), with the same check. *)
 
@@ -75,6 +81,7 @@ From Fungi.algo.laplacian Require GraphLaplacian.
 From Fungi.algo.serde Require GraphSerde.
 From Fungi.spec Require FibHeap.
 From Fungi.support Require FibHeap UnionFind.
+From Fungi.algo.span Require Edges Kruskal Prim.
 
 (** The vertices of the models below: [nat], with its boolean equality. The
     list implementations take any [EqSig]. *)
@@ -567,6 +574,39 @@ Module DistHeap := support.FibHeap.Laws DistElem.
 
 (** [nat] in disjoint classes: the union-find over the list maps. *)
 Module NatUnionFind := support.UnionFind.Laws NatEq NatMap ListArray.
+
+(** [nat] as weights, for the spanning trees: added, and in their order. *)
+Module NatWeight <: LawfulWeightSig with Definition t := nat.
+  Definition t := nat.
+  Definition zero := 0.
+  Definition add := Nat.add.
+  Definition leb := Nat.leb.
+  Lemma add_assoc x y z : add x (add y z) = add (add x y) z.
+  Proof. apply Nat.add_assoc. Qed.
+  Lemma add_0_l x : add zero x = x.
+  Proof. reflexivity. Qed.
+  Lemma add_0_r x : add x zero = x.
+  Proof. apply Nat.add_0_r. Qed.
+  Lemma add_comm x y : add x y = add y x.
+  Proof. apply Nat.add_comm. Qed.
+  Lemma leb_total x y : leb x y = true \/ leb y x = true.
+  Proof. unfold leb. rewrite !Nat.leb_le. lia. Qed.
+  Lemma leb_trans x y z : leb x y = true -> leb y z = true -> leb x z = true.
+  Proof. unfold leb. rewrite !Nat.leb_le. lia. Qed.
+  Lemma leb_antisym x y : leb x y = true -> leb y x = true -> x = y.
+  Proof. unfold leb. rewrite !Nat.leb_le. lia. Qed.
+  Lemma add_leb_mono x y z : leb x y = true -> leb (add x z) (add y z) = true.
+  Proof. unfold leb, add. rewrite !Nat.leb_le. lia. Qed.
+End NatWeight.
+
+(** Kruskal's algorithm over the directed graphs and the undirected ones,
+    with the union-find above and the Fibonacci heap; Prim's over the
+    undirected ones, with the list sets. *)
+Module NatEdge     := Edges.EdgeOrder NatWeight NatEq.
+Module NatEdgeHeap := support.FibHeap.Laws NatEdge.
+Module NatKruskal           := Kruskal.KruskalLaws NatWeight NatEq NatUnionFind NatEdge NatEdgeHeap NatView.
+Module NatUndirectedKruskal := Kruskal.KruskalLaws NatWeight NatEq NatUnionFind NatEdge NatEdgeHeap NatUndirectedView.
+Module NatPrim              := Prim.PrimLaws NatWeight NatEq NatSet NatEdge NatEdgeHeap NatUndirectedView.
 
 (** The two models agree: the same construction script builds equivalent
     graphs with each, by [gequiv_gc_run]. *)

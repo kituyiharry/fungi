@@ -249,6 +249,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   module that `Include`s another the comments of the included one, which
   documents the sealed `Make`s, and also fills in docs that were missing in
   `ugraph.ml(i)` and `graphlaplacian.ml(i)`.
+- **`Span`: minimum spanning trees, verified** (`src/theory/algo/span/`,
+  `src/applic/algorithms/span/`). Kruskal's and Prim's algorithms, after
+  those of `Graph.Span`, now over the supporting structures: Kruskal's keeps
+  its forest in a union-find and both take edges from a heap. They are
+  extracted from `Kruskal.Kruskal` and `Prim.Prim`, functors over the weights
+  (`WeightSig`, a sum and a total order), an equality on the vertices, the
+  union-find (`UnionFindOf`) or a set (`SetSig`), the edges ordered by weight
+  (`Edges.EdgeOrder`) with a heap of them (`PQueueOf`, a new part of
+  `spec/FibHeap.v` that every `FibHeapOf` has), and the view of a graph with
+  its weights. `Span.Make (G) (W)` applies them to `Disjoint`, `Fibheap` and
+  OCaml's sets; `Span.Make_with (G) (W) (U) (H)` takes a union-find and a heap
+  maker of your own. Each gives `kruskal`, `prim`, `cost` and `edges`, the
+  edges as `((u, v), w)`. It is proved, for every lawful graph, union-find
+  and heap, that Kruskal's result is a minimum spanning forest of the
+  weighted edges (`kruskal_msf`), and that Prim's, on an undirected graph, is
+  a minimum spanning tree of the part around its start (`prim_msf`), and of
+  the whole graph when it is connected. Unlike `Graph.Span`, Kruskal's needs
+  no assumption about isolated vertices, and Prim's raises
+  `Invalid_argument` on a directed graph rather than giving a wrong tree.
+  `Forest.v` has the theory, over any list of weighted edges, for use beyond
+  these two: connections (`conn`, with `conn_cons`, the `part_union` of the
+  union-find model), forests, spanning forests, `msf`, the exchange lemma,
+  the **cut property** (`cut_property`), `promising_msf`, and `msf_cost`
+  (all minimum spanning forests cost the same). `View.v` gains
+  `WeightedViewSig` and `LawfulWeightedViewSig`, which `DirectedView` and
+  `UndirectedView` now keep, and `view.ml` gains `View.Weighted` (which
+  `Ordgraph` graphs have) and `View.With_weights`, to add the weights to any
+  view. `ListImpl.v` instantiates both algorithms (`NatKruskal`,
+  `NatUndirectedKruskal`, `NatPrim`), and `Examples.v` computes Kruskal's
+  tree of a square and proves that both algorithms agree on cost on every
+  connected undirected graph. `test/graph/span_tests.ml` checks both
+  against the least cost over every set of edges, on random graphs, and
+  against the legacy `Graph.Span`. The `span/` benchmarks compare both with
+  `Graph.Span` (see bench/README.md).
 - **`Serde`: writing graphs out and reading them back**
   (`src/theory/algo/serde/`, `src/applic/algorithms/serde/`, `src/sexp/`).
   A graph is written as a document, the statements of a DOT file, which a
@@ -423,6 +457,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are now generic in the graph type: `PathImpl` is split into `PathBase` and
   `PathCompute`, and `FlowImpl`, `MatchingImpl`, `SpanImpl` and `AlgoImpl`
   were added. The modules of `MakeGraph` keep their previous types.
+
+### Fixed
+
+- **`Graph.Span.prim` (legacy) visits each vertex once.** It used to visit a
+  vertex again each time it took out of its heap an edge to a visited one,
+  pushing that vertex's edges again: on graphs with many cycles its heap
+  grew without bound (a random graph of 18 vertices and about 90 edges did
+  not finish). It also took a loop at the start vertex into the tree, as the
+  start was not yet marked as visited. It now marks a vertex as visited when
+  it reaches it, and drops edges to visited vertices without visiting them
+  again. Found by `test/graph/span_tests.ml`, which compares it with the
+  verified `Span`.
 
 ## [0.2.0] - 2026-07-24
 

@@ -13,7 +13,9 @@
 ; traversal, extracted, and Traverse. They read a graph through View
 ; (algorithms/view.ml). laplacian/ has graphlaplacian, extracted, and Laplacian,
 ; which read a Matrix instead. serde/ has graphserde, extracted, Dot, the DOT
-; text, and Serde, which writes graphs out and reads them back.
+; text, and Serde, which writes graphs out and reads them back. span/ has
+; spanning, extracted, and Span: minimum spanning trees, by Kruskal's and Prim's
+; algorithms, over a View with weights and the structures in support/.
 ;
 ; include_subdirs unqualified keeps all of them top-level modules of the library
 ; (Fungi.Fibheap, not Fungi.Support.Fibheap).
@@ -33,5 +35,6 @@
   (public_name fungi)
   (modules treeset graph adjgraph arcgraph ugraph adjarc graphmatrix findcycle
    traversal graphlaplacian graphserde view ordgraph matrix convert acyclic traverse
-   laplacian dot serde fibheap binheap parray disjoint heap axiom unionfind)
+   laplacian dot serde fibheap binheap parray disjoint spanning span heap axiom
+   unionfind)
   (instrumentation (backend bisect_ppx)))

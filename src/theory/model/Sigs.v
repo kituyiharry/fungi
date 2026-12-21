@@ -22,6 +22,9 @@
       weights, with their laws as separate interfaces ([LawfulMonoidSig],
       [LawfulCommMonoidSig], [LawfulSemiringSig]). Algebra.v has what follows
       from the laws.
+    - [WeightSig]: weights that can be added and compared, for the spanning
+      trees (algo/span). [LawfulWeightSig] adds the laws: a total order, and
+      a commutative monoid whose sums keep the order.
     - [NumSig]: numbers that can be added and subtracted, for the weights of
       the Laplacian (algo/laplacian/GraphLaplacian.v); OCaml's [Int] and
       [Float] are implementations of it as they are. [LawfulNumSig] adds the
@@ -273,3 +276,29 @@ End GroupLaws.
     rounds: for it, the proofs are about what is computed, not about the
     result. *)
 Module Type LawfulNumSig := NumSig <+ MonoidLaws <+ CommLaws <+ GroupLaws.
+
+(** ** Weights *)
+
+(** Weights that can be added and compared: what a minimum spanning tree needs
+    of the weights of the edges (algo/span). A monoid, for the cost of a tree,
+    the sum of its weights, with [leb] (less or equal), to pick the lightest
+    edges. From OCaml's [compare], [leb x y] is [compare x y <= 0]. *)
+Module Type WeightSig.
+  Include MonoidSig.
+  (** [leb x y]: whether [x] is less than or equal to [y]. *)
+  Parameter leb : t -> t -> bool.
+End WeightSig.
+
+(** [leb] is a total order, and adding the same weight to both sides keeps
+    it. *)
+Module Type WeightLaws (Import W : WeightSig).
+  Axiom leb_total   : forall x y, leb x y = true \/ leb y x = true.
+  Axiom leb_trans   : forall x y z, leb x y = true -> leb y z = true -> leb x z = true.
+  Axiom leb_antisym : forall x y, leb x y = true -> leb y x = true -> x = y.
+  Axiom add_leb_mono : forall x y z, leb x y = true -> leb (add x z) (add y z) = true.
+End WeightLaws.
+
+(** [WeightSig] with the laws of a commutative monoid and of the order. OCaml's
+    [Int] keeps them as long as no sum overflows: past [max_int], a sum wraps
+    around, and is no longer more than its parts. *)
+Module Type LawfulWeightSig := WeightSig <+ MonoidLaws <+ CommLaws <+ WeightLaws.

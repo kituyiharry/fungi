@@ -18,6 +18,10 @@
         b  -- pq_insert x -->  x :: b, up to order
 >>
       [find_min] gives a least element, and [to_sorted] all of them, sorted.
+    - [PQueueOf] and [PQueueLaws]: the part of a heap that an algorithm
+      needs to take its elements out least first, such as the spanning trees
+      (algo/span): [insert] and [delete_min]. They are some of the
+      operations and laws above, as they are, so every lawful heap has them.
 
     support/FibHeap.v has a Fibonacci heap that keeps these laws. *)
 
@@ -127,3 +131,74 @@ Module Type FibHeapLaws (Import E : LawfulElemSig) (Import H : FibHeapOf E).
 End FibHeapLaws.
 
 Module Type LawfulFibHeapOf (E : LawfulElemSig) := FibHeapOf E <+ FibHeapLaws E.
+
+(** ** What an algorithm needs of a heap *)
+
+(** A priority queue: the operations of a heap of elements [E] that an
+    algorithm needs to take them out least first. They are those of
+    [FibHeapOf], so [FibHeap.Make] has them, and any heap of your own with
+    them will do. *)
+Module Type PQueueOf (E : ElemSig).
+  (** A heap. *)
+  Parameter t : Type.
+
+  (** The heap with no elements. *)
+  Parameter empty      : t.
+  (** [insert x h]: [h] with [x]. *)
+  Parameter insert     : E.t -> t -> t.
+  (** [find_min h]: a least element; [None] if [h] is empty. *)
+  Parameter find_min   : t -> option E.t.
+  (** [delete_min h]: a least element and the heap without it; [None] if [h]
+      is empty. *)
+  Parameter delete_min : t -> option (E.t * t).
+  (** The elements, in no particular order: the model of the heap. *)
+  Parameter elements   : t -> list E.t.
+End PQueueOf.
+
+(** The laws of [FibHeapLaws] about these operations, as they are there. *)
+Module Type PQueueLaws (Import E : LawfulElemSig) (Import H : PQueueOf E).
+  (** What every heap made by the operations keeps. *)
+  Parameter inv : t -> Prop.
+
+  Axiom inv_empty      : inv empty.
+  Axiom inv_insert     : forall x h, inv h -> inv (insert x h).
+  Axiom inv_delete_min : forall h m h', inv h -> delete_min h = Some (m, h') -> inv h'.
+
+  Axiom elements_empty  : elements empty = pq_empty.
+  Axiom elements_insert : forall x h, Permutation (elements (insert x h)) (pq_insert x (elements h)).
+
+  Axiom find_min_some : forall h m, inv h -> find_min h = Some m -> is_min leb m (elements h).
+
+  Axiom delete_min_none : forall h, delete_min h = None <-> elements h = [].
+  Axiom delete_min_some : forall h m h', delete_min h = Some (m, h') ->
+    find_min h = Some m /\ Permutation (elements h') (pq_delete_min equal m (elements h)).
+End PQueueLaws.
+
+(** A priority queue with its laws. [FibHeap.Laws E] is one, and from OCaml,
+    [Fibheap.Make (E)]. *)
+Module Type LawfulPQueueOf (E : LawfulElemSig) := PQueueOf E <+ PQueueLaws E.
+
+(** What follows from the laws of a priority queue, for the proofs of the
+    algorithms. *)
+Module PQueueFacts (Import E : LawfulElemSig) (Import H : LawfulPQueueOf E).
+  (** [delete_min] takes out a least element, and leaves the others. *)
+  Lemma pop h m h' : inv h -> delete_min h = Some (m, h') ->
+    is_min leb m (elements h) /\ Permutation (elements h) (m :: elements h') /\ inv h'.
+  Proof.
+    intros Hi Hd. destruct (delete_min_some h m h' Hd) as [Hf Hp].
+    assert (Hm : is_min leb m (elements h)) by exact (find_min_some h m Hi Hf).
+    split; [exact Hm |]. split; [| exact (inv_delete_min h m h' Hi Hd)].
+    rewrite Hp. apply (remove_one_perm equal equal_spec), Hm.
+  Qed.
+
+  (** Inserting the elements of [l] one after the other adds them. *)
+  Lemma insert_all l h : inv h ->
+    inv (fold_left (fun h x => insert x h) l h) /\
+    Permutation (elements (fold_left (fun h x => insert x h) l h)) (l ++ elements h).
+  Proof.
+    revert h. induction l as [| x l IH]; intros h Hi; [split; [exact Hi | reflexivity] |].
+    cbn. destruct (IH (insert x h) (inv_insert x h Hi)) as [Hi' Hp].
+    split; [exact Hi' |]. rewrite Hp, elements_insert. unfold pq_insert.
+    apply Permutation_sym, Permutation_middle.
+  Qed.
+End PQueueFacts.

@@ -9,7 +9,7 @@
     - src/applic/algorithms has those for the algorithms, each in a directory of
       its own: acyclic/dune for [Fungi.Findcycle], traverse/dune for
       [Fungi.Traversal], laplacian/dune for [Fungi.Graphlaplacian], serde/dune
-      for [Fungi.Graphserde];
+      for [Fungi.Graphserde], span/dune for [Fungi.Spanning];
     - src/applic/support/dune has the one for the supporting data structures:
       [Fungi.Fibheap].
 
@@ -53,6 +53,12 @@
       elements ([EqSig]), a map from them ([MapSig]), which OCaml's maps
       are, and persistent arrays ([PArraySig]), which the library's [Parray]
       are: [Disjoint.Make (String) (Map.Make (String)) (Parray)].
+    - [Edges.EdgeOrder], [Kruskal.Kruskal] and [Prim.Prim] -> [spanning.ml]:
+      minimum spanning trees, as functors over the weights ([WeightSig]), an
+      equality on the vertices, a union-find of them or a set, the edges
+      ordered by weight ([EdgeOrder]) and a heap of them, and the view of a
+      graph with its weights. [Span] (algorithms/span/span.ml) applies them
+      to [Disjoint], [Fibheap] and OCaml's sets.
     - [GraphSerde.Make] and [GraphSerde.MakeUndirected] -> [graphserde.ml]:
       a graph as the statements of a DOT file and back, as functors over the
       labels of the vertices and of the weights ([LabelSig]) and a directed
@@ -90,6 +96,7 @@ From Fungi.algo.traverse Require Frontier Traversal.
 From Fungi.algo.laplacian Require GraphLaplacian.
 From Fungi.algo.serde Require GraphSerde.
 From Fungi.support Require FibHeap UnionFind.
+From Fungi.algo.span Require Edges Kruskal Prim.
 
 (** ** Rocq's list functions as OCaml's [List]
 
@@ -144,6 +151,10 @@ Extraction "findcycle.ml" FindCycle.Cycles.
 Extraction "traversal.ml" Frontier.Fifo Frontier.Lifo Traversal.Traverse.
 Extraction "fibheap.ml" support.FibHeap.Make.
 Extraction "disjoint.ml" support.UnionFind.Make.
+(* [wedges_from] is generic over the operations of a view: inlined, each
+   algorithm has the loops themselves, over its own view. *)
+Extraction Inline Edges.wedges_from.
+Extraction "spanning.ml" Edges.EdgeOrder Kruskal.Kruskal Prim.Prim.
 
 (* From here on, a cell of a matrix is the type in src/applic/matrix.ml, so that
    [Matrix] is a matrix of the Laplacian's functor. It comes after

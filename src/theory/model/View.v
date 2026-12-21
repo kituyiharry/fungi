@@ -11,6 +11,9 @@
       undirected model has such a view.
     - [ViewInstances] makes a lawful view an instance of the spec's classes,
       for the proofs of the algorithms.
+    - [WeightedViewSig] and [LawfulWeightedViewSig] add the weights of the
+      edges, for the algorithms that need them, such as the spanning trees
+      (algo/span). [DirectedView] and [UndirectedView] have them too.
 
     The view is [GraphOps] of the spec, as a module, with the [kind] of the
     graph: whether it is directed or undirected. An algorithm that needs more,
@@ -70,9 +73,31 @@ Module Type LawfulViewSig.
     kind = TwoWay -> inv g -> @undirected elt (graph W) (ops W) g.
 End LawfulViewSig.
 
+(** ** Weights *)
+
+(** A view with the weights of the edges. From OCaml, use [View.Weighted]. *)
+Module Type WeightedViewSig.
+  Include ViewSig.
+  (** [weight_of g u v]: the weight of the edge [u -> v]; [None] if it has no
+      weight, or if there is no such edge. *)
+  Parameter weight_of : forall {W : Type}, graph W -> elt -> elt -> option W.
+End WeightedViewSig.
+
+Module Type LawfulWeightedViewSig.
+  Include LawfulViewSig.
+  Parameter weight_of : forall {W : Type}, graph W -> elt -> elt -> option W.
+
+  (** Only an edge has a weight. *)
+  Axiom weight_edge : forall {W} (g : graph W) u v w, inv g ->
+    weight_of g u v = Some w -> In u (vertices_of g) /\ In v (succs_of g u).
+  (** In an undirected graph, an edge has the same weight both ways. *)
+  Axiom weight_sym : forall {W} (g : graph W) u v,
+    kind = TwoWay -> inv g -> weight_of g u v = weight_of g v u.
+End LawfulWeightedViewSig.
+
 (** ** Every model has one *)
 
-Module DirectedView (G : DirectedSig) <: LawfulViewSig with Definition elt := G.elt.
+Module DirectedView (G : DirectedSig) <: LawfulWeightedViewSig with Definition elt := G.elt.
   Definition elt           := G.elt.
   Definition graph         := G.graph.
   Definition kind          := OneWay.
@@ -91,9 +116,20 @@ Module DirectedView (G : DirectedSig) <: LawfulViewSig with Definition elt := G.
     @undirected elt (graph W)
       (@Build_GraphOps elt (graph W) (@vertices_of W) (@succs_of W)) g.
   Proof. discriminate. Qed.
+
+  Definition weight_of := @G.weight_of.
+  Arguments weight_of {W}.
+
+  Lemma weight_edge {W} (g : graph W) u v w : inv g ->
+    weight_of g u v = Some w -> In u (vertices_of g) /\ In v (succs_of g u).
+  Proof. intros Hg Hw. exact (@weight_edge _ _ _ _ _ _ (@G.weighted_laws W) g u v w Hg Hw). Qed.
+
+  Lemma weight_sym {W} (g : graph W) u v :
+    kind = TwoWay -> inv g -> weight_of g u v = weight_of g v u.
+  Proof. discriminate. Qed.
 End DirectedView.
 
-Module UndirectedView (U : UGraph.UndirectedSig) <: LawfulViewSig with Definition elt := U.elt.
+Module UndirectedView (U : UGraph.UndirectedSig) <: LawfulWeightedViewSig with Definition elt := U.elt.
   Definition elt           := U.elt.
   Definition graph         := U.graph.
   Definition kind          := TwoWay.
@@ -131,6 +167,21 @@ Module UndirectedView (U : UGraph.UndirectedSig) <: LawfulViewSig with Definitio
     Lemma two_way (g : graph W) : kind = TwoWay -> inv g -> undirected g.
     Proof. intros _ _ u v. rewrite !edge_iff, (U.has_edge_sym g u v). auto. Qed.
   End Laws.
+
+  Definition weight_of := @U.weight_of.
+  Arguments weight_of {W}.
+
+  Lemma weight_edge {W} (g : graph W) u v w : inv g ->
+    weight_of g u v = Some w -> In u (vertices_of g) /\ In v (succs_of g u).
+  Proof.
+    intros _ Hw. apply U.weight_of_edge in Hw. unfold vertices_of, succs_of.
+    rewrite U.neighbours_of_spec, U.vertices_of_spec.
+    split; [apply (U.has_edge_vertex g u v Hw) | exact Hw].
+  Qed.
+
+  Lemma weight_sym {W} (g : graph W) u v :
+    kind = TwoWay -> inv g -> weight_of g u v = weight_of g v u.
+  Proof. intros _ _. apply U.weight_of_sym. Qed.
 End UndirectedView.
 
 (** ** The spec's classes, for the proofs *)

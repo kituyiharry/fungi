@@ -1641,25 +1641,33 @@ module MakeGraph(Unique: GraphElt): Graph with type elt := Unique.t and type edg
             ;;
 
             (** Prims minimum spanning tree algo
-               only works for undirected graphs!! *)
+               only works for undirected graphs!!
+
+               [visit] adds a vertex to the tree, marking it as visited before
+               it pushes its edges, so that a loop at it is never pushed.
+               [next] takes out the lightest edge to a vertex not yet
+               visited, and drops the ones to visited vertices without
+               visiting them again: each vertex is visited, and its edges
+               pushed, once. *)
             let prim start graph =
-                let vis = AdjSet.empty in
-                let rec iter node vis pheap mst =
+                let rec visit node vis pheap mst =
+                    let vis  = AdjSet.add node vis in
                     let out  = G.succset node graph in
                     let wgts = G.weights_of node graph in
-                    let pheap'    = AdjSet.fold (fun el ac ->
+                    let pheap = AdjSet.fold (fun el ac ->
                         EdgeHeap.insert (node, el, (wfind wgts el)) ac
                     ) (AdjSet.diff out vis) pheap in
-                    match EdgeHeap.extract_opt pheap' with
-                    | Some ((c, n, e), pheap'') ->
+                    next vis pheap mst
+                and next vis pheap mst =
+                    match EdgeHeap.extract_opt pheap with
+                    | Some ((c, n, e), pheap') ->
                         if AdjSet.mem n vis then
-                            iter n (AdjSet.add node vis) pheap'' mst
+                            next vis pheap' mst
                         else
-                            let mst' = (c, n, e) :: mst in
-                            iter n (AdjSet.add node @@ AdjSet.add n vis) pheap'' mst'
-                    | _ ->
+                            visit n vis pheap' ((c, n, e) :: mst)
+                    | None ->
                         List.rev mst
-                in iter start vis EdgeHeap.empty []
+                in visit start AdjSet.empty EdgeHeap.empty []
             ;;
 
             (** kruskals minimum spanning tree using disjoint set. assumes the

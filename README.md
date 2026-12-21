@@ -324,6 +324,29 @@ proofs assume (heap order; links that go up in rank). Each has `invb`, which
 checks that invariant, for tests, and `Disjoint` has `depth`, the number of
 links from an element to its representative.
 
+`Span` finds minimum spanning trees, by Kruskal's and Prim's algorithms,
+extracted from Rocq (`src/theory/algo/span/`). Kruskal's finds a minimum
+spanning forest of any graph, a tree for each part, taking a directed graph as
+undirected; Prim's grows a minimum spanning tree from a start vertex, and
+needs an undirected graph. Both return the edges they chose, as
+`((u, v), w)`. `Span.Make` uses `Disjoint` and `Fibheap` above, and
+`Span.Make_with` takes a union-find and a heap of your own:
+
+```ocaml
+    module Roads_tree = Span.Make(Roads)(Float);;
+
+    let t = Roads.(r |> add_vertex "C" |> add_weight 1. "B" "C" |> add_weight 5. "A" "C");;
+    Roads_tree.kruskal t;;                 (* [(("B", "C"), 1.); (("B", "A"), 2.)] *)
+    Roads_tree.prim t "A";;                (* [(("A", "B"), 2.); (("B", "C"), 1.)] *)
+    Roads_tree.cost (Roads_tree.kruskal t);;   (* 3. *)
+```
+
+It is proved that each result is a minimum spanning forest of the graph's
+weighted edges (of the part around the start vertex, for Prim's), from the cut
+property, which `src/theory/algo/span/Forest.v` proves for any list of
+weighted edges. Graphs other than `Ordgraph` get their weights with
+`View.With_weights`.
+
 `examples/ordgraph/flights.ml` is a complete program, including how to run the
 algorithms above on it. `examples/matrix/distances.ml` finds the fastest way
 between every two cities on a `Matrix`.

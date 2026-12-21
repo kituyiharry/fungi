@@ -52,9 +52,12 @@
     - [vertices_of] lists each vertex once.
     - [succs_of] lists each successor once, and only vertices of the graph.
     - If the [kind] is [Undirected], an edge is listed from both its ends.
+    - For a {!Weighted} view, [weight_of] gives a weight only to an edge, and
+      if the [kind] is [Undirected], the same one both ways.
 
-    In Rocq these are the laws of [LawfulViewSig], in
-    [src/theory/model/View.v], which also proves them for the verified graphs.
+    In Rocq these are the laws of [LawfulViewSig] and
+    [LawfulWeightedViewSig], in [src/theory/model/View.v], which also proves
+    them for the verified graphs.
 
     This is not {!Graph.View}, which is for the algorithms in {!Graph}. They are
     not verified. *)
@@ -87,6 +90,34 @@ module type S = sig
     (** [succs_of g u]: the vertices that [u] has an edge to, each once. In an
         undirected graph, they are its neighbours. *)
     val succs_of : 'w graph -> elt -> elt list
+end
+
+(** {1 Weights} *)
+
+(** A view with the weights of the edges, for the algorithms that need them,
+    such as {!Span}. {!Ordgraph} graphs have it already; {!With_weights} adds
+    it to a view of another graph. *)
+module type Weighted = sig
+    include S
+
+    (** [weight_of g u v]: the weight of the edge [u -> v]; [None] if it has no
+        weight, or if there is no such edge. In an undirected graph, the same
+        both ways. *)
+    val weight_of : 'w graph -> elt -> elt -> 'w option
+end
+
+(** The view [V], with the weights of [G], a graph of the same type. Every
+    verified graph has a [weight_of]:
+
+    {[
+      module Arcs     = Arcgraph.Make (String)
+      module Weighted = View.With_weights (View.Of_directed (Arcs) (String)) (Arcs)
+    ]} *)
+module With_weights
+    (V : S) (G : sig val weight_of : 'w V.graph -> V.elt -> V.elt -> 'w option end)
+    : Weighted with type elt = V.elt and type 'w graph = 'w V.graph = struct
+    include V
+    let weight_of = G.weight_of
 end
 
 (** {1 Views of the verified graphs} *)
