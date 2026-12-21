@@ -8,7 +8,8 @@
 ; It is built only if landmarks and landmarks-ppx are installed.
 
 (copy_files# (files ../../../src/applic/*.{ml,mli}) (only_sources))
-(copy_files# (files ../../../src/applic/structures/*.{ml,mli}) (only_sources))
+(copy_files# (files ../../../src/applic/legacy/*.{ml,mli}) (only_sources))
+(copy_files# (files ../../../src/applic/support/*.{ml,mli}) (only_sources))
 (copy_files# (files ../../../src/applic/internals/*.{ml,mli}) (only_sources))
 (copy_files# (files ../../../src/applic/algorithms/*.{ml,mli}) (only_sources))
 (copy_files# (files ../../../src/applic/algorithms/acyclic/*.{ml,mli}) (only_sources))

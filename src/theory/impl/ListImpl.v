@@ -49,6 +49,15 @@
     as documents, and read them back (algo/serde/GraphSerde.v). [BoolLabel]
     is the label of [bool] from [GraphSerde.FiniteLabel].
 
+    [NatElem] orders [nat] as the elements of a heap, and [NatHeap] is the
+    Fibonacci heap of them (support/FibHeap.v). [DistElem] are pairs of a
+    vertex and its distance, ordered by distance alone, as a shortest-path
+    algorithm would keep them, and [DistHeap] is their heap.
+
+    [ListArray] implements the persistent arrays of Sigs.v with lists, and
+    [NatUnionFind] is the union-find of [nat] over [NatMap] and it
+    (support/UnionFind.v).
+
     [NatUGraph] and [NatArcUGraph] are their undirected graphs ([ugraph],
     GraphUndirected.v), with the same check. *)
 
@@ -64,6 +73,8 @@ From Fungi.algo.acyclic Require FindCycle.
 From Fungi.algo.traverse Require Frontier Traversal.
 From Fungi.algo.laplacian Require GraphLaplacian.
 From Fungi.algo.serde Require GraphSerde.
+From Fungi.spec Require FibHeap.
+From Fungi.support Require FibHeap UnionFind.
 
 (** The vertices of the models below: [nat], with its boolean equality. The
     list implementations take any [EqSig]. *)
@@ -200,6 +211,63 @@ Module ListMap (K : EqSig) <: MapSig with Definition key := K.t.
     - unfold remove. apply nodup_map_filter, IH.
   Qed.
 End ListMap.
+
+(** Persistent arrays as lists: [set] and [push] copy, which is slow, but
+    keeps the old list as it was. *)
+Module ListArray <: PArraySig.
+  Definition t (A : Type) := list A.
+
+  Definition empty {A : Type} : t A := [].
+  Definition length {A : Type} (a : t A) : nat := List.length a.
+  Definition get {A : Type} (a : t A) (i : nat) (d : A) : A := nth i a d.
+  Fixpoint set {A : Type} (a : t A) (i : nat) (v : A) : t A :=
+    match a, i with
+    | [], _ => []
+    | _ :: a', O => v :: a'
+    | x :: a', S i' => x :: set a' i' v
+    end.
+  Definition push {A : Type} (a : t A) (v : A) : t A := a ++ [v].
+
+  Lemma length_empty A : length (@empty A) = 0.
+  Proof. reflexivity. Qed.
+
+  Lemma get_out A (a : t A) i d : length a <= i -> get a i d = d.
+  Proof. apply nth_overflow. Qed.
+
+  Lemma get_default A (a : t A) i d d' : i < length a -> get a i d = get a i d'.
+  Proof. apply nth_indep. Qed.
+
+  Lemma length_set A (a : t A) i v : length (set a i v) = length a.
+  Proof.
+    unfold length. revert i. induction a as [| x a IH]; intro i; [reflexivity |].
+    destruct i; cbn; [reflexivity | rewrite IH; reflexivity].
+  Qed.
+
+  Lemma get_set_eq A (a : t A) i v d : i < length a -> get (set a i v) i d = v.
+  Proof.
+    unfold length, get. revert i. induction a as [| x a IH]; intros i H; cbn in H; [lia |].
+    destruct i; cbn; [reflexivity | apply IH; lia].
+  Qed.
+
+  Lemma get_set_neq A (a : t A) i j v d : i <> j -> get (set a i v) j d = get a j d.
+  Proof.
+    unfold get. revert i j. induction a as [| x a IH]; intros i j H; [reflexivity |].
+    destruct i, j; cbn; [contradiction | reflexivity | reflexivity | apply IH; lia].
+  Qed.
+
+  Lemma length_push A (a : t A) v : length (push a v) = S (length a).
+  Proof. unfold length, push. rewrite length_app. cbn. lia. Qed.
+
+  Lemma get_push_eq A (a : t A) v d : get (push a v) (length a) d = v.
+  Proof. unfold get, push, length. rewrite app_nth2 by lia. rewrite Nat.sub_diag. reflexivity. Qed.
+
+  Lemma get_push_neq A (a : t A) i v d : i <> length a -> get (push a v) i d = get a i d.
+  Proof.
+    unfold get, push, length. intro H. destruct (Nat.lt_ge_cases i (List.length a)) as [Hlt | Hge].
+    - apply app_nth1. exact Hlt.
+    - rewrite !nth_overflow; [reflexivity | lia |]. rewrite length_app. cbn. lia.
+  Qed.
+End ListArray.
 
 (** The model over [nat] vertices, with every law proved outright. *)
 Module NatSet   := ListSet NatEq.
@@ -457,6 +525,48 @@ Module BoolFinite <: GraphSerde.LawfulFiniteSig.
 End BoolFinite.
 
 Module BoolLabel := GraphSerde.FiniteLabel BoolFinite.
+
+(** [nat], least first, as the elements of a heap. *)
+Module NatElem <: spec.FibHeap.LawfulElemSig.
+  Definition t : Type := nat.
+  Definition leb : t -> t -> bool := Nat.leb.
+  Definition equal : t -> t -> bool := Nat.eqb.
+
+  Lemma leb_total x y : leb x y = true \/ leb y x = true.
+  Proof. unfold leb. rewrite !Nat.leb_le. lia. Qed.
+
+  Lemma leb_trans x y z : leb x y = true -> leb y z = true -> leb x z = true.
+  Proof. unfold leb. rewrite !Nat.leb_le. lia. Qed.
+
+  Definition equal_spec := Nat.eqb_eq.
+End NatElem.
+
+Module NatHeap := support.FibHeap.Laws NatElem.
+
+(** A vertex and its distance, nearest first: two vertices at the same
+    distance have the same priority, but are different elements. *)
+Module DistElem <: spec.FibHeap.LawfulElemSig.
+  Definition t : Type := nat * nat.
+  Definition leb (a b : t) : bool := Nat.leb (snd a) (snd b).
+  Definition equal (a b : t) : bool := Nat.eqb (fst a) (fst b) && Nat.eqb (snd a) (snd b).
+
+  Lemma leb_total x y : leb x y = true \/ leb y x = true.
+  Proof. unfold leb. rewrite !Nat.leb_le. lia. Qed.
+
+  Lemma leb_trans x y z : leb x y = true -> leb y z = true -> leb x z = true.
+  Proof. unfold leb. rewrite !Nat.leb_le. lia. Qed.
+
+  Lemma equal_spec x y : equal x y = true <-> x = y.
+  Proof.
+    destruct x as [u d], y as [v e]. unfold equal. cbn.
+    rewrite Bool.andb_true_iff, !Nat.eqb_eq. split; [intros [-> ->]; reflexivity | intro H; inversion H; auto].
+  Qed.
+End DistElem.
+
+Module DistHeap := support.FibHeap.Laws DistElem.
+
+(** [nat] in disjoint classes: the union-find over the list maps. *)
+Module NatUnionFind := support.UnionFind.Laws NatEq NatMap ListArray.
 
 (** The two models agree: the same construction script builds equivalent
     graphs with each, by [gequiv_gc_run]. *)

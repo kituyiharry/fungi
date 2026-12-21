@@ -22,6 +22,9 @@ From Fungi.model Require ArcGraph Matrix.
 From Fungi.impl  Require Import ListImpl.
 From Fungi.algo.acyclic Require Import Cycle.
 From Fungi.algo.traverse Require Import Traversal.
+From Fungi.model Require Import FibHeap.
+From Fungi.model Require Import UnionFind.
+From Stdlib Require Import Sorted Permutation.
 (* for their instances *)
 Import ArcGraph NatGraph NatArcGraph.
 
@@ -572,3 +575,114 @@ Section Traversals.
       rewrite E. simpl in Hv |- *. tauto.
   Qed.
 End Traversals.
+
+(** ** A Fibonacci heap
+
+    [NatHeap] (support/FibHeap.v) is a Fibonacci heap of [nat]. Facts about
+    one heap are computed; the last theorem holds of every list. *)
+
+Section Heaps.
+  (** The elements come out least first, duplicates included. *)
+  Example heap_sort : NatHeap.to_sorted (NatHeap.of_list [5; 3; 8; 1; 9; 2; 7]) = [1; 2; 3; 5; 7; 8; 9].
+  Proof. vm_compute. reflexivity. Qed.
+
+  Example heap_duplicates : NatHeap.to_sorted (NatHeap.of_list [2; 2; 1; 3; 1]) = [1; 1; 2; 2; 3].
+  Proof. vm_compute. reflexivity. Qed.
+
+  Example heap_min : NatHeap.find_min (NatHeap.of_list [5; 3; 8]) = Some 3.
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** After [delete_min], the roots are consolidated into trees, so
+      decreasing [9] cuts it from its parent and makes it a root. *)
+  Definition heap9 : NatHeap.t :=
+    match NatHeap.delete_min (NatHeap.of_list [1; 2; 3; 4; 5; 6; 7; 8; 9]) with
+    | Some (_, h) => h
+    | None => NatHeap.empty
+    end.
+
+  Example heap_decrease :
+    option_map NatHeap.to_sorted (NatHeap.decrease 9 0 heap9) = Some [0; 2; 3; 4; 5; 6; 7; 8].
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** [decrease] finds nothing to change, or refuses to raise a priority. *)
+  Example heap_decrease_missing : NatHeap.decrease 1 0 heap9 = None.
+  Proof. vm_compute. reflexivity. Qed.
+
+  Example heap_increase : NatHeap.decrease 3 6 heap9 = None.
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** Distances: vertex [2] is found at [9], then nearer, at [4]. *)
+  Example heap_distances :
+    option_map DistHeap.to_sorted
+      (DistHeap.decrease (2, 9) (2, 4) (DistHeap.of_list [(1, 0); (2, 9); (3, 5)]))
+    = Some [(1, 0); (2, 4); (3, 5)].
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** Heap sort, for every list: from the laws. *)
+  Theorem heap_sort_correct l :
+    Sorted (pq_le Nat.leb) (NatHeap.to_sorted (NatHeap.of_list l))
+    /\ Permutation (NatHeap.to_sorted (NatHeap.of_list l)) l.
+  Proof.
+    destruct (NatHeap.to_sorted_spec _ (NatHeap.inv_of_list l)) as [Hs Hp].
+    split; [exact Hs | rewrite Hp; apply NatHeap.elements_of_list].
+  Qed.
+End Heaps.
+
+(** ** Union-find
+
+    [NatUnionFind] (support/UnionFind.v) keeps [nat] in disjoint classes. *)
+Section UnionFinds.
+  (** Six elements, then [1] with [2], [2] with [3] and [0] with [1]: the
+      classes are [0; 1; 2; 3], [4] and [5]. *)
+  Definition uf6 : NatUnionFind.t :=
+    NatUnionFind.union 0 1 (NatUnionFind.union 2 3 (NatUnionFind.union 1 2
+      (fold_right NatUnionFind.add NatUnionFind.empty [0; 1; 2; 3; 4; 5]))).
+
+  Example uf_same : NatUnionFind.same 0 3 uf6 = true.
+  Proof. vm_compute. reflexivity. Qed.
+
+  Example uf_apart : NatUnionFind.same 0 4 uf6 = false.
+  Proof. vm_compute. reflexivity. Qed.
+
+  Example uf_count : NatUnionFind.count uf6 = 3.
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** One representative for the whole class. *)
+  Example uf_find : NatUnionFind.find 0 uf6 = NatUnionFind.find 3 uf6.
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** A missing element is in no class, and [union] with it changes nothing. *)
+  Example uf_missing : NatUnionFind.find 9 uf6 = None.
+  Proof. vm_compute. reflexivity. Qed.
+
+  Example uf_union_missing : NatUnionFind.union 0 9 uf6 = uf6.
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** [union] of two elements already in the same class stops early, and
+      gives back the same union-find. *)
+  Example uf_union_again : NatUnionFind.union 3 0 uf6 = uf6.
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** [compress] changes no representative. *)
+  Example uf_compress : NatUnionFind.find 3 (NatUnionFind.compress 3 uf6) = NatUnionFind.find 3 uf6.
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** After [union x y], [x] and [y] are in the same class, for every
+      union-find that holds them: from the laws. *)
+  Theorem union_joins u x y : NatUnionFind.inv u ->
+    NatUnionFind.mem x u = true -> NatUnionFind.mem y u = true ->
+    NatUnionFind.same x y (NatUnionFind.union x y u) = true.
+  Proof.
+    intros Hu Hx Hy. apply (NatUnionFind.same_union x y u x y Hu). unfold part_union.
+    right. left. split; rewrite <- (NatUnionFind.mem_same _ u Hu); assumption.
+  Qed.
+
+  (** Joining the same two classes again changes nothing: from the laws. *)
+  Theorem union_twice u x y : NatUnionFind.inv u ->
+    NatUnionFind.mem x u = true -> NatUnionFind.mem y u = true ->
+    NatUnionFind.union x y (NatUnionFind.union x y u) = NatUnionFind.union x y u.
+  Proof.
+    intros Hu Hx Hy. apply NatUnionFind.union_same; [apply NatUnionFind.inv_union; exact Hu |].
+    exact (union_joins u x y Hu Hx Hy).
+  Qed.
+End UnionFinds.

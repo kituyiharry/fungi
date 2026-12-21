@@ -157,6 +157,81 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shortest distances from a queue, the order of a recursive depth-first search
   from a stack, and the same orders as `Graph.bfs` and `Graph.dfs`, except that
   `Graph.bfs` visits its start vertex again when an edge leads back to it.
+- **`Fibheap`: a verified Fibonacci heap** (`src/theory/model/FibHeap.v`,
+  `src/theory/spec/FibHeap.v`, `src/theory/support/FibHeap.v`,
+  `src/applic/support/`). It is specified
+  against a model, the priority queue as the bag of its elements
+  (`model/FibHeap.v`): each operation does to `elements h` what the model
+  operation does to the bag, up to order (`spec/FibHeap.v`: `FibHeapOf`,
+  `FibHeapLaws`). The heap is purely functional, after the legacy `Heap`: a
+  pointer to a least root, a list of roots, ranks, consolidation by rank in
+  `delete_min`, and cuts with marks and cascading cuts in `decrease`.
+  `FibHeap.Laws` proves the laws for elements whose order `leb` is total and
+  transitive, with a separate `equal` that `decrease` finds an element by, so
+  that two elements may have the same priority: `find_min` is a least
+  element, `delete_min` takes it out, `decrease x y` replaces one `x` by `y`
+  (and refuses a missing `x` or a higher priority), and `to_sorted` gives the
+  elements sorted. The time bounds are not proved, and `decrease` first
+  searches for `x`, in linear time, as there are no pointers to the nodes.
+  It keeps the roots it does not change and picks the least root again only
+  among the trees it changed, and `merge` adds the shorter list of roots onto
+  the longer, in time linear in the shorter.
+  `Fibheap.Make (struct type t = int let leb = (<=) let equal = Int.equal
+  end)` is the extracted heap; a test checks it against a sorted list on
+  random operations. The legacy modules (`Graph`, `Heap`, `Treeset`,
+  `Unionfind`) are in `src/applic/legacy/`, and the benchmark copy of the
+  library copies them from there.
+  The `heap/` workloads of `bench/` compare it with `Binheap` and the legacy
+  `Heap`: inserting, heap sort, merging and decreasing
+  (`bench.exe -only heap/`).
+- **`Binheap`: a binary heap** (`src/applic/support/binheap.ml`), next to
+  `Fibheap`: the usual priority queue, in an array. It is handwritten OCaml,
+  imperative, and not verified. `Binheap.Make` takes the same elements as
+  `Fibheap.Make` (`Fibheap.ElemSig`: `leb` and `equal`), with `insert`,
+  `find_min`, `delete_min`, `decrease` (a linear search, then a sift up),
+  `merge` and `of_list` (linear, by heapify), `copy`, `elements` and
+  `to_sorted`, which leaves the heap as it is. `test/structures/binheap_tests.ml`
+  checks it against a sorted list on random operations, and that it sorts as
+  `Fibheap` does.
+- **`Disjoint`: a verified union-find** (`src/theory/model/UnionFind.v`,
+  `src/theory/spec/UnionFind.v`, `src/theory/support/UnionFind.v`,
+  `src/applic/support/disjoint.ml`). It is specified against a model, a
+  partition as the relation "in the same class" (`model/UnionFind.v`:
+  `part_empty`, `part_add`, `part_union`, which are partial equivalences):
+  `same a b` on the result of each operation is what the model gives
+  (`spec/UnionFind.v`: `UnionFindOf`, `UnionFindLaws`), `find` gives one
+  representative for each class, in it, and `count` the number of classes.
+  `UnionFind.Make (E) (M) (A)` is persistent, after the legacy `Unionfind`:
+  each element has an index, through a map `M` that keeps the laws of
+  `MapSig`, and the node at its index in a persistent array `A`
+  (`PArraySig`, new in `model/Sigs.v`) is a root or a link to the index of
+  its parent, with union by rank; the rank goes up along every link, so
+  `find` follows at most as many links as there are elements. `union`
+  compresses the paths from both elements before it links their roots, and
+  the new `compress x` does it for `x` alone (`find` cannot, as it gives back
+  no union-find); `find_compress` proves that it changes no representative.
+  `union` of two elements already in the same class stops early and gives
+  back the union-find it was given (`union_same`, a law of the spec). The
+  time bounds are not proved. Extracted as `Disjoint` (the legacy module
+  keeps the name `Unionfind`):
+  `Disjoint.Make (String) (Map.Make (String)) (Parray)`. `ListImpl.v` has
+  `ListArray`, the arrays as lists, and `NatUnionFind`, `Examples.v` examples
+  of it, and `test/structures/disjoint_tests.ml` checks the extracted code
+  against a list of classes on random operations, with every version read
+  back in any order, that `union` stops early, that compression links
+  straight to the root, and that the trees stay logarithmic over 100,000
+  elements.
+- **`Parray`: persistent arrays** (`src/applic/support/parray.ml`), for
+  `Disjoint`: `get` and `set` take constant time on the newest version, and
+  older ones stay readable, by rerooting (Baker; Conchon and Filliâtre).
+  Handwritten and not verified, with `empty`, `length`, `get` (with the value
+  to give outside the indexes), `set`, `push`, `of_list` and `to_list`;
+  `test/structures/parray_tests.ml` checks it against lists, applying random
+  operations to random older versions. The docs of `EqSig` and `MapSig`
+  (`model/Sigs.v`) now speak of elements as well as vertices.
+  The `uf/` workloads of `bench/` compare it with the legacy `Unionfind`:
+  building, unions, same queries mixed with unions, and `count`
+  (`bench.exe -only uf/`).
 - **`Serde`: writing graphs out and reading them back**
   (`src/theory/algo/serde/`, `src/applic/algorithms/serde/`, `src/sexp/`).
   A graph is written as a document, the statements of a DOT file, which a

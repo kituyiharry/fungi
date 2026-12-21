@@ -1,6 +1,9 @@
 (* The workloads that the benchmarks (bench.ml) and the profiles (profile.ml)
    run: the code extracted from Rocq, through the modules that wrap it, on
-   graphs of a given size.
+   graphs of a given size. The heap workloads run the same work on three
+   priority queues, side by side: Fibheap, Binheap, a binary heap, and the
+   legacy Heap.MakeFibHeap. The union-find workloads, in the same way, run
+   Disjoint and the legacy Unionfind.MakeDisjointSet.
 
    Each workload builds its input once, in [prepare], outside what is measured,
    and returns the function to measure. The graphs are random but fixed: the
@@ -27,6 +30,22 @@ module Sdfs   = Traverse.Make (Traverse.Stack) (Adj)
 module Lap    = Laplacian.Make (Int)
 module Io     = Serde.Make (Serde.Int) (Serde.Int) (Adj)
 module Uio    = Serde.Make_undirected (Serde.Int) (Serde.Int) (Uadj)
+
+module Elem = struct
+    type t = int
+    let leb (x : int) y = x <= y
+    let equal = Int.equal
+end
+module Fib    = Fibheap.Make (Elem)
+module Bin    = Binheap.Make (Elem)
+module Legacy = Heap.MakeFibHeap (Heap.Adapt (Int))
+
+module Dsu    = Disjoint.Make (Int) (Map.Make (Int)) (Parray)
+module Oldsu  = Unionfind.MakeDisjointSet (struct
+    type t = int
+    let equal = Int.equal
+    let hash = Hashtbl.hash
+end)
 
 type t = {
     name    : string;              (* group/name *)
@@ -67,6 +86,62 @@ let wadj n es : int Adj.graph =
     build Adj.add_vertex (fun u v -> Adj.add_weight (u + v) u v) Adj.empty n es
 let wuadj n es : int Uadj.graph =
     build Uadj.add_vertex (fun u v -> Uadj.add_weight (u + v) u v) Uadj.empty n es
+
+(* n random priorities, some of them the same *)
+let random_ints n =
+    let st = Random.State.make [| n |] in
+    List.init n (fun _ -> Random.State.int st 1_000_000)
+
+(* 10, 20, ..., 10n, in a random order, and the tenth of them to decrease:
+   each [x] to [x - 5], which no other element has *)
+let decrease_input n =
+    let st = Random.State.make [| n |] in
+    let a = Array.init n (fun i -> 10 * (i + 1)) in
+    for i = n - 1 downto 1 do
+        let j = Random.State.int st (i + 1) in
+        let x = a.(i) in a.(i) <- a.(j); a.(j) <- x
+    done;
+    let xs = Array.to_list a in
+    let st = Random.State.make [| n + 1 |] in
+    let ds = List.init (n / 10) (fun _ -> 10 * (1 + Random.State.int st n)) in
+    (xs, List.sort_uniq Int.compare ds)
+
+(* the same work for each heap: [fill] inserts the elements one at a time,
+   [drain] takes out the least until none is left *)
+let fib_fill xs = List.fold_left (fun h x -> Fib.insert x h) Fib.empty xs
+let rec fib_drain h = match Fib.delete_min h with None -> () | Some (_, h) -> fib_drain h
+
+let bin_fill xs = let h = Bin.create () in List.iter (fun x -> Bin.insert x h) xs; h
+let rec bin_drain h = match Bin.delete_min h with None -> () | Some _ -> bin_drain h
+
+let legacy_fill xs = List.fold_left (fun h x -> Legacy.insert x h) Legacy.empty xs
+let rec legacy_drain h = match Legacy.extract_opt h with None -> () | Some (_, h) -> legacy_drain h
+
+(* [k] heaps of n / k random elements each *)
+let pieces k n fill =
+    let xs = random_ints n in
+    List.init k (fun i -> fill (List.filteri (fun j _ -> j mod k = i) xs))
+
+let heap_sizes = [ 1_000; 10_000; 100_000 ]
+
+(* n random pairs of elements 0 to n - 1 *)
+let random_pairs n =
+    let st = Random.State.make [| n; 7 |] in
+    List.init n (fun _ -> (Random.State.int st n, Random.State.int st n))
+
+(* the same work for each union-find: [build] makes the n elements 0 to n - 1,
+   each its own class. The legacy one is imperative and is built at its size
+   in one go; Disjoint is persistent and adds the elements one at a time. *)
+let dsu_build n =
+    let rec go i u = if i = n then u else go (i + 1) (Dsu.add i u) in
+    go 0 Dsu.empty
+let dsu_unions ps u = List.fold_left (fun u (x, y) -> Dsu.union x y u) u ps
+
+let old_build n = Oldsu.create n (Seq.init n Fun.id)
+let old_unions ps s = List.iter (fun (x, y) -> Oldsu.union s x y) ps
+let old_same s x y = Oldsu.find x s = Oldsu.find y s
+
+let uf_sizes = [ 1_000; 10_000; 100_000 ]
 
 (* ---- the workloads ---- *)
 
@@ -186,11 +261,128 @@ let all = [
           let g = adj n (random_edges n) in
           let vs = Adj.vertices_of g in
           fun () -> ignore (Sdfs.order g vs)) };
+
+    (* ---- priority queues: -only heap/sort, heap/insert, ... ---- *)
+
+    { name = "heap/insert-fibheap"; doc = "insert n random elements into Fibheap";
+      sizes = heap_sizes; profile = 1_000_000;
+      prepare = (fun n -> let xs = random_ints n in fun () -> ignore (fib_fill xs)) };
+
+    { name = "heap/insert-binary"; doc = "insert n random elements into a binary heap";
+      sizes = heap_sizes; profile = 1_000_000;
+      prepare = (fun n -> let xs = random_ints n in fun () -> ignore (bin_fill xs)) };
+
+    { name = "heap/insert-legacy"; doc = "insert n random elements into the legacy Heap";
+      sizes = heap_sizes; profile = 1_000_000;
+      prepare = (fun n -> let xs = random_ints n in fun () -> ignore (legacy_fill xs)) };
+
+    { name = "heap/sort-fibheap"; doc = "heap sort with Fibheap: insert n random elements, then delete_min each";
+      sizes = heap_sizes; profile = 100_000;
+      prepare = (fun n -> let xs = random_ints n in fun () -> fib_drain (fib_fill xs)) };
+
+    { name = "heap/sort-binary"; doc = "heap sort with a binary heap: push n random elements, then pop each";
+      sizes = heap_sizes; profile = 100_000;
+      prepare = (fun n -> let xs = random_ints n in fun () -> bin_drain (bin_fill xs)) };
+
+    { name = "heap/sort-legacy"; doc = "heap sort with the legacy Heap: insert, then extract each";
+      sizes = heap_sizes; profile = 100_000;
+      prepare = (fun n -> let xs = random_ints n in fun () -> legacy_drain (legacy_fill xs)) };
+
+    { name = "heap/merge-fibheap"; doc = "merge 16 Fibheaps of n/16 elements, then delete_min once";
+      sizes = heap_sizes; profile = 1_000_000;
+      prepare = (fun n ->
+          match pieces 16 n fib_fill with
+          | [] -> fun () -> ()
+          | h :: hs -> fun () -> ignore (Fib.delete_min (List.fold_left Fib.merge h hs))) };
+
+    { name = "heap/merge-binary"; doc = "merge 16 binary heaps of n/16 elements (each merge heapifies), then pop once";
+      sizes = heap_sizes; profile = 1_000_000;
+      prepare = (fun n ->
+          match pieces 16 n bin_fill with
+          | [] -> fun () -> ()
+          | h :: hs -> fun () -> ignore (Bin.delete_min (List.fold_left Bin.merge h hs))) };
+
+    { name = "heap/merge-legacy"; doc = "join the roots of 16 legacy Heaps of n/16 elements, then extract once";
+      sizes = heap_sizes; profile = 1_000_000;
+      prepare = (fun n ->
+          let hs = pieces 16 n legacy_fill in
+          fun () -> ignore (Legacy.extract_opt (List.concat hs))) };
+
+    { name = "heap/decrease-fibheap"; doc = "Fibheap of n elements: decrease a tenth of them, then delete_min each";
+      sizes = [ 1_000; 10_000 ]; profile = 10_000;
+      prepare = (fun n ->
+          let xs, ds = decrease_input n in
+          fun () ->
+              let h = List.fold_left (fun h x ->
+                  match Fib.decrease x (x - 5) h with Some h -> h | None -> assert false)
+                  (fib_fill xs) ds in
+              fib_drain h) };
+
+    { name = "heap/decrease-binary"; doc = "binary heap of n elements: decrease a tenth of them, then pop each";
+      sizes = [ 1_000; 10_000 ]; profile = 10_000;
+      prepare = (fun n ->
+          let xs, ds = decrease_input n in
+          fun () ->
+              let h = bin_fill xs in
+              List.iter (fun x -> if not (Bin.decrease x (x - 5) h) then assert false) ds;
+              bin_drain h) };
+
+    { name = "heap/decrease-legacy"; doc = "legacy Heap of n elements: decrease a tenth of them, then extract each";
+      sizes = [ 1_000; 10_000 ]; profile = 10_000;
+      prepare = (fun n ->
+          let xs, ds = decrease_input n in
+          fun () ->
+              let h = List.fold_left (fun h x -> Legacy.decrease x (x - 5) h) (legacy_fill xs) ds in
+              legacy_drain h) };
+
+    (* ---- union-find: -only uf/union, uf/mixed, ... ---- *)
+
+    { name = "uf/build-disjoint"; doc = "Disjoint: add the n elements, each its own class";
+      sizes = uf_sizes; profile = 1_000_000;
+      prepare = (fun n -> fun () -> ignore (dsu_build n)) };
+
+    { name = "uf/build-legacy"; doc = "legacy Unionfind: create it with the n elements";
+      sizes = uf_sizes; profile = 1_000_000;
+      prepare = (fun n -> fun () -> ignore (old_build n)) };
+
+    { name = "uf/union-disjoint"; doc = "Disjoint: n elements, then n unions of random pairs";
+      sizes = uf_sizes; profile = 1_000_000;
+      prepare = (fun n -> let ps = random_pairs n in
+          fun () -> ignore (dsu_unions ps (dsu_build n))) };
+
+    { name = "uf/union-legacy"; doc = "legacy Unionfind: n elements, then n unions of random pairs";
+      sizes = uf_sizes; profile = 1_000_000;
+      prepare = (fun n -> let ps = random_pairs n in
+          fun () -> old_unions ps (old_build n)) };
+
+    { name = "uf/mixed-disjoint"; doc = "Disjoint: n elements, then n random pairs, each a same query and then a union";
+      sizes = uf_sizes; profile = 1_000_000;
+      prepare = (fun n -> let ps = random_pairs n in
+          fun () ->
+              ignore (List.fold_left (fun u (x, y) ->
+                  if Dsu.same x y u then u else Dsu.union x y u) (dsu_build n) ps)) };
+
+    { name = "uf/mixed-legacy"; doc = "legacy Unionfind: n elements, then n random pairs, each a same query and then a union";
+      sizes = uf_sizes; profile = 1_000_000;
+      prepare = (fun n -> let ps = random_pairs n in
+          fun () ->
+              let s = old_build n in
+              List.iter (fun (x, y) -> if not (old_same s x y) then Oldsu.union s x y) ps) };
+
+    { name = "uf/count-disjoint"; doc = "Disjoint: the number of classes after n random unions (counts the roots)";
+      sizes = uf_sizes; profile = 1_000_000;
+      prepare = (fun n -> let u = dsu_unions (random_pairs n) (dsu_build n) in
+          fun () -> ignore (Dsu.count u)) };
+
+    { name = "uf/count-legacy"; doc = "legacy Unionfind: the number of classes after n random unions (a field)";
+      sizes = uf_sizes; profile = 1_000_000;
+      prepare = (fun n -> let s = old_build n in old_unions (random_pairs n) s;
+          fun () -> ignore (Sys.opaque_identity s.Oldsu.count)) };
 ]
 
 let find name = List.find_opt (fun w -> w.name = name) all
 
 let print_list () =
     List.iter (fun w ->
-        Printf.printf "%-20s %s (sizes %s; profile %d)\n" w.name w.doc
+        Printf.printf "%-24s %s (sizes %s; profile %d)\n" w.name w.doc
             (String.concat ", " (List.map string_of_int w.sizes)) w.profile) all

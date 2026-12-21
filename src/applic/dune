@@ -1,7 +1,11 @@
-; The OCaml library. Supporting data structures (treeset, heap, unionfind) live
-; in structures/, and the verified graphs extracted from Rocq (adjgraph,
-; arcgraph, ugraph) and their conversions (adjarc, graphmatrix) in internals/,
-; which has the rules that generate them.
+; The OCaml library. The verified graphs extracted from Rocq (adjgraph,
+; arcgraph, ugraph) and their conversions (adjarc, graphmatrix) live in
+; internals/, which has the rules that generate them. The supporting data
+; structures live in support/: fibheap, a Fibonacci heap, and disjoint, a
+; union-find, verified, with the rules that extract them, and binheap, a
+; binary heap, and parray, the persistent arrays of disjoint, handwritten and
+; not verified. legacy/ has the older, unverified modules: Graph and its
+; structures (treeset, heap, unionfind).
 ;
 ; The verified algorithms live in algorithms/, each in a directory of its own with
 ; the code extracted for it, the rule that generates it, and the module to use
@@ -12,7 +16,7 @@
 ; text, and Serde, which writes graphs out and reads them back.
 ;
 ; include_subdirs unqualified keeps all of them top-level modules of the library
-; (Fungi.Heap, not Fungi.Structures.Heap).
+; (Fungi.Fibheap, not Fungi.Support.Fibheap).
 ;
 ; Ordgraph, the verified graph to use from OCaml, Matrix, a graph as a matrix,
 ; and Convert, the conversions, are handwritten wrappers over the modules in
@@ -29,5 +33,5 @@
   (public_name fungi)
   (modules treeset graph adjgraph arcgraph ugraph adjarc graphmatrix findcycle
    traversal graphlaplacian graphserde view ordgraph matrix convert acyclic traverse
-   laplacian dot serde heap axiom unionfind)
+   laplacian dot serde fibheap binheap parray disjoint heap axiom unionfind)
   (instrumentation (backend bisect_ppx)))

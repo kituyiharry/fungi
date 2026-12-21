@@ -6,6 +6,9 @@
       one, to list each edge of an undirected graph once.
     - [SetSig] and [MapSig]: finite sets and maps. [AdjGraph.Make] takes one of
       each, and the algorithms take a set to mark the vertices they have seen.
+    - [PArraySig]: persistent arrays, which grow at the end. [UnionFind.Make]
+      keeps its nodes in one. OCaml's [Array] is not one, as it is mutable:
+      the library's [Parray] is.
 
     They are named after OCaml's [Set.S] and [Map.S], and are subsets of
     them, so OCaml's [String], [Int], [Set.Make (String)] and
@@ -34,11 +37,11 @@ Import ListNotations.
 (** ** Equality *)
 
 (** A type with a boolean equality: what [ArcGraph.Make] needs of the
-    vertices. *)
+    vertices, and [UnionFind.Make] of the elements. *)
 Module Type EqSig.
-  (** The vertices. *)
+  (** The values: vertices, or elements. *)
   Parameter t     : Type.
-  (** Whether two vertices are equal. *)
+  (** Whether two values are equal. *)
   Parameter equal : t -> t -> bool.
 
   Axiom equal_spec : forall x y, equal x y = true <-> x = y.
@@ -101,7 +104,7 @@ End SetSig.
 
 (** Finite maps from [key], polymorphic in the value type. *)
 Module Type MapSig.
-  (** The keys: the graph's vertices. *)
+  (** The keys: the graph's vertices, or the union-find's elements. *)
   Parameter key : Type.
   (** A map from [key] to the type it is given. *)
   Parameter t   : Type -> Type.
@@ -115,7 +118,7 @@ Module Type MapSig.
   (** [find_opt k m]: what [k] is bound to in [m]; [None] if nothing. *)
   Parameter find_opt    : forall {A : Type}, key -> t A -> option A.
   (** The bindings, one for each key. Their order is the order in which the
-      graph lists vertices. *)
+      graph lists vertices, or the union-find its elements. *)
   Parameter bindings    : forall {A : Type}, t A -> list (key * A).
 
   Axiom find_empty      : forall A k, find_opt k (@empty A) = None.
@@ -126,6 +129,35 @@ Module Type MapSig.
   Axiom bindings_spec   : forall A k (v : A) m, In (k, v) (bindings m) <-> find_opt k m = Some v.
   Axiom bindings_nodup  : forall A (m : t A), NoDup (map fst (bindings m)).
 End MapSig.
+
+(** Persistent arrays: [set] and [push] give a new array, and leave the old
+    one as it was. The indexes are [0] to [length a - 1]. [get] takes the
+    value to give outside them, so that it needs no [option]. *)
+Module Type PArraySig.
+  (** An array of values of the type it is given. *)
+  Parameter t : Type -> Type.
+
+  (** The array of length 0. *)
+  Parameter empty  : forall {A : Type}, t A.
+  (** The number of values. *)
+  Parameter length : forall {A : Type}, t A -> nat.
+  (** [get a i d]: the value at [i]; [d] if [i] is not an index of [a]. *)
+  Parameter get    : forall {A : Type}, t A -> nat -> A -> A.
+  (** [set a i v]: [a] with [v] at [i]; [a] if [i] is not an index of it. *)
+  Parameter set    : forall {A : Type}, t A -> nat -> A -> t A.
+  (** [push a v]: [a] with [v] added at the end, at index [length a]. *)
+  Parameter push   : forall {A : Type}, t A -> A -> t A.
+
+  Axiom length_empty : forall A, length (@empty A) = 0.
+  Axiom get_out      : forall A (a : t A) i d, length a <= i -> get a i d = d.
+  Axiom get_default  : forall A (a : t A) i d d', i < length a -> get a i d = get a i d'.
+  Axiom length_set   : forall A (a : t A) i v, length (set a i v) = length a.
+  Axiom get_set_eq   : forall A (a : t A) i v d, i < length a -> get (set a i v) i d = v.
+  Axiom get_set_neq  : forall A (a : t A) i j v d, i <> j -> get (set a i v) j d = get a j d.
+  Axiom length_push  : forall A (a : t A) v, length (push a v) = S (length a).
+  Axiom get_push_eq  : forall A (a : t A) v d, get (push a v) (length a) d = v.
+  Axiom get_push_neq : forall A (a : t A) i v d, i <> length a -> get (push a v) i d = get a i d.
+End PArraySig.
 
 (* What follows from the laws of a set, for the proofs of the algorithms.
 

@@ -27,13 +27,13 @@ val in_dec : ('a1 -> 'a1 -> bool) -> 'a1 -> 'a1 list -> bool
 val nodup : ('a1 -> 'a1 -> bool) -> 'a1 list -> 'a1 list
 
 (** A type with a boolean equality: what [ArcGraph.Make] needs of the
-    vertices. *)
+    vertices, and [UnionFind.Make] of the elements. *)
 module type EqSig =
  sig
-  (** The vertices. *)
+  (** The values: vertices, or elements. *)
   type t
 
-  (** Whether two vertices are equal. *)
+  (** Whether two values are equal. *)
   val equal : t -> t -> bool
  end
 

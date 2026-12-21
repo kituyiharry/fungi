@@ -1,8 +1,9 @@
 # Benchmarks, profiles and coverage
 
 For the OCaml code extracted from the Rocq theory: the graphs
-(`src/applic/internals`) and the algorithms (`src/applic/algorithms`), through
-the modules that wrap them. The older benchmarks of `Graph` and the heap are in
+(`src/applic/internals`), the algorithms (`src/applic/algorithms`), through
+the modules that wrap them, the Fibonacci heap (`src/applic/support`),
+against other heaps, and the union-find, against the legacy one. The older benchmarks of `Graph` and the heap are in
 `test/bench`.
 
 Run everything from the repository, with dune on the `PATH` (`opam exec --` if
@@ -16,6 +17,42 @@ traversal, and writing and reading DOT. Each workload builds its input once,
 outside what is measured, from a random graph that is the same on every run.
 To measure something new, add a workload there: the benchmarks and the
 profiles both pick it up.
+
+The `heap/` workloads do the same work with three priority queues, named by
+their last part: `fibheap`, the verified `Fibheap`; `binary`, `Binheap`, a binary
+heap in an array (imperative and unverified), the usual priority queue;
+and `legacy`, the older `Heap.MakeFibHeap` that `Fibheap` follows. Each
+inserts random integers one at a time:
+
+| Workload | What it does |
+|---|---|
+| `heap/insert-*` | inserts n elements |
+| `heap/sort-*` | inserts n elements, then takes out the least until none is left |
+| `heap/merge-*` | merges 16 heaps of n/16 elements, built beforehand, then takes out the least once, which is when `Fibheap` links its roots |
+| `heap/decrease-*` | inserts n elements, decreases a tenth of them, then takes out each; every heap finds the element to decrease by a linear search, as none has handles to its nodes |
+
+```sh
+dune exec bench/bench.exe -- -only heap/sort      # the three heaps side by side
+dune exec bench/bench.exe -- -only heap/          # every heap workload
+```
+
+The `uf/` workloads do the same work with two union-finds: `disjoint`, the
+verified `Disjoint` (persistent, over `Map.Make (Int)` and `Parray`, union by
+rank, path compression in `union`), and `legacy`, the older `Unionfind.MakeDisjointSet` (imperative,
+a hash table and arrays, union by size, path compression). The elements are
+0 to n - 1, and the pairs random but the same on every run:
+
+| Workload | What it does |
+|---|---|
+| `uf/build-*` | makes the n elements, each its own class: `Disjoint` adds them one at a time, the legacy one is created at its size |
+| `uf/union-*` | makes the n elements, then joins n random pairs |
+| `uf/mixed-*` | makes the n elements, then for n random pairs asks whether they are in the same class and joins them if not, as Kruskal's algorithm does |
+| `uf/count-*` | the number of classes after n random unions, built beforehand: `Disjoint` counts its roots, the legacy one keeps a field |
+
+```sh
+dune exec bench/bench.exe -- -only uf/union       # the two side by side
+dune exec bench/bench.exe -- -only uf/            # every union-find workload
+```
 
 ```sh
 dune exec bench/bench.exe -- -list

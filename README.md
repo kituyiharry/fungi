@@ -273,6 +273,51 @@ with, and `of_dot` reads the DOT that people and Graphviz write: chains,
 subgraphs, defaults, comments. It is proved that reading what was written
 gives the same graph, and the DOT text is tested to read back what it writes.
 
+`Fibheap` is a Fibonacci heap, proved in Rocq against the model of a priority
+queue (`src/theory/model/FibHeap.v`, `src/theory/spec/FibHeap.v`,
+`src/theory/support/FibHeap.v`): what goes in comes out least first, and
+`decrease` replaces an element by one of a higher priority. Its elements have
+a priority order `leb` and an equality `equal`, so that two different elements
+may have the same priority, as two vertices at the same distance do:
+
+```ocaml
+    module Dist = Fibheap.Make (struct
+      type t = string * int
+      let leb (_, d) (_, e) = d <= e
+      let equal = ( = )
+    end);;
+
+    let h = Dist.of_list [("A", 0); ("B", 9); ("C", 5)];;
+    Dist.find_min h;;                                   (* Some ("A", 0) *)
+    Option.map Dist.to_sorted (Dist.decrease ("B", 9) ("B", 4) h);;
+    (* Some [("A", 0); ("B", 4); ("C", 5)] *)
+```
+
+`Binheap` is a binary heap in an array, for the same elements: the usual
+priority queue, imperative, faster than `Fibheap` for most work, and not
+verified (it is tested against a sorted list instead). `Binheap.Make` takes
+the same element module as `Fibheap.Make`; `insert`, `delete_min` and
+`decrease` change the heap in place.
+
+`Disjoint` is a union-find, proved in Rocq against the model of a partition
+(`src/theory/model/UnionFind.v`, `src/theory/spec/UnionFind.v`,
+`src/theory/support/UnionFind.v`): `union` joins two classes, and `same` and
+`find` answer as the partition does. It is persistent, with union by rank and
+path compression: it takes a map from the elements to their indexes, such as
+OCaml's, and persistent arrays for the nodes, `Parray` (handwritten, and
+tested rather than verified), whose reads and writes take constant time on
+the newest version. `union` of two elements already together gives back the
+same union-find:
+
+```ocaml
+    module Uf = Disjoint.Make (String) (Map.Make (String)) (Parray);;
+
+    let u = List.fold_left (fun u x -> Uf.add x u) Uf.empty ["a"; "b"; "c"; "d"];;
+    let u = Uf.union "a" "b" (Uf.union "c" "d" u);;
+    Uf.same "a" "b" u;;                                 (* true *)
+    Uf.count u;;                                        (* 2 *)
+```
+
 `examples/ordgraph/flights.ml` is a complete program, including how to run the
 algorithms above on it. `examples/matrix/distances.ml` finds the fastest way
 between every two cities on a `Matrix`.

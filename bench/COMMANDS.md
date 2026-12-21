@@ -11,6 +11,8 @@ dune exec bench/bench.exe -- -list                         # the workloads and t
 dune exec bench/bench.exe -- -only traverse                # names containing "traverse"
 dune exec bench/bench.exe -- -only adj/build -sizes 1000,100000
 dune exec bench/bench.exe -- -only acyclic -quota 5s       # longer runs, steadier numbers
+dune exec bench/bench.exe -- -only heap/sort               # Fibheap, binary heap, legacy Heap
+dune exec bench/bench.exe -- -only uf/                     # Disjoint, legacy Unionfind
 dune exec bench/bench.exe -- -ci-absolute                  # with confidence intervals
 dune exec bench/bench.exe -- -csv > bench.csv              # CSV output
 dune exec bench/bench.exe -- -help                         # every core_bench flag

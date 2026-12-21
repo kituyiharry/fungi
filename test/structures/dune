@@ -1,4 +1,7 @@
-; Supporting data structures: treeset, heap, unionfind
+; Supporting data structures: the legacy treeset, heap and unionfind, the
+; verified Fibonacci heap, Fibheap (fibheap_tests), the verified union-find,
+; Disjoint (disjoint_tests), and the binary heap, Binheap, and the persistent
+; arrays, Parray, which are not verified (binheap_tests, parray_tests)
 
 (test
  (name treeprops)
@@ -14,3 +17,23 @@
  (name unionfind_tests)
  (libraries fungi alcotest)
  (modules unionfind_tests))
+
+(test
+ (name fibheap_tests)
+ (libraries fungi alcotest qcheck-core qcheck-alcotest)
+ (modules fibheap_tests))
+
+(test
+ (name binheap_tests)
+ (libraries fungi alcotest qcheck-core qcheck-alcotest)
+ (modules binheap_tests))
+
+(test
+ (name disjoint_tests)
+ (libraries fungi alcotest qcheck-core qcheck-alcotest)
+ (modules disjoint_tests))
+
+(test
+ (name parray_tests)
+ (libraries fungi alcotest qcheck-core qcheck-alcotest)
+ (modules parray_tests))

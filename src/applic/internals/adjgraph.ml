@@ -54,7 +54,7 @@ module type SetSig =
 (** Finite maps from [key], polymorphic in the value type. *)
 module type MapSig =
  sig
-  (** The keys: the graph's vertices. *)
+  (** The keys: the graph's vertices, or the union-find's elements. *)
   type key
 
   (** A map from [key] to the type it is given. *)
@@ -73,7 +73,7 @@ module type MapSig =
   val find_opt : key -> 'a1 t -> 'a1 option
 
   (** The bindings, one for each key. Their order is the order in which the
-      graph lists vertices. *)
+      graph lists vertices, or the union-find its elements. *)
   val bindings : 'a1 t -> (key * 'a1) list
  end
 

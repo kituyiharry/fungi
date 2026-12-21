@@ -9,7 +9,9 @@
     - src/applic/algorithms has those for the algorithms, each in a directory of
       its own: acyclic/dune for [Fungi.Findcycle], traverse/dune for
       [Fungi.Traversal], laplacian/dune for [Fungi.Graphlaplacian], serde/dune
-      for [Fungi.Graphserde].
+      for [Fungi.Graphserde];
+    - src/applic/support/dune has the one for the supporting data structures:
+      [Fungi.Fibheap].
 
     Each file is self-contained: the spec's types they share are copied into
     each that uses them. What each has:
@@ -43,6 +45,14 @@
     - [GraphLaplacian.Make] -> [graphlaplacian.ml]: the Laplacian of a matrix,
       as a functor over a vector, a matrix and numbers ([NumSig]), which
       OCaml's [Array], [Matrix] and [Int] or [Float] are.
+    - [FibHeap.Make] -> [fibheap.ml]: a Fibonacci heap, as a functor over its
+      elements ([ElemSig]: [t], a priority order [leb] and an equality
+      [equal]): [Fibheap.Make (struct type t = int let leb = (<=) let equal =
+      Int.equal end)].
+    - [UnionFind.Make] -> [disjoint.ml]: a union-find, as a functor over its
+      elements ([EqSig]), a map from them ([MapSig]), which OCaml's maps
+      are, and persistent arrays ([PArraySig]), which the library's [Parray]
+      are: [Disjoint.Make (String) (Map.Make (String)) (Parray)].
     - [GraphSerde.Make] and [GraphSerde.MakeUndirected] -> [graphserde.ml]:
       a graph as the statements of a DOT file and back, as functors over the
       labels of the vertices and of the weights ([LabelSig]) and a directed
@@ -76,6 +86,7 @@ From Fungi.algo.acyclic Require FindCycle.
 From Fungi.algo.traverse Require Frontier Traversal.
 From Fungi.algo.laplacian Require GraphLaplacian.
 From Fungi.algo.serde Require GraphSerde.
+From Fungi.support Require FibHeap UnionFind.
 
 (** ** Rocq's list functions as OCaml's [List]
 
@@ -93,6 +104,7 @@ From Fungi.algo.serde Require GraphSerde.
 
 Extract Inlined Constant app        => "List.append".
 Extract Inlined Constant rev        => "List.rev".
+Extract Inlined Constant rev_append => "List.rev_append".
 Extract Inlined Constant map        => "List.map".
 Extract Inlined Constant flat_map   => "List.concat_map".
 Extract Inlined Constant filter     => "List.filter".
@@ -127,6 +139,8 @@ Extraction "graphmatrix.ml"
   Matrix.Make GraphMatrix.Conversions UndirectedMatrix.UndirectedConversions.
 Extraction "findcycle.ml" FindCycle.Cycles.
 Extraction "traversal.ml" Frontier.Fifo Frontier.Lifo Traversal.Traverse.
+Extraction "fibheap.ml" support.FibHeap.Make.
+Extraction "disjoint.ml" support.UnionFind.Make.
 
 (* From here on, a cell of a matrix is the type in src/applic/matrix.ml, so that
    [Matrix] is a matrix of the Laplacian's functor. It comes after
