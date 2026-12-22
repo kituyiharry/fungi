@@ -15,8 +15,8 @@
 
     Both give the same graph: its vertices, edges and weights. *)
 module Make
-    (Adj : Adjarc.DirectedSig)
-    (Arc : Adjarc.DirectedSig with type elt = Adj.elt) =
+    (Adj : Sigs.DirectedSig)
+    (Arc : Sigs.DirectedSig with type elt = Adj.elt) =
     Adjarc.Make (Adj) (Arc)
 
 (** Conversions between a graph [G], of either kind, and its matrix. Usage:
@@ -31,7 +31,7 @@ module Make
     ]}
 
     For arc lists, use [Arcgraph.Make (String)] for [Net]. *)
-module Make_matrix (G : Adjarc.DirectedSig) =
+module Make_matrix (G : Sigs.DirectedSig) =
     Graphmatrix.Conversions (Matrix) (G)
 
 (** Conversions between an undirected graph [U] and its matrix. Usage:
@@ -46,5 +46,5 @@ module Make_matrix (G : Adjarc.DirectedSig) =
     ]}
 
     For arc lists, use [Ugraph.Make (Arcgraph.Make (String))] for [Roads]. *)
-module Make_matrix_undirected (U : Graphmatrix.UndirectedSig) =
+module Make_matrix_undirected (U : Sigs.UndirectedSig) =
     Graphmatrix.UndirectedConversions (Matrix) (U)

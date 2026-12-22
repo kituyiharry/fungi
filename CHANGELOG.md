@@ -271,6 +271,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and shows a cycle, and `test/graph/toposort_tests.ml` checks it on random
   graphs, against `Acyclic` and `Graph.toposort`. The `toposort/` benchmarks
   compare it with `Graph.toposort`.
+- **`Clique`: maximal cliques, verified** (`src/theory/algo/clique/`,
+  `src/applic/algorithms/clique/`). The Bron–Kerbosch algorithm of
+  `Graph.Cluster`, over a `View`: `Clique.Make (G)` gives `cliques`, with no
+  pivot, and `cliques_pivot`, with Tomita's pivot, the vertex with the most
+  neighbours among those that could be added. Two vertices are adjacent when
+  each has an edge to the other; an edge from a vertex to itself does not
+  count. It is extracted from `Clique.Cliques`, a functor over a set of
+  vertices, a map from them and the view. `Clique.v` defines cliques and
+  maximal ones for any graph (`adj`, `clique`, `maximal`, with
+  `maximal_iff` and `maximal_gequiv`), and proves that each maximal clique
+  is listed once: what is listed is a maximal clique (`cliques_sound`), every
+  one is listed (`cliques_complete`), and no two lists have the same vertices
+  (`cliques_distinct`). One proof covers both: it holds for any pivot that is
+  in `p` or `x` (`pivot_sound`, `pivot_complete`, `pivot_distinct`), and for
+  none, so the pivot changes nothing in what is found (`cliques_pivot_same`).
+  To add a vertex, the search goes through its neighbours or through `p` and
+  `x`, whichever is shorter, so it is linear on sparse graphs.
+  `ListImpl.v` instantiates it (`NatCliqueSearch`, `NatCliques`,
+  `NatUndirectedCliques`), `Examples.v` lists the cliques of the diamond
+  with an edge across it, and `test/graph/clique_tests.ml` checks on random
+  graphs, against every set of vertices, that each maximal clique is listed
+  once, with and without the pivot, and that the cliques are those of
+  `Graph.Cluster.bronkerbosch` and `bronkerbosch2`. The `clique/` benchmarks
+  compare both with them.
 - **`Span`: minimum spanning trees, verified** (`src/theory/algo/span/`,
   `src/applic/algorithms/span/`). Kruskal's and Prim's algorithms, after
   those of `Graph.Span`, now over the supporting structures: Kruskal's keeps
@@ -469,6 +493,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   can list their edges in different orders, and can carry different weights.
 
 ### Changed (breaking)
+
+- **The extracted modules share their signatures through `Sigs`.**
+  Extraction gives each file its own copy of every signature it uses, as Rocq
+  maps functions and types to OCaml, but not signatures. `SetSig`, `MapSig`,
+  `EqSig`, `ViewSig`, `DirectedSig`, `UndirectedSig` and `VecSig` are now
+  written once, in the generated `Sigs` (`src/applic/sigs/`), with the doc
+  comments of the Rocq sources, and each extracted module names them, as in
+  `module type SetSig = Sigs.SetSig`. `extract_docs -collect` gathers those at
+  the top of two or more of the files, and `-shared` replaces each copy after
+  checking that it is the same; a signature whose copies differ, such as
+  `MatSig`, stays in each file. `Adjgraph.SetSig` and the others still work,
+  and are equal to `Sigs.SetSig`. Signatures hold no code, so nothing that
+  runs changes. This removes about 1,000 lines from the generated files.
+  Extraction also no longer writes a module `Nat` for `Nat.ltb`, or a
+  `let rec add = (+)` of its own: `Clique.v` uses `Init.Nat.ltb`, which
+  `Extract.v` maps to `(<)`, and `Init.Nat.add` is now mapped to `(+)`.
+  `View.Vmap (G)` gives maps from the vertices of `G`, next to
+  `View.Vertices (G)`.
 
 - **The traversal context no longer exposes adjacency records.** `ctx.vtx`
   was removed and `ctx.prev` is now the previous vertex (`elt option`)

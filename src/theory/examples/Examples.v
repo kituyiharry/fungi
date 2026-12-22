@@ -23,6 +23,7 @@ From Fungi.impl  Require Import ListImpl.
 From Fungi.algo.acyclic Require Import Cycle.
 From Fungi.algo.traverse Require Import Traversal.
 From Fungi.algo.toposort Require Import TopoSort.
+From Fungi.algo.clique Require Import Clique.
 From Fungi.model Require Import FibHeap.
 From Fungi.model Require Import UnionFind.
 From Fungi.algo.span Require Import Forest.
@@ -568,6 +569,48 @@ Section TopoSorts.
     wf g -> acyclic OneWay g -> exists l, topo_order g l.
   Proof. intros Hwf Ha. apply (NatTopoSearch.dag_iff_order g Hwf), Ha. Qed.
 End TopoSorts.
+
+(** ** Maximal cliques
+
+    [NatCliqueSearch] (algo/clique/Clique.v) lists the maximal cliques of any
+    of the graphs here, with no pivot and with Tomita's pivot. Two vertices
+    are adjacent when each has an edge to the other. *)
+
+Section MaximalCliques.
+  (** The undirected diamond, with the edge [2 - 3] across it: two triangles,
+      on each side of that edge.
+<<
+        1
+       / \
+      2 - 3
+       \ /
+        4
+>>
+  *)
+  Definition chorded : Adj := ugc_run (diamond ++ [GcEdge 2 3]).
+
+  Example chorded_cliques : NatCliqueSearch.cliques chorded = [[3; 4; 2]; [3; 1; 2]].
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** The pivot finds the same cliques, with less search. At the start it
+      picks [2], which has the most neighbours, and adds only [2] itself, the
+      one vertex that is not its neighbour, where [cliques] adds each of the
+      four in turn. So the vertices come in another order. *)
+  Example chorded_pivot : NatCliqueSearch.cliques_pivot chorded = [[4; 3; 2]; [1; 3; 2]].
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** So the top triangle, listed as [3; 1; 2], is a maximal clique. *)
+  Example top_maximal : maximal chorded [3; 1; 2].
+  Proof.
+    apply (NatCliqueSearch.cliques_sound chorded (wf_ugc_run _)).
+    rewrite chorded_cliques. right. left. reflexivity.
+  Qed.
+
+  (** In the directed diamond, no edge goes both ways: each vertex is a
+      maximal clique on its own. *)
+  Example diamond_cliques : NatCliqueSearch.cliques adj_diamond = [[1]; [2]; [3]; [4]].
+  Proof. vm_compute. reflexivity. Qed.
+End MaximalCliques.
 
 (** ** Traversals
 

@@ -229,6 +229,23 @@ instead. So a graph is a DAG exactly when it has an order:
 On a graph with no cycle, the order is the one `Graph.toposort` gives. The sort
 follows the arcs of the view, so an undirected graph with an edge has no order.
 
+`Clique` lists the maximal cliques of a graph: the groups of vertices that are
+all adjacent to each other, and that no other vertex is adjacent to all of. Two
+vertices are adjacent when each has an edge to the other, as in an undirected
+graph. It is the Bron–Kerbosch algorithm, extracted from Rocq, with a proof that
+it lists each maximal clique once. `cliques_pivot` adds Tomita's pivot, which
+skips most of the search on dense graphs, and the same proof covers it:
+
+```ocaml
+    module Net_cliques = Clique.Make(Net);;
+
+    Net_cliques.cliques g;;                            (* [["B"]; ["A"]] *)
+    Net_cliques.cliques (Net.add_edge "B" "A" g);;     (* [["B"; "A"]] *)
+```
+
+They find the same cliques as `Graph.Cluster.bronkerbosch` and
+`bronkerbosch2`.
+
 `Traverse` visits what can be reached from some vertices, breadth-first
 (`Traverse.Bfs`) or depth-first (`Traverse.Dfs`). Both are one traversal,
 extracted from Rocq, over a frontier that holds what is still to visit: a queue

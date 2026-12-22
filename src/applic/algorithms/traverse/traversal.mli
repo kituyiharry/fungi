@@ -47,53 +47,9 @@
     most the number of vertices: [fuel] is their list, and is never used up on
     a well-formed graph. *)
 
-(** Finite sets of [elt]. *)
-module type SetSig =
- sig
-  (** The elements: the graph's vertices. *)
-  type elt
+module type SetSig = Sigs.SetSig
 
-  (** A set. *)
-  type t
-
-  (** The set with no elements. *)
-  val empty : t
-
-  (** [add x s]: [s] with [x]. *)
-  val add : elt -> t -> t
-
-  (** [remove x s]: [s] without [x]. *)
-  val remove : elt -> t -> t
-
-  (** [mem x s]: whether [x] is in [s]. *)
-  val mem : elt -> t -> bool
-
-  (** The elements, each once. Their order is the order in which the graph
-      lists successors and predecessors. *)
-  val elements : t -> elt list
- end
-
-(** What an algorithm reads of a graph. From OCaml, use [View.S], which also
-    has an order on the vertices. *)
-module type ViewSig =
- sig
-  (** The vertices. *)
-  type elt
-
-  (** A graph with edge weights of the type it is given. *)
-  type 'x graph
-
-  (** Whether the graphs are directed or undirected. *)
-  val kind : View.kind
-
-  (** The vertices, each once. *)
-  val vertices_of : 'a1 graph -> elt list
-
-  (** [succs_of g u]: the vertices that [u] has an edge to, each once, and each
-      a vertex of [g]. In an undirected graph, they are the neighbours of
-      [u]. *)
-  val succs_of : 'a1 graph -> elt -> elt list
- end
+module type ViewSig = Sigs.ViewSig
 
 module type FrontierSig =
  sig

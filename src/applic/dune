@@ -10,13 +10,17 @@
 ; The verified algorithms live in algorithms/, each in a directory of its own with
 ; the code extracted for it, the rule that generates it, and the module to use
 ; from OCaml: acyclic/ has findcycle, extracted, and Acyclic; toposort/ has
-; topological, extracted, and Toposort; traverse/ has traversal, extracted, and
+; topological, extracted, and Toposort; clique/ has bronkerbosch, extracted, and
+; Clique: maximal cliques; traverse/ has traversal, extracted, and
 ; Traverse. They read a graph through View
 ; (algorithms/view.ml). laplacian/ has graphlaplacian, extracted, and Laplacian,
 ; which read a Matrix instead. serde/ has graphserde, extracted, Dot, the DOT
 ; text, and Serde, which writes graphs out and reads them back. span/ has
 ; spanning, extracted, and Span: minimum spanning trees, by Kruskal's and Prim's
 ; algorithms, over a View with weights and the structures in support/.
+;
+; sigs/ has Sigs, the signatures that the extracted modules share, written
+; there once (see sigs/dune).
 ;
 ; include_subdirs unqualified keeps all of them top-level modules of the library
 ; (Fungi.Fibheap, not Fungi.Support.Fibheap).
@@ -34,8 +38,8 @@
 (library
   (name fungi)
   (public_name fungi)
-  (modules treeset graph adjgraph arcgraph ugraph adjarc graphmatrix findcycle
-   topological toposort traversal graphlaplacian graphserde view ordgraph matrix convert acyclic traverse
+  (modules sigs treeset graph adjgraph arcgraph ugraph adjarc graphmatrix findcycle
+   topological toposort bronkerbosch clique traversal graphlaplacian graphserde view ordgraph matrix convert acyclic traverse
    laplacian dot serde fibheap binheap parray disjoint spanning span heap axiom
    unionfind)
   (instrumentation (backend bisect_ppx)))

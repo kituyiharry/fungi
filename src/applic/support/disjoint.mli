@@ -69,42 +69,9 @@
 
 val seq : int -> int -> int list
 
-(** A type with a boolean equality: what [ArcGraph.Make] needs of the
-    vertices, and [UnionFind.Make] of the elements. *)
-module type EqSig =
- sig
-  (** The values: vertices, or elements. *)
-  type t
+module type EqSig = Sigs.EqSig
 
-  (** Whether two values are equal. *)
-  val equal : t -> t -> bool
- end
-
-(** Finite maps from [key], polymorphic in the value type. *)
-module type MapSig =
- sig
-  (** The keys: the graph's vertices, or the union-find's elements. *)
-  type key
-
-  (** A map from [key] to the type it is given. *)
-  type 'x t
-
-  (** The map with no bindings. *)
-  val empty : 'a1 t
-
-  (** [add k v m]: [m] with [k] bound to [v], replacing any binding of [k]. *)
-  val add : key -> 'a1 -> 'a1 t -> 'a1 t
-
-  (** [remove k m]: [m] without the binding of [k]. *)
-  val remove : key -> 'a1 t -> 'a1 t
-
-  (** [find_opt k m]: what [k] is bound to in [m]; [None] if nothing. *)
-  val find_opt : key -> 'a1 t -> 'a1 option
-
-  (** The bindings, one for each key. Their order is the order in which the
-      graph lists vertices, or the union-find its elements. *)
-  val bindings : 'a1 t -> (key * 'a1) list
- end
+module type MapSig = Sigs.MapSig
 
 (** Persistent arrays: [set] and [push] give a new array, and leave the old
     one as it was. The indexes are [0] to [length a - 1]. [get] takes the

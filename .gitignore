@@ -5,7 +5,8 @@ _build/
 *.install
 src/theory/.lia.cache
 
-# output of stepping through src/extract/Extract.v in an editor; dune ignores it
+# output of stepping through src/extract/Extract.v in an editor; dune ignores it,
+# and dune build @clean-extract removes it
 /src/extract/*.ml
 /src/extract/*.mli
 

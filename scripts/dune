@@ -4,3 +4,12 @@
 
 (executable
  (name extract_docs))
+
+; dune build @clean-extract runs clean_extract.sh, which removes what stepping
+; through src/extract/Extract.v in an editor leaves in src/extract. It runs
+; each time it is asked for ((universe)), and never as part of another build.
+
+(rule
+ (alias clean-extract)
+ (deps clean_extract.sh (universe))
+ (action (run sh %{dep:clean_extract.sh})))

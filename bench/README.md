@@ -4,7 +4,7 @@ For the OCaml code extracted from the Rocq theory: the graphs
 (`src/applic/internals`), the algorithms (`src/applic/algorithms`), through
 the modules that wrap them, the Fibonacci heap (`src/applic/support`),
 against other heaps, the union-find, against the legacy one, and the minimum
-spanning trees, against the legacy ones. The older benchmarks of `Graph` and the heap are in
+spanning trees and the maximal cliques, against the legacy ones. The older benchmarks of `Graph` and the heap are in
 `test/bench`.
 
 Run everything from the repository, with dune on the `PATH` (`opam exec --` if
@@ -67,6 +67,30 @@ and the legacy one 7.5 ms; on the graph with cycles, the verified sort took
 
 ```sh
 dune exec bench/bench.exe -- -only toposort/
+```
+
+The `clique/` workloads list the maximal cliques of an undirected graph:
+`verified` and `pivot`, `Clique.Make (Uadj)` without and with Tomita's pivot,
+and `legacy` and `legacy-pivot`, `Graph.Cluster.bronkerbosch` and
+`bronkerbosch2`, which picks the smallest vertex as its pivot. The `sparse`
+graphs are the random graphs of n vertices with about 4n edges; the `dense`
+ones join each pair of their n vertices with probability 1/2, so they have
+many more cliques. On one run (`-quota 1s`):
+
+| workload | verified | pivot | legacy | legacy-pivot |
+|---|---|---|---|---|
+| sparse, 1000 vertices | 5.1 ms | 7.9 ms | 3.8 ms | 4.3 ms |
+| sparse, 10000 vertices | 66 ms | 102 ms | 49 ms | 54 ms |
+| dense, 30 vertices | 0.32 ms | 0.22 ms | 0.48 ms | 0.29 ms |
+| dense, 50 vertices | 3.1 ms | 2.5 ms | 5.2 ms | 3.2 ms |
+
+On the sparse graphs, picking a pivot costs more than it saves, and the
+verified search is about a third slower than the legacy one. On the dense
+ones, the pivot saves a fifth to a third of the time, and the verified search
+is the faster, with or without it.
+
+```sh
+dune exec bench/bench.exe -- -only clique/
 ```
 
 The `span/` workloads find minimum spanning trees two ways: `verified`,

@@ -167,7 +167,7 @@ end
       let s = IO.to_dot g   (* digraph { "a"; "b"; "a" -> "b" ["label"="3"]; } *)
       let r = IO.of_dot s   (* Ok g, or Error e *)
     ]} *)
-module Make (V : LABEL) (W : LABEL) (G : Graphserde.DirectedSig with type elt = V.t) =
+module Make (V : LABEL) (W : LABEL) (G : Sigs.DirectedSig with type elt = V.t) =
     Formats (struct
         type vertex = V.t
         type weight = W.t
@@ -184,7 +184,7 @@ module Make (V : LABEL) (W : LABEL) (G : Graphserde.DirectedSig with type elt = 
       let r = Roads.(empty |> add_vertex "a" |> add_vertex "b" |> add_weight 3 "a" "b")
       let s = IO.to_dot r   (* graph { "a"; "b"; "a" -- "b" ["label"="3"]; } *)
     ]} *)
-module Make_undirected (V : LABEL) (W : LABEL) (U : Graphserde.UndirectedSig with type elt = V.t) =
+module Make_undirected (V : LABEL) (W : LABEL) (U : Sigs.UndirectedSig with type elt = V.t) =
     Formats (struct
         type vertex = V.t
         type weight = W.t

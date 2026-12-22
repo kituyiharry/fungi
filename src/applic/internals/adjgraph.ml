@@ -25,57 +25,9 @@
     - Rocq: [ListImpl] implements the specs with lists, so they are
       consistent (their axioms have a model). *)
 
-(** Finite sets of [elt]. *)
-module type SetSig =
- sig
-  (** The elements: the graph's vertices. *)
-  type elt
+module type SetSig = Sigs.SetSig
 
-  (** A set. *)
-  type t
-
-  (** The set with no elements. *)
-  val empty : t
-
-  (** [add x s]: [s] with [x]. *)
-  val add : elt -> t -> t
-
-  (** [remove x s]: [s] without [x]. *)
-  val remove : elt -> t -> t
-
-  (** [mem x s]: whether [x] is in [s]. *)
-  val mem : elt -> t -> bool
-
-  (** The elements, each once. Their order is the order in which the graph
-      lists successors and predecessors. *)
-  val elements : t -> elt list
- end
-
-(** Finite maps from [key], polymorphic in the value type. *)
-module type MapSig =
- sig
-  (** The keys: the graph's vertices, or the union-find's elements. *)
-  type key
-
-  (** A map from [key] to the type it is given. *)
-  type 'x t
-
-  (** The map with no bindings. *)
-  val empty : 'a1 t
-
-  (** [add k v m]: [m] with [k] bound to [v], replacing any binding of [k]. *)
-  val add : key -> 'a1 -> 'a1 t -> 'a1 t
-
-  (** [remove k m]: [m] without the binding of [k]. *)
-  val remove : key -> 'a1 t -> 'a1 t
-
-  (** [find_opt k m]: what [k] is bound to in [m]; [None] if nothing. *)
-  val find_opt : key -> 'a1 t -> 'a1 option
-
-  (** The bindings, one for each key. Their order is the order in which the
-      graph lists vertices, or the union-find its elements. *)
-  val bindings : 'a1 t -> (key * 'a1) list
- end
+module type MapSig = Sigs.MapSig
 
 type ('v, 'g) graphOps = { vertices : ('g -> 'v list);
                            succs : ('g -> 'v -> 'v list) }

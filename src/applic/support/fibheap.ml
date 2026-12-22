@@ -60,16 +60,12 @@
 
 let pred = fun n -> Stdlib.max 0 (n-1)
 
-(** val add : int -> int -> int **)
-
-let rec add = (+)
-
 
 
 (** val list_sum : int list -> int **)
 
 let list_sum l =
-  (fun f a l -> List.fold_right f l a) add 0 l
+  (fun f a l -> List.fold_right f l a) (+) 0 l
 
 (** The elements of a heap. From OCaml, for integers, least first:
     [struct type t = int let leb = (<=) let equal = Int.equal end]; and

@@ -40,42 +40,9 @@
     The number of steps is at most the number of vertices, as each adds one
     to the tree: [fuel] is their list, and is never used up. *)
 
-(** A type with a boolean equality: what [ArcGraph.Make] needs of the
-    vertices, and [UnionFind.Make] of the elements. *)
-module type EqSig =
- sig
-  (** The values: vertices, or elements. *)
-  type t
+module type EqSig = Sigs.EqSig
 
-  (** Whether two values are equal. *)
-  val equal : t -> t -> bool
- end
-
-(** Finite sets of [elt]. *)
-module type SetSig =
- sig
-  (** The elements: the graph's vertices. *)
-  type elt
-
-  (** A set. *)
-  type t
-
-  (** The set with no elements. *)
-  val empty : t
-
-  (** [add x s]: [s] with [x]. *)
-  val add : elt -> t -> t
-
-  (** [remove x s]: [s] without [x]. *)
-  val remove : elt -> t -> t
-
-  (** [mem x s]: whether [x] is in [s]. *)
-  val mem : elt -> t -> bool
-
-  (** The elements, each once. Their order is the order in which the graph
-      lists successors and predecessors. *)
-  val elements : t -> elt list
- end
+module type SetSig = Sigs.SetSig
 
 (** [WeightSig] with the laws of a commutative monoid and of the order. OCaml's
     [Int] keeps them as long as no sum overflows: past [max_int], a sum wraps

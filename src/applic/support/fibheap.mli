@@ -58,8 +58,6 @@
 
 val pred : int -> int
 
-val add : int -> int -> int
-
 
 
 val list_sum : int list -> int

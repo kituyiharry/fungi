@@ -72,8 +72,8 @@
       let back = Conv.arc_to_adj arcs
     ]} *)
 module Make
-    (Adj : Adjarc.DirectedSig)
-    (Arc : Adjarc.DirectedSig with type elt = Adj.elt) : sig
+    (Adj : Sigs.DirectedSig)
+    (Arc : Sigs.DirectedSig with type elt = Adj.elt) : sig
 
     (** [adj_to_arc a]: the graph [a], as arc lists. Each edge added looks for
         its two ends in the list of vertices. *)
@@ -93,7 +93,7 @@ end
       let m    = Conv.to_matrix g     (* index i is the ith of vertices_of g *)
       let back = Conv.of_matrix m
     ]} *)
-module Make_matrix (G : Adjarc.DirectedSig) : sig
+module Make_matrix (G : Sigs.DirectedSig) : sig
 
     (** [to_matrix g]: the matrix of [g]. Its indexes follow [G.vertices_of g]. It
         looks up every pair of vertices in [g]. *)
@@ -117,7 +117,7 @@ end
       let same = Matrix.get m 0 1 = Matrix.get m 1 0  (* true *)
       let back = Conv.of_matrix Int.equal m           (* Some graph *)
     ]} *)
-module Make_matrix_undirected (U : Graphmatrix.UndirectedSig) : sig
+module Make_matrix_undirected (U : Sigs.UndirectedSig) : sig
 
     (** [to_matrix g]: the matrix of [g]. It is symmetric: an edge between two
         vertices is in both of their cells, with its weight. Its indexes follow

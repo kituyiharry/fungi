@@ -61,28 +61,7 @@ module type NumSig =
   val sub : t -> t -> t
  end
 
-(** A vector: what [Make] needs to store a matrix. OCaml's [Array] provides it
-    as it is. It is never changed in place. *)
-module type VecSig =
- sig
-  (** A vector of elements of the type it is given. *)
-  type 'x t
-
-  (** The number of elements. *)
-  val length : 'a1 t -> int
-
-  (** [get v i]: the element at [i], which must be in range. *)
-  val get : 'a1 t -> int -> 'a1
-
-  (** [init n f]: the vector [f 0], ..., [f (n - 1)]. *)
-  val init : int -> (int -> 'a1) -> 'a1 t
-
-  (** The vector of the elements of a list, in order. *)
-  val of_list : 'a1 list -> 'a1 t
-
-  (** The elements, in order. *)
-  val to_list : 'a1 t -> 'a1 list
- end
+module type VecSig = Sigs.VecSig
 
 (** A matrix: what an algorithm needs of one. *)
 module type MatSig =

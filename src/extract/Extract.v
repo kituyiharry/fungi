@@ -10,12 +10,15 @@
       its own: acyclic/dune for [Fungi.Findcycle], traverse/dune for
       [Fungi.Traversal], toposort/dune for [Fungi.Topological],
       laplacian/dune for [Fungi.Graphlaplacian], serde/dune
-      for [Fungi.Graphserde], span/dune for [Fungi.Spanning];
+      for [Fungi.Graphserde], span/dune for [Fungi.Spanning], clique/dune
+      for [Fungi.Bronkerbosch];
     - src/applic/support/dune has the one for the supporting data structures:
       [Fungi.Fibheap].
 
     Each file is self-contained: the spec's types they share are copied into
-    each that uses them. What each has:
+    each that uses them. The signatures that two or more of them have are
+    then written once, in [Fungi.Sigs], and named from the others: see
+    src/applic/sigs/dune. What each has:
 
     - [AdjGraph.Make] -> [adjgraph.ml]: the adjacency-set graph, as a
       functor over a set and a map (module types [SetSig], [MapSig]). These
@@ -41,6 +44,9 @@
       a set of vertices and the view of a graph.
     - [TopoSort.TopoSort] -> [topological.ml]: sorting a graph topologically,
       as a functor over a set of vertices and the view of a graph.
+    - [Clique.Cliques] -> [bronkerbosch.ml]: the maximal cliques of a graph,
+      as a functor over a set of vertices, a map from them and the view of a
+      graph.
     - [Traversal.Traverse], [Frontier.Fifo] and [Frontier.Lifo] ->
       [traversal.ml]: traversing a graph, as a functor over a set of vertices,
       a frontier and the view of a graph, and the two frontiers made of lists,
@@ -92,10 +98,14 @@ Extract Inlined Constant Init.Nat.eqb => "(=)".
 (* [Init.Nat.ltb] is not mapped by ExtrOcamlNatInt either: without this, it would
    be extracted as a recursive [leb] on the predecessors. *)
 Extract Inlined Constant Init.Nat.ltb => "(<)".
+(* ExtrOcamlNatInt maps [plus], [Init.Nat.add], with [Extract Constant]: each
+   output that adds would get a definition [let rec add = (+)] of its own. *)
+Extract Inlined Constant Init.Nat.add => "(+)".
 From Fungi.model Require Sigs AdjGraph ArcGraph UGraph Matrix View.
 From Fungi.transform Require AdjArc GraphMatrix UndirectedMatrix.
 From Fungi.algo.acyclic Require FindCycle.
 From Fungi.algo.toposort Require TopoSort.
+From Fungi.algo.clique Require Clique.
 From Fungi.algo.traverse Require Frontier Traversal.
 From Fungi.algo.laplacian Require GraphLaplacian.
 From Fungi.algo.serde Require GraphSerde.
@@ -153,6 +163,7 @@ Extraction "graphmatrix.ml"
   Matrix.Make GraphMatrix.Conversions UndirectedMatrix.UndirectedConversions.
 Extraction "findcycle.ml" FindCycle.Cycles.
 Extraction "topological.ml" TopoSort.TopoSort.
+Extraction "bronkerbosch.ml" Clique.Cliques.
 Extraction "traversal.ml" Frontier.Fifo Frontier.Lifo Traversal.Traverse.
 Extraction "fibheap.ml" support.FibHeap.Make.
 Extraction "disjoint.ml" support.UnionFind.Make.

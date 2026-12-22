@@ -93,7 +93,7 @@ module Make (G : View.S) : sig
     val sort : 'w G.graph -> (G.elt list, G.elt list) result
 
     (** [order g]: the order of [sort g], if there is one; [None] if [g] has a
-        cycle. It does not look for the cycle. *)
+        cycle. *)
     val order : 'w G.graph -> G.elt list option
 
     (** [is_dag g]: whether [g] has no cycle, following its arcs. *)

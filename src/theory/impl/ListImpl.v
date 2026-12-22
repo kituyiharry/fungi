@@ -32,6 +32,9 @@
     (algo/acyclic/FindCycle.v). [NatSearch] finds one in any graph.
     [NatTopoSearch] sorts any graph topologically, and [NatTopo] and [NatArcTopo]
     sort the two directed graphs (algo/toposort/TopoSort.v).
+    [NatCliqueSearch] lists the maximal cliques of any graph, and
+    [NatCliques] and [NatUndirectedCliques] those of the directed and
+    undirected adjacency-set graphs (algo/clique/Clique.v).
     [NatBfs] and [NatDfs] traverse the adjacency-set graph, breadth-first and
     depth-first (algo/traverse/Traversal.v), and [NatBfsSearch] and
     [NatDfsSearch] traverse any graph.
@@ -79,6 +82,7 @@ From Fungi.model Require        ArcGraph UGraph Matrix View Algebra.
 From Fungi.transform Require    AdjArc GraphMatrix UndirectedMatrix.
 From Fungi.algo.acyclic Require FindCycle.
 From Fungi.algo.toposort Require TopoSort.
+From Fungi.algo.clique Require Clique.
 From Fungi.algo.traverse Require Frontier Traversal.
 From Fungi.algo.laplacian Require GraphLaplacian.
 From Fungi.algo.serde Require GraphSerde.
@@ -382,6 +386,12 @@ Module NatUndirectedCycles := FindCycle.CyclesLaws NatSet NatUndirectedView.
 Module NatTopoSearch := TopoSort.OrderLaws NatSet.
 Module NatTopo       := TopoSort.TopoSortLaws NatSet NatView.
 Module NatArcTopo    := TopoSort.TopoSortLaws NatSet NatArcView.
+
+(** Maximal cliques: of any representation with vertices in [nat], and of the
+    directed and undirected adjacency-set graphs above. *)
+Module NatCliqueSearch      := Clique.BronKerboschLaws NatSet NatMap.
+Module NatCliques           := Clique.CliquesLaws NatSet NatMap NatView.
+Module NatUndirectedCliques := Clique.CliquesLaws NatSet NatMap NatUndirectedView.
 
 (** Traversals, with a queue and with a stack: in any representation with
     vertices in [nat], and in the adjacency-set graph. *)

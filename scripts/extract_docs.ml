@@ -25,7 +25,30 @@
 
    Only lines holding comments are added; the code is never changed. Fields of
    a record that extracts to an OCaml record type get no comment of their own:
-   describe them in the record's. *)
+   describe them in the record's.
+
+   Each extracted file has its own copy of every signature it uses: Rocq can
+   map a function or a type to OCaml, but not a signature. Two more modes
+   share them, through one module, Sigs:
+
+     extract_docs -collect FILE.mli ...
+
+   prints, once each, the signatures at the top of two or more of the files,
+   in an order where each comes after those it mentions. One whose copies
+   differ is left out, with those that mention it, and stays in each file:
+   MatSig names the type of a cell [cell] where Graphmatrix defines it, and
+   [Matrix.cell] elsewhere.
+
+     extract_docs -shared SIGS FILE.ml[i] SOURCE.v ...
+
+   is the first mode, with each signature that SIGS, the output of
+   [-collect], has replaced by [module type X = Sigs.X], once it is checked
+   to be the same. Signatures hold no code, so nothing that runs changes, and
+   OCaml checks every functor against the signature as before.
+
+     extract_docs -no-opening FILE SOURCE.v ...
+
+   is the first mode, without the file's opening comment. *)
 
 let is_space c = c = ' ' || c = '\t' || c = '\n' || c = '\r'
 
@@ -437,8 +460,102 @@ let rec hide = function
   | line :: rest -> line :: hide rest
   | [] -> []
 
+(* ---- Shared signatures ---- *)
+
+(* [Some x] for the line that opens the signature [x] at the top of a file. *)
+let opens line =
+  let prefix = "module type " in
+  if String.starts_with ~prefix line && String.ends_with ~suffix:" =" line then
+    Option.map fst (ident_at line (String.length prefix))
+  else None
+
+(* The file, cut into the lines outside signatures and the signatures at its
+   top, each with its name and its lines, up to the [ end] that closes it. *)
+let cut lines =
+  let rec go acc = function
+    | [] -> List.rev acc
+    | line :: rest ->
+        (match opens line with
+         | Some x ->
+             let rec body block = function
+               | l :: rest when l = " end" -> (List.rev (l :: block), rest)
+               | l :: rest -> body (l :: block) rest
+               | [] -> failwith ("no end to the signature " ^ x)
+             in
+             let block, rest = body [ line ] rest in
+             go (`Sig (x, block) :: acc) rest
+         | None -> go (`Line line :: acc) rest)
+  in
+  go [] lines
+
+let signatures lines =
+  List.filter_map (function `Sig s -> Some s | `Line _ -> None) (cut lines)
+
+(* Whether [x] is a word of [line]. *)
+let mentions x line =
+  let n = String.length line and k = String.length x in
+  let rec go i =
+    i + k <= n
+    && ((String.sub line i k = x
+         && (i = 0 || not (is_ident line.[i - 1]))
+         && (i + k = n || not (is_ident line.[i + k])))
+        || go (i + 1))
+  in
+  go 0
+
+let collect files =
+  let found = List.map (fun f -> (f, signatures (String.split_on_char '\n' (read_file f)))) files in
+  (* each name once, in the order first seen: a signature that mentions
+     another comes after it in every file, so after it here too *)
+  let order =
+    List.fold_left
+      (fun acc (_, sigs) ->
+        List.fold_left (fun acc (x, _) -> if List.mem x acc then acc else acc @ [ x ]) acc sigs)
+      [] found
+  in
+  let copies x =
+    List.filter_map (fun (f, sigs) -> Option.map (fun b -> (f, b)) (List.assoc_opt x sigs)) found
+  in
+  let first x = snd (List.hd (copies x)) in
+  let same x = List.for_all (fun (_, b) -> b = first x) (copies x) in
+  let uses x y = x <> y && List.exists (mentions y) (List.tl (first x)) in
+  (* left out: those that are not shared, and those that mention them *)
+  let rec keep shared =
+    let shared' =
+      List.filter (fun x -> List.for_all (fun y -> not (uses x y) || List.mem y shared) order) shared
+    in
+    if List.length shared' = List.length shared then shared else keep shared'
+  in
+  let shared = keep (List.filter (fun x -> List.length (copies x) >= 2 && same x) order) in
+  let shared = List.filter (fun x -> List.mem x shared) order in
+  print_string
+    (String.concat "\n\n" (List.map (fun x -> String.concat "\n" (first x)) shared) ^ "\n")
+
+(* [lines], with each signature of [shared] made [module type X = Sigs.X]. *)
+let share shared lines =
+  List.concat_map
+    (function
+      | `Line l -> [ l ]
+      | `Sig (x, block) ->
+          (match List.assoc_opt x shared with
+           | Some b when b = block -> [ "module type " ^ x ^ " = Sigs." ^ x ]
+           | Some _ -> failwith ("the signature " ^ x ^ " differs from the one in Sigs")
+           | None -> block))
+    (cut lines)
+
 let () =
-  match List.tl (Array.to_list Sys.argv) with
+  let args = List.tl (Array.to_list Sys.argv) in
+  let shared, opening_wanted, args =
+    let rec flags shared opening = function
+      | "-shared" :: f :: rest ->
+          flags (signatures (String.split_on_char '\n' (read_file f))) opening rest
+      | "-no-opening" :: rest -> flags shared false rest
+      | rest -> (shared, opening, rest)
+    in
+    flags [] true args
+  in
+  match args with
+  | "-collect" :: (_ :: _ as files) -> collect files
   | file :: (_ :: _ as sources) ->
       let sources = List.map read_file sources in
       let model = List.nth sources (List.length sources - 1) in
@@ -468,11 +585,20 @@ let () =
               !aliases
         | None, _ -> None
       in
-      Option.iter (fun d -> print_string ("\n" ^ comment "" d ^ "\n")) (opening model);
-      let lines = String.split_on_char '\n' (read_file file) in
+      if opening_wanted then
+        Option.iter (fun d -> print_string ("\n" ^ comment "" d ^ "\n")) (opening model);
+      let lines = share shared (String.split_on_char '\n' (read_file file)) in
+      (* a shared signature is documented in Sigs *)
+      let find key =
+        match key with
+        | Module [ x ] when List.mem_assoc x shared -> None
+        | key -> find key
+      in
       let lines = document find lines in
       let lines = if Filename.check_suffix file ".ml" then lines else hide lines in
       print_string (String.concat "\n" lines)
   | _ ->
-      prerr_endline "usage: extract_docs FILE.ml[i] SOURCE.v ...";
+      prerr_endline
+        "usage: extract_docs [-shared SIGS] [-no-opening] FILE.ml[i] SOURCE.v ...\n\
+        \       extract_docs -collect FILE.mli ...";
       exit 2

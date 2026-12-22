@@ -34,16 +34,7 @@ let rec nodup decA = function
 | [] -> []
 | x :: xs -> if in_dec decA x xs then nodup decA xs else x :: (nodup decA xs)
 
-(** A type with a boolean equality: what [ArcGraph.Make] needs of the
-    vertices, and [UnionFind.Make] of the elements. *)
-module type EqSig =
- sig
-  (** The values: vertices, or elements. *)
-  type t
-
-  (** Whether two values are equal. *)
-  val equal : t -> t -> bool
- end
+module type EqSig = Sigs.EqSig
 
 type ('v, 'g) graphOps = { vertices : ('g -> 'v list);
                            succs : ('g -> 'v -> 'v list) }

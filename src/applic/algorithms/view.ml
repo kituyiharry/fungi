@@ -182,3 +182,13 @@ end
     ]} *)
 module Vertices (G : S) : Set.S with type elt = G.elt =
     Set.Make (struct type t = G.elt let compare = G.compare end)
+
+(** Maps from the vertices of [G], in its order. Maximal cliques
+    ({!Clique}) keep the neighbours of each vertex in one:
+
+    {[
+      module Seen = View.Vmap (Net)
+      let m = Seen.add "A" 1 Seen.empty
+    ]} *)
+module Vmap (G : S) : Map.S with type key = G.elt =
+    Map.Make (struct type t = G.elt let compare = G.compare end)

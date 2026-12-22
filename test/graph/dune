@@ -5,7 +5,8 @@
 ; from a matrix (matrix_tests), finding a cycle in any of them (acyclic_tests),
 ; traversing them (traverse_tests), their Laplacian (laplacian_tests),
 ; writing them out and reading them back (serde_tests), their minimum
-; spanning trees (span_tests), and sorting them topologically (toposort_tests)
+; spanning trees (span_tests), sorting them topologically (toposort_tests), and
+; their maximal cliques (clique_tests)
 
 (test
  (name graph_tests)
@@ -85,3 +86,8 @@
  (name toposort_tests)
  (libraries fungi fixtures alcotest qcheck-core qcheck-alcotest)
  (modules toposort_tests))
+
+(test
+ (name clique_tests)
+ (libraries fungi fixtures alcotest qcheck-core qcheck-alcotest)
+ (modules clique_tests))

@@ -4,8 +4,9 @@
    priority queues, side by side: Fibheap, Binheap, a binary heap, and the
    legacy Heap.MakeFibHeap. The union-find workloads, in the same way, run
    Disjoint and the legacy Unionfind.MakeDisjointSet, the spanning tree
-   workloads Span and the legacy Graph.Span, and the toposort ones Toposort
-   and the legacy Graph.toposort.
+   workloads Span and the legacy Graph.Span, the toposort ones Toposort
+   and the legacy Graph.toposort, and the clique ones Clique and the legacy
+   Graph.Cluster, each with and without its pivot.
 
    Each workload builds its input once, in [prepare], outside what is measured,
    and returns the function to measure. The graphs are random but fixed: the
@@ -26,6 +27,7 @@ module Mat    = Convert.Make_matrix (Adj)
 module Cycle  = Acyclic.Make (Adj)
 module Ucycle = Acyclic.Make (Uadj)
 module Topo   = Toposort.Make (Adj)
+module Groups = Clique.Make (Uadj)
 module Bfs    = Traverse.Bfs (Adj)
 module Dfs    = Traverse.Dfs (Adj)
 module Qbfs   = Traverse.Make (Traverse.Queue) (Adj)
@@ -111,6 +113,20 @@ let span_old n es =
     List.fold_left (fun g (u, v, w) -> Old.add_weight2 w u v g) g es
 
 let span_sizes = [ 1_000; 10_000 ]
+
+(* each pair of vertices joined with probability 1/2: a dense graph, with
+   many maximal cliques *)
+let dense_edges n =
+    let st = Random.State.make [| n; 11 |] in
+    List.concat (List.init n (fun u ->
+        List.filter_map (fun v -> if v > u && Random.State.bool st then Some (u, v) else None)
+            (List.init n Fun.id)))
+
+(* the same undirected graph as a legacy Graph: each edge both ways *)
+let uold n es = build Old.add (fun u v g -> Old.add_edge v u (Old.add_edge u v g)) Old.empty n es
+
+let clique_sizes = [ 1_000; 10_000 ]
+let dense_sizes  = [ 30; 50 ]
 
 (* n random priorities, some of them the same *)
 let random_ints n =
@@ -272,6 +288,38 @@ let all = [
     { name = "toposort/cyclic-verified"; doc = "Toposort.sort on a random graph, with cycles: the sort stops at the cycle it closes";
       sizes = [ 1_000; 10_000 ]; profile = 50_000;
       prepare = (fun n -> let g = adj n (random_edges n) in fun () -> ignore (Topo.sort g)) };
+
+    { name = "clique/sparse-verified"; doc = "Clique.cliques, no pivot, on a random undirected graph";
+      sizes = clique_sizes; profile = 50_000;
+      prepare = (fun n -> let g = uadj n (random_edges n) in fun () -> ignore (Groups.cliques g)) };
+
+    { name = "clique/sparse-pivot"; doc = "Clique.cliques_pivot, Tomita's pivot, on the same graph";
+      sizes = clique_sizes; profile = 50_000;
+      prepare = (fun n -> let g = uadj n (random_edges n) in fun () -> ignore (Groups.cliques_pivot g)) };
+
+    { name = "clique/sparse-legacy"; doc = "legacy Graph.Cluster.bronkerbosch, no pivot, on the same graph";
+      sizes = clique_sizes; profile = 50_000;
+      prepare = (fun n -> let g = uold n (random_edges n) in fun () -> ignore (Old.Cluster.bronkerbosch g)) };
+
+    { name = "clique/sparse-legacy-pivot"; doc = "legacy Graph.Cluster.bronkerbosch2, the smallest vertex as pivot";
+      sizes = clique_sizes; profile = 50_000;
+      prepare = (fun n -> let g = uold n (random_edges n) in fun () -> ignore (Old.Cluster.bronkerbosch2 g)) };
+
+    { name = "clique/dense-verified"; doc = "Clique.cliques, no pivot, each edge with probability 1/2";
+      sizes = dense_sizes; profile = 60;
+      prepare = (fun n -> let g = uadj n (dense_edges n) in fun () -> ignore (Groups.cliques g)) };
+
+    { name = "clique/dense-pivot"; doc = "Clique.cliques_pivot, Tomita's pivot, on the same graph";
+      sizes = dense_sizes; profile = 60;
+      prepare = (fun n -> let g = uadj n (dense_edges n) in fun () -> ignore (Groups.cliques_pivot g)) };
+
+    { name = "clique/dense-legacy"; doc = "legacy Graph.Cluster.bronkerbosch, no pivot, on the same graph";
+      sizes = dense_sizes; profile = 60;
+      prepare = (fun n -> let g = uold n (dense_edges n) in fun () -> ignore (Old.Cluster.bronkerbosch g)) };
+
+    { name = "clique/dense-legacy-pivot"; doc = "legacy Graph.Cluster.bronkerbosch2, the smallest vertex as pivot";
+      sizes = dense_sizes; profile = 60;
+      prepare = (fun n -> let g = uold n (dense_edges n) in fun () -> ignore (Old.Cluster.bronkerbosch2 g)) };
 
     { name = "traverse/bfs"; doc = "Traverse.Bfs from every vertex, as a forest";
       sizes = [ 1_000; 10_000 ]; profile = 50_000;
