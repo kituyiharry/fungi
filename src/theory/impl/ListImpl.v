@@ -30,6 +30,8 @@
     these graphs (View.v), and [NatCycles], [NatArcCycles] and
     [NatUndirectedCycles] are the functions that find a cycle through each
     (algo/acyclic/FindCycle.v). [NatSearch] finds one in any graph.
+    [NatTopoSearch] sorts any graph topologically, and [NatTopo] and [NatArcTopo]
+    sort the two directed graphs (algo/toposort/TopoSort.v).
     [NatBfs] and [NatDfs] traverse the adjacency-set graph, breadth-first and
     depth-first (algo/traverse/Traversal.v), and [NatBfsSearch] and
     [NatDfsSearch] traverse any graph.
@@ -76,6 +78,7 @@ From Fungi.model Require Import Sigs AdjGraph.
 From Fungi.model Require        ArcGraph UGraph Matrix View Algebra.
 From Fungi.transform Require    AdjArc GraphMatrix UndirectedMatrix.
 From Fungi.algo.acyclic Require FindCycle.
+From Fungi.algo.toposort Require TopoSort.
 From Fungi.algo.traverse Require Frontier Traversal.
 From Fungi.algo.laplacian Require GraphLaplacian.
 From Fungi.algo.serde Require GraphSerde.
@@ -373,6 +376,12 @@ Module NatSearch           := FindCycle.SearchLaws NatSet.
 Module NatCycles           := FindCycle.CyclesLaws NatSet NatView.
 Module NatArcCycles        := FindCycle.CyclesLaws NatSet NatArcView.
 Module NatUndirectedCycles := FindCycle.CyclesLaws NatSet NatUndirectedView.
+
+(** Topological sorts: of any representation with vertices in [nat], and of
+    the two directed graphs above. *)
+Module NatTopoSearch := TopoSort.OrderLaws NatSet.
+Module NatTopo       := TopoSort.TopoSortLaws NatSet NatView.
+Module NatArcTopo    := TopoSort.TopoSortLaws NatSet NatArcView.
 
 (** Traversals, with a queue and with a stack: in any representation with
     vertices in [nat], and in the adjacency-set graph. *)

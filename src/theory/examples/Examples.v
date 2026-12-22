@@ -22,6 +22,7 @@ From Fungi.model Require ArcGraph Matrix.
 From Fungi.impl  Require Import ListImpl.
 From Fungi.algo.acyclic Require Import Cycle.
 From Fungi.algo.traverse Require Import Traversal.
+From Fungi.algo.toposort Require Import TopoSort.
 From Fungi.model Require Import FibHeap.
 From Fungi.model Require Import UnionFind.
 From Fungi.algo.span Require Import Forest.
@@ -536,6 +537,37 @@ Section Cycles.
     apply NatAdjMatrix.to_matrix_equiv, wf_adj_diamond.
   Qed.
 End Cycles.
+
+(** ** Topological sorts
+
+    [NatTopoSearch] (algo/toposort/TopoSort.v) sorts any of the graphs here
+    topologically, and [NatTopo] the adjacency-set graph: an order of the
+    vertices with every edge going forward, or a cycle. *)
+
+Section TopoSorts.
+  (** The arrows of the diamond all point down, so the top comes first and the
+      bottom last. *)
+  Example diamond_order : NatTopoSearch.order adj_diamond = Some [1; 2; 3; 4].
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** It is a topological order, as every order that is found is. *)
+  Example diamond_topo : topo_order adj_diamond [1; 2; 3; 4].
+  Proof. apply (NatTopoSearch.order_sound adj_diamond wf_adj_diamond), diamond_order. Qed.
+
+  (** With an edge back to the top, there is a cycle, the one [find_cycle]
+      finds. *)
+  Example diamond_back_sort : NatTopo.toposort (gc_edge 4 1 adj_diamond) = Cyclic [1; 3; 4].
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** One undirected edge is two arcs, one each way: no order. *)
+  Example one_edge_no_order : ~ acyclic OneWay (ugc_run [GcVertex 1; GcVertex 2; GcEdge 1 2] : Adj).
+  Proof. apply NatTopoSearch.order_none; [apply wf_ugc_run | vm_compute; reflexivity]. Qed.
+
+  (** Every DAG has a topological order, in any representation. *)
+  Example dag_has_order {G : Type} `{GraphLaws nat G} (g : G) :
+    wf g -> acyclic OneWay g -> exists l, topo_order g l.
+  Proof. intros Hwf Ha. apply (NatTopoSearch.dag_iff_order g Hwf), Ha. Qed.
+End TopoSorts.
 
 (** ** Traversals
 

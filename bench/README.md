@@ -55,6 +55,20 @@ dune exec bench/bench.exe -- -only uf/union       # the two side by side
 dune exec bench/bench.exe -- -only uf/            # every union-find workload
 ```
 
+The `toposort/` workloads sort a graph topologically: `dag-verified`,
+`Toposort.Make (Adj)`, and `dag-legacy`, `Graph.toposort`, on the same DAG of
+n vertices, with about 2n edges, each from a vertex to a greater one; and
+`cyclic-verified`, on a random graph with cycles, where the sort stops at the
+first edge back to its path, with the cycle it closes. The legacy one
+has no such workload: it assumes that there is no cycle. On one run
+(`-quota 1s`) at 10000 vertices, the verified sort took 8.2 ms on the DAG
+and the legacy one 7.5 ms; on the graph with cycles, the verified sort took
+0.15 ms.
+
+```sh
+dune exec bench/bench.exe -- -only toposort/
+```
+
 The `span/` workloads find minimum spanning trees two ways: `verified`,
 `Span.Make (Uadj) (Int)` (over `Disjoint` and `Fibheap`, returning the
 edges), and `legacy`, `Graph.Span` (over `Unionfind`, `List.fast_sort` and

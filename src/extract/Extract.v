@@ -8,7 +8,8 @@
       [Fungi.Adjarc] and [Fungi.Graphmatrix];
     - src/applic/algorithms has those for the algorithms, each in a directory of
       its own: acyclic/dune for [Fungi.Findcycle], traverse/dune for
-      [Fungi.Traversal], laplacian/dune for [Fungi.Graphlaplacian], serde/dune
+      [Fungi.Traversal], toposort/dune for [Fungi.Topological],
+      laplacian/dune for [Fungi.Graphlaplacian], serde/dune
       for [Fungi.Graphserde], span/dune for [Fungi.Spanning];
     - src/applic/support/dune has the one for the supporting data structures:
       [Fungi.Fibheap].
@@ -38,6 +39,8 @@
       between it and any of the directed graphs, or undirected ones.
     - [FindCycle.Cycles] -> [findcycle.ml]: finding a cycle, as a functor over
       a set of vertices and the view of a graph.
+    - [TopoSort.TopoSort] -> [topological.ml]: sorting a graph topologically,
+      as a functor over a set of vertices and the view of a graph.
     - [Traversal.Traverse], [Frontier.Fifo] and [Frontier.Lifo] ->
       [traversal.ml]: traversing a graph, as a functor over a set of vertices,
       a frontier and the view of a graph, and the two frontiers made of lists,
@@ -92,6 +95,7 @@ Extract Inlined Constant Init.Nat.ltb => "(<)".
 From Fungi.model Require Sigs AdjGraph ArcGraph UGraph Matrix View.
 From Fungi.transform Require AdjArc GraphMatrix UndirectedMatrix.
 From Fungi.algo.acyclic Require FindCycle.
+From Fungi.algo.toposort Require TopoSort.
 From Fungi.algo.traverse Require Frontier Traversal.
 From Fungi.algo.laplacian Require GraphLaplacian.
 From Fungi.algo.serde Require GraphSerde.
@@ -148,6 +152,7 @@ Extraction "adjarc.ml"   AdjArc.Make.
 Extraction "graphmatrix.ml"
   Matrix.Make GraphMatrix.Conversions UndirectedMatrix.UndirectedConversions.
 Extraction "findcycle.ml" FindCycle.Cycles.
+Extraction "topological.ml" TopoSort.TopoSort.
 Extraction "traversal.ml" Frontier.Fifo Frontier.Lifo Traversal.Traverse.
 Extraction "fibheap.ml" support.FibHeap.Make.
 Extraction "disjoint.ml" support.UnionFind.Make.

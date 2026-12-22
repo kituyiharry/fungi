@@ -22,13 +22,19 @@
     - [is_acyclic_gequiv]: two representations of the same graph get the same
       answer.
 
+    - [run_found] and [run_clear]: what [run] gives, a cycle, or, if there is
+      none, a list of the vertices; in a directed graph, every edge goes
+      forward in it ([forward]), so it is a topological order. TopoSort.v
+      sorts with it.
+
     [CyclesLaws] states these for the extracted functions.
 
     How it works: the search goes as deep as it can from each vertex. A vertex
     is in one of three states: not seen yet; on the path from the start to where
     the search is now; or done, with everything after it seen. An edge to a
     vertex on the path closes a cycle: the path from there to here, and back. An
-    edge to a vertex that is done leads nowhere new.
+    edge to a vertex that is done leads nowhere new. The search lists each
+    vertex when it is done, in front of the ones done before.
 
     In an undirected graph, the edge we came along also leads back to the path.
     It is not a cycle, so the search passes over it. That is the only
@@ -82,10 +88,12 @@ module type ViewSig =
   val succs_of : 'a1 graph -> elt -> elt list
  end
 
-(** What a search gives: a cycle, or the set of vertices that are done. *)
+(** What a search gives: a cycle, or the set of vertices that are done with
+    the list of them, each listed when everything after it is: the last one
+    done first. *)
 type ('v, 't) outcome =
 | Found of 'v list
-| Clear of 't
+| Clear of 't * 'v list
 
 (** The search, with sets [S] of vertices. *)
 module Search =
@@ -101,36 +109,38 @@ module Search =
     | x :: path0 -> if S.mem x s then x :: acc else upto s path0 (x :: acc)
 
   (** val scan :
-      (S.elt -> S.t -> (S.elt, S.t) outcome) -> S.elt list -> S.t -> S.t ->
-      S.elt list -> S.t -> (S.elt, S.t) outcome **)
+      (S.elt -> S.t -> S.elt list -> (S.elt, S.t) outcome) -> S.elt list ->
+      S.t -> S.t -> S.elt list -> S.t -> S.elt list -> (S.elt, S.t) outcome **)
 
-  (** [scan next path on up ws done]: follow the edges from the first vertex of
-      [path] to each of [ws]. [next] searches from a vertex not seen yet. The
-      set [on] has the vertices of [path]. The set [up] has the vertex to pass
-      over, if there is one. *)
-  let rec scan next path on up ws done0 =
+  (** [scan next path on up ws done acc]: follow the edges from the first
+      vertex of [path] to each of [ws]. [next] searches from a vertex not seen
+      yet. The set [on] has the vertices of [path]. The set [up] has the vertex
+      to pass over, if there is one. [done] has the vertices that are done,
+      and [acc] lists them. *)
+  let rec scan next path on up ws done0 acc =
     match ws with
-    | [] -> Clear done0
+    | [] -> Clear (done0, acc)
     | w :: ws0 ->
       if (||) (S.mem w up) (S.mem w done0)
-      then scan next path on up ws0 done0
+      then scan next path on up ws0 done0 acc
       else if S.mem w on
            then Found (upto (S.add w S.empty) path [])
-           else (match next w done0 with
+           else (match next w done0 acc with
                  | Found c -> Found c
-                 | Clear done1 -> scan next path on up ws0 done1)
+                 | Clear (done1, acc0) -> scan next path on up ws0 done1 acc0)
 
   (** val visit :
       View.kind -> (S.elt -> S.elt list) -> S.elt list -> S.elt list -> S.t
-      -> S.t -> S.elt -> S.t -> (S.elt, S.t) outcome **)
+      -> S.t -> S.elt -> S.t -> S.elt list -> (S.elt, S.t) outcome **)
 
-  (** [visit k succs fuel path on up v done]: search from [v], which was reached
-      along [path], nearest vertex first. [fuel] is a list at least as long as
-      the path can still get: its elements are not used, only its length, to
-      show that the search ends. *)
-  let rec visit k succs fuel path on up v done0 =
+  (** [visit k succs fuel path on up v done acc]: search from [v], which was
+      reached along [path], nearest vertex first, then list [v] in front of
+      what is done. [fuel] is a list at least as long as the path can still
+      get: its elements are not used, only its length, to show that the search
+      ends. *)
+  let rec visit k succs fuel path on up v done0 acc =
     match fuel with
-    | [] -> Clear done0
+    | [] -> Clear (done0, acc)
     | _ :: fuel0 ->
       let path0 = v :: path in
       let on0 = S.add v on in
@@ -140,9 +150,20 @@ module Search =
         | View.Undirected -> S.add v S.empty
       in
       (match scan (visit k succs fuel0 path0 on0 back) path0 on0 up (succs v)
-               done0 with
+               done0 acc with
        | Found c -> Found c
-       | Clear done1 -> Clear (S.add v done1))
+       | Clear (done1, acc0) -> Clear ((S.add v done1), (v :: acc0)))
+
+  (** val run :
+      View.kind -> S.elt list -> (S.elt -> S.elt list) -> (S.elt, S.t) outcome **)
+
+  (** [run k vs succs]: search the graph with the vertices [vs] and the
+      successors [succs]. If it has no cycle, every vertex is listed, and in a
+      directed graph every edge goes forward in the list: it is a topological
+      order (TopoSort.v). *)
+  let run k vs succs =
+    scan (visit k succs vs [] S.empty S.empty) [] S.empty S.empty vs S.empty
+      []
 
   (** val search :
       View.kind -> S.elt list -> (S.elt -> S.elt list) -> S.elt list option **)
@@ -150,10 +171,9 @@ module Search =
   (** [search k vs succs]: a cycle of the graph with the vertices [vs] and the
       successors [succs], if it has one. *)
   let search k vs succs =
-    match scan (visit k succs vs [] S.empty S.empty) [] S.empty S.empty vs
-            S.empty with
+    match run k vs succs with
     | Found c -> Some c
-    | Clear _ -> None
+    | Clear (_, _) -> None
  end
 
 (** Finding a cycle in the graph [G], with sets [S] of its vertices. From OCaml,

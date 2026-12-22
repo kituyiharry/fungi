@@ -214,6 +214,21 @@ implement `View.S` itself:
     Arc_cycle.is_acyclic arcs;;                        (* true *)
 ```
 
+`Toposort` sorts a graph topologically: its vertices in an order where every
+edge goes forward. It is extracted from Rocq, with proofs that what it sorts is
+such an order, and that a graph it can't sort has a cycle, which it gives
+instead. So a graph is a DAG exactly when it has an order:
+
+```ocaml
+    module Net_sort = Toposort.Make(Net);;
+
+    Net_sort.sort g;;                                  (* Ok ["A"; "B"] *)
+    Net_sort.sort (Net.add_edge "B" "A" g);;           (* Error ["A"; "B"]: a cycle *)
+```
+
+On a graph with no cycle, the order is the one `Graph.toposort` gives. The sort
+follows the arcs of the view, so an undirected graph with an edge has no order.
+
 `Traverse` visits what can be reached from some vertices, breadth-first
 (`Traverse.Bfs`) or depth-first (`Traverse.Dfs`). Both are one traversal,
 extracted from Rocq, over a frontier that holds what is still to visit: a queue

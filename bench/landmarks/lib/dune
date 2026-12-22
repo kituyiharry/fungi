@@ -17,6 +17,7 @@
 (copy_files# (files ../../../src/applic/algorithms/laplacian/*.{ml,mli}) (only_sources))
 (copy_files# (files ../../../src/applic/algorithms/serde/*.{ml,mli}) (only_sources))
 (copy_files# (files ../../../src/applic/algorithms/span/*.{ml,mli}) (only_sources))
+(copy_files# (files ../../../src/applic/algorithms/toposort/*.{ml,mli}) (only_sources))
 
 (library
  (name fungi_landmarks)

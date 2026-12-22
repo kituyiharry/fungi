@@ -4,8 +4,8 @@
 ; ones (ugraph_tests), the conversions between them (convert_tests), and to and
 ; from a matrix (matrix_tests), finding a cycle in any of them (acyclic_tests),
 ; traversing them (traverse_tests), their Laplacian (laplacian_tests),
-; writing them out and reading them back (serde_tests), and their minimum
-; spanning trees (span_tests)
+; writing them out and reading them back (serde_tests), their minimum
+; spanning trees (span_tests), and sorting them topologically (toposort_tests)
 
 (test
  (name graph_tests)
@@ -80,3 +80,8 @@
  (name span_tests)
  (libraries fungi alcotest qcheck-core qcheck-alcotest)
  (modules span_tests))
+
+(test
+ (name toposort_tests)
+ (libraries fungi fixtures alcotest qcheck-core qcheck-alcotest)
+ (modules toposort_tests))

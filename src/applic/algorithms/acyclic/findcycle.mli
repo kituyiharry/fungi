@@ -22,13 +22,19 @@
     - [is_acyclic_gequiv]: two representations of the same graph get the same
       answer.
 
+    - [run_found] and [run_clear]: what [run] gives, a cycle, or, if there is
+      none, a list of the vertices; in a directed graph, every edge goes
+      forward in it ([forward]), so it is a topological order. TopoSort.v
+      sorts with it.
+
     [CyclesLaws] states these for the extracted functions.
 
     How it works: the search goes as deep as it can from each vertex. A vertex
     is in one of three states: not seen yet; on the path from the start to where
     the search is now; or done, with everything after it seen. An edge to a
     vertex on the path closes a cycle: the path from there to here, and back. An
-    edge to a vertex that is done leads nowhere new.
+    edge to a vertex that is done leads nowhere new. The search lists each
+    vertex when it is done, in front of the ones done before.
 
     In an undirected graph, the edge we came along also leads back to the path.
     It is not a cycle, so the search passes over it. That is the only
@@ -82,10 +88,12 @@ module type ViewSig =
   val succs_of : 'a1 graph -> elt -> elt list
  end
 
-(** What a search gives: a cycle, or the set of vertices that are done. *)
+(** What a search gives: a cycle, or the set of vertices that are done with
+    the list of them, each listed when everything after it is: the last one
+    done first. *)
 type ('v, 't) outcome =
 | Found of 'v list
-| Clear of 't
+| Clear of 't * 'v list
 
 (** The search, with sets [S] of vertices. *)
 module Search :
@@ -95,21 +103,30 @@ module Search :
       reversed, in front of [acc]. *)
   val upto : S.t -> S.elt list -> S.elt list -> S.elt list
 
-  (** [scan next path on up ws done]: follow the edges from the first vertex of
-      [path] to each of [ws]. [next] searches from a vertex not seen yet. The
-      set [on] has the vertices of [path]. The set [up] has the vertex to pass
-      over, if there is one. *)
+  (** [scan next path on up ws done acc]: follow the edges from the first
+      vertex of [path] to each of [ws]. [next] searches from a vertex not seen
+      yet. The set [on] has the vertices of [path]. The set [up] has the vertex
+      to pass over, if there is one. [done] has the vertices that are done,
+      and [acc] lists them. *)
   val scan :
-    (S.elt -> S.t -> (S.elt, S.t) outcome) -> S.elt list -> S.t -> S.t ->
-    S.elt list -> S.t -> (S.elt, S.t) outcome
+    (S.elt -> S.t -> S.elt list -> (S.elt, S.t) outcome) -> S.elt list -> S.t
+    -> S.t -> S.elt list -> S.t -> S.elt list -> (S.elt, S.t) outcome
 
-  (** [visit k succs fuel path on up v done]: search from [v], which was reached
-      along [path], nearest vertex first. [fuel] is a list at least as long as
-      the path can still get: its elements are not used, only its length, to
-      show that the search ends. *)
+  (** [visit k succs fuel path on up v done acc]: search from [v], which was
+      reached along [path], nearest vertex first, then list [v] in front of
+      what is done. [fuel] is a list at least as long as the path can still
+      get: its elements are not used, only its length, to show that the search
+      ends. *)
   val visit :
     View.kind -> (S.elt -> S.elt list) -> S.elt list -> S.elt list -> S.t ->
-    S.t -> S.elt -> S.t -> (S.elt, S.t) outcome
+    S.t -> S.elt -> S.t -> S.elt list -> (S.elt, S.t) outcome
+
+  (** [run k vs succs]: search the graph with the vertices [vs] and the
+      successors [succs]. If it has no cycle, every vertex is listed, and in a
+      directed graph every edge goes forward in the list: it is a topological
+      order (TopoSort.v). *)
+  val run :
+    View.kind -> S.elt list -> (S.elt -> S.elt list) -> (S.elt, S.t) outcome
 
   (** [search k vs succs]: a cycle of the graph with the vertices [vs] and the
       successors [succs], if it has one. *)
@@ -128,12 +145,15 @@ module Cycles :
     val upto : S.t -> S.elt list -> S.elt list -> S.elt list
 
     val scan :
-      (S.elt -> S.t -> (S.elt, S.t) outcome) -> S.elt list -> S.t -> S.t ->
-      S.elt list -> S.t -> (S.elt, S.t) outcome
+      (S.elt -> S.t -> S.elt list -> (S.elt, S.t) outcome) -> S.elt list ->
+      S.t -> S.t -> S.elt list -> S.t -> S.elt list -> (S.elt, S.t) outcome
 
     val visit :
       View.kind -> (S.elt -> S.elt list) -> S.elt list -> S.elt list -> S.t
-      -> S.t -> S.elt -> S.t -> (S.elt, S.t) outcome
+      -> S.t -> S.elt -> S.t -> S.elt list -> (S.elt, S.t) outcome
+
+    val run :
+      View.kind -> S.elt list -> (S.elt -> S.elt list) -> (S.elt, S.t) outcome
 
     val search :
       View.kind -> S.elt list -> (S.elt -> S.elt list) -> S.elt list option

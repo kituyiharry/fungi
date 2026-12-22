@@ -249,6 +249,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   module that `Include`s another the comments of the included one, which
   documents the sealed `Make`s, and also fills in docs that were missing in
   `ugraph.ml(i)` and `graphlaplacian.ml(i)`.
+- **`Toposort`: topological sorts, verified** (`src/theory/algo/toposort/`,
+  `src/applic/algorithms/toposort/`). The depth-first sort of
+  `Graph.toposort`, over a `View`: `Toposort.Make (G)` gives `sort`, which
+  returns `Ok order` or `Error cycle`, `order` and `is_dag`. It is extracted
+  from `TopoSort.TopoSort`, a functor over a set of vertices and the view.
+  It is the search of `FindCycle.v`, run on the arcs, which now lists each
+  vertex when it is done: one run gives the order, or the cycle.
+  `FindCycle.v` proves that the list has each vertex once and, in a directed
+  graph, every edge forward (`run_clear`, with `forward` in `Cycle.v`).
+  `TopoSort.v` defines topological orders (`topo_order`: each vertex once,
+  every edge forward) for any graph, and proves that what is sorted is one
+  (`order_sound`, `toposort_sorted`), that what is not sorted has a cycle
+  (`order_none`, `toposort_cycle`), that a graph is a DAG exactly when it has
+  a topological order (`dag_iff_order`, `topo_order_acyclic`), that every
+  vertex reachable from another comes after it (`forward_reaches`), and that
+  the representation does not matter (`topo_order_gequiv`). Unlike
+  `Graph.toposort`, it gives a cycle rather than a wrong order on a graph
+  with one; on a DAG it gives the same order. `ListImpl.v` instantiates it
+  (`NatTopoSearch`, `NatTopo`, `NatArcTopo`), `Examples.v` sorts the diamond
+  and shows a cycle, and `test/graph/toposort_tests.ml` checks it on random
+  graphs, against `Acyclic` and `Graph.toposort`. The `toposort/` benchmarks
+  compare it with `Graph.toposort`.
 - **`Span`: minimum spanning trees, verified** (`src/theory/algo/span/`,
   `src/applic/algorithms/span/`). Kruskal's and Prim's algorithms, after
   those of `Graph.Span`, now over the supporting structures: Kruskal's keeps

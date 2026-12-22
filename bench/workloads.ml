@@ -3,8 +3,9 @@
    graphs of a given size. The heap workloads run the same work on three
    priority queues, side by side: Fibheap, Binheap, a binary heap, and the
    legacy Heap.MakeFibHeap. The union-find workloads, in the same way, run
-   Disjoint and the legacy Unionfind.MakeDisjointSet, and the spanning tree
-   workloads Span and the legacy Graph.Span.
+   Disjoint and the legacy Unionfind.MakeDisjointSet, the spanning tree
+   workloads Span and the legacy Graph.Span, and the toposort ones Toposort
+   and the legacy Graph.toposort.
 
    Each workload builds its input once, in [prepare], outside what is measured,
    and returns the function to measure. The graphs are random but fixed: the
@@ -24,6 +25,7 @@ module Conv   = Convert.Make (Adj) (Arc)
 module Mat    = Convert.Make_matrix (Adj)
 module Cycle  = Acyclic.Make (Adj)
 module Ucycle = Acyclic.Make (Uadj)
+module Topo   = Toposort.Make (Adj)
 module Bfs    = Traverse.Bfs (Adj)
 module Dfs    = Traverse.Dfs (Adj)
 module Qbfs   = Traverse.Make (Traverse.Queue) (Adj)
@@ -256,6 +258,20 @@ let all = [
     { name = "acyclic/undirected"; doc = "find_cycle on a random tree, which has none";
       sizes = [ 1_000; 10_000 ]; profile = 50_000;
       prepare = (fun n -> let g = uadj n (tree_edges n) in fun () -> ignore (Ucycle.find_cycle g)) };
+
+    { name = "toposort/dag-verified"; doc = "Toposort.sort on a DAG: every edge from a vertex to a greater one";
+      sizes = [ 1_000; 10_000 ]; profile = 50_000;
+      prepare = (fun n -> let g = adj n (forward_edges n) in fun () -> ignore (Topo.sort g)) };
+
+    { name = "toposort/dag-legacy"; doc = "legacy Graph.toposort on the same DAG";
+      sizes = [ 1_000; 10_000 ]; profile = 50_000;
+      prepare = (fun n ->
+          let g = build Old.add Old.add_edge Old.empty n (forward_edges n) in
+          fun () -> ignore (Old.toposort g)) };
+
+    { name = "toposort/cyclic-verified"; doc = "Toposort.sort on a random graph, with cycles: the sort stops at the cycle it closes";
+      sizes = [ 1_000; 10_000 ]; profile = 50_000;
+      prepare = (fun n -> let g = adj n (random_edges n) in fun () -> ignore (Topo.sort g)) };
 
     { name = "traverse/bfs"; doc = "Traverse.Bfs from every vertex, as a forest";
       sizes = [ 1_000; 10_000 ]; profile = 50_000;

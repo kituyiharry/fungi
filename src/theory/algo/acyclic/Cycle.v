@@ -22,6 +22,7 @@
     - [cycle k g c]: [c] is a cycle of [g].
     - [acyclic k g]: [g] has no cycle.
     - [cycleb k g c]: whether [c] is a cycle of [g], as a [bool].
+    - [forward g l]: every edge goes forward in the list [l].
 
     Two theorems check the definition against others that do not mention
     "visits no vertex twice":
@@ -63,6 +64,13 @@ Section Defs.
   (** [acyclic k g]: [g] has no cycle. A directed graph like this is called a
       DAG, and an undirected one a forest. *)
   Definition acyclic k g : Prop := forall c, ~ cycle k g c.
+
+  (** [forward g l]: every edge from a vertex of [l] goes to a vertex after
+      it. A list of all the vertices, each once, like this is a topological
+      order (algo/toposort/TopoSort.v): there is one exactly when a directed
+      graph is acyclic. *)
+  Definition forward g l : Prop :=
+    forall l1 x l2, l = l1 ++ x :: l2 -> forall y, edge g x y -> In y l2.
 End Defs.
 
 (** ** Walks *)
