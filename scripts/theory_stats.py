@@ -258,6 +258,7 @@ class FileStats:
     identifiers: Counter = field(default_factory=Counter)
     unsafe: list = field(default_factory=list)            # (what, line)
     imports: list = field(default_factory=list)           # (module, axiom, line)
+    required: list = field(default_factory=list)          # modules it requires, full names
 
 
 def logical_name(root, logical, path):
@@ -320,6 +321,7 @@ def scan_file(root, logical, path):
         req = re.match(r"^(?:From\s+([\w.]+)\s+)?Require\s+(?:Import\s+|Export\s+)?(.*)\.$", s.text)
         if req and not in_proof:
             for mod in req.group(2).split():
+                st.required.append(f"{req.group(1)}.{mod}" if req.group(1) else mod)
                 last = mod.split(".")[-1]
                 # the Classical family (Classical, Classical_Prop, ClassicalEpsilon,
                 # Classical_sets, ...) by prefix, so modules not listed are flagged too
@@ -443,11 +445,15 @@ def checkable(d):
             or d.kind in {"Instance", "Class"})
 
 
-def resolve_functor(ref, functors):
-    for f in functors:
-        if f == ref or f.endswith("." + ref):
+def resolve_functor(ref, functors, required=()):
+    """The functor [ref] names: when several files have one of that name, the
+    one in a file that is required, so the answer does not depend on the
+    order of a set."""
+    found = sorted(f for f in functors if f == ref or f.endswith("." + ref))
+    for f in found:
+        if any(f.startswith(m + ".") for m in required):
             return f
-    return None
+    return found[0] if found else None
 
 
 def assumption_queries(all_stats):
@@ -462,7 +468,7 @@ def assumption_queries(all_stats):
         for outer, path, ref in st.instantiations:
             # a functor of the same file first
             local = f"{st.logical}.{ref}"
-            f = local if local in functors else resolve_functor(ref, functors)
+            f = local if local in functors else resolve_functor(ref, functors, st.required)
             if f:
                 applied.append((f, outer, path))
     # One applied inside another functor exists in every instance of that one,
