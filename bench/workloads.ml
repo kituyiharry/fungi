@@ -8,8 +8,9 @@
    and the legacy Graph.toposort, the clique ones Clique and the legacy
    Graph.Cluster, each with and without its pivot, the Euler ones Euler
    and the legacy Graph.Path.hierholzer, and the shortest-path ones Shortest
-   and the legacy Graph.Path.dijkstra and bellmanford, and Shortest.All and
-   the legacy Graph.Path.floydwarshall.
+   and the legacy Graph.Path.dijkstra and bellmanford, Shortest.All and
+   the legacy Graph.Path.floydwarshall, and the strongly connected component
+   ones Scc and the legacy Graph.Scc.
 
    Each workload builds its input once, in [prepare], outside what is measured,
    and returns the function to measure. The graphs are random but fixed: the
@@ -33,6 +34,7 @@ module Topo   = Toposort.Make (Adj)
 module Groups = Clique.Make (Uadj)
 module Walk   = Euler.Make (Adj)
 module Uwalk  = Euler.Make (Uadj)
+module Comps  = Scc.Make (Adj)
 module Bfs    = Traverse.Bfs (Adj)
 module Dfs    = Traverse.Dfs (Adj)
 module Qbfs   = Traverse.Make (Traverse.Queue) (Adj)
@@ -171,6 +173,14 @@ let euler_edges n =
     List.concat_map (fun s -> List.init n (fun j -> (p.(j), p.((j + s) mod n)))) [ 1; 2; 3; 4 ]
 
 let euler_sizes = [ 1_000; 10_000 ]
+
+(* about one random edge per vertex: many components, most of one vertex,
+   and one large one *)
+let sparse_edges n =
+    let st = Random.State.make [| n; 1 |] in
+    List.init n (fun _ -> (Random.State.int st n, Random.State.int st n))
+
+let scc_sizes = [ 1_000; 10_000 ]
 
 (* n random priorities, some of them the same *)
 let random_ints n =
@@ -382,6 +392,46 @@ let all = [
     { name = "euler/undirected-legacy"; doc = "legacy Graph.Path.hierholzer ~undirected:true on the same graph, both ways";
       sizes = euler_sizes; profile = 50_000;
       prepare = (fun n -> let g = uold n (euler_edges n) in fun () -> ignore (Old.Path.hierholzer ~undirected:true g)) };
+
+    { name = "scc/tarjan-verified"; doc = "Scc.tarjan, 4n random edges: one large component";
+      sizes = scc_sizes; profile = 50_000;
+      prepare = (fun n -> let g = adj n (random_edges n) in fun () -> ignore (Comps.tarjan g)) };
+
+    { name = "scc/kosaraju-verified"; doc = "Scc.kosaraju on the same graph";
+      sizes = scc_sizes; profile = 50_000;
+      prepare = (fun n -> let g = adj n (random_edges n) in fun () -> ignore (Comps.kosaraju g)) };
+
+    { name = "scc/tarjan-legacy"; doc = "legacy Graph.Scc.tarjan on the same graph";
+      sizes = scc_sizes; profile = 50_000;
+      prepare = (fun n ->
+          let g = build Old.add Old.add_edge Old.empty n (random_edges n) in
+          fun () -> ignore (Old.Scc.tarjan g)) };
+
+    { name = "scc/kosaraju-legacy"; doc = "legacy Graph.Scc.kosaraju on the same graph";
+      sizes = scc_sizes; profile = 50_000;
+      prepare = (fun n ->
+          let g = build Old.add Old.add_edge Old.empty n (random_edges n) in
+          fun () -> ignore (Old.Scc.kosaraju g)) };
+
+    { name = "scc/sparse-tarjan-verified"; doc = "Scc.tarjan, n random edges: many components";
+      sizes = scc_sizes; profile = 50_000;
+      prepare = (fun n -> let g = adj n (sparse_edges n) in fun () -> ignore (Comps.tarjan g)) };
+
+    { name = "scc/sparse-kosaraju-verified"; doc = "Scc.kosaraju on the same graph";
+      sizes = scc_sizes; profile = 50_000;
+      prepare = (fun n -> let g = adj n (sparse_edges n) in fun () -> ignore (Comps.kosaraju g)) };
+
+    { name = "scc/sparse-tarjan-legacy"; doc = "legacy Graph.Scc.tarjan on the same graph";
+      sizes = scc_sizes; profile = 50_000;
+      prepare = (fun n ->
+          let g = build Old.add Old.add_edge Old.empty n (sparse_edges n) in
+          fun () -> ignore (Old.Scc.tarjan g)) };
+
+    { name = "scc/sparse-kosaraju-legacy"; doc = "legacy Graph.Scc.kosaraju on the same graph";
+      sizes = scc_sizes; profile = 50_000;
+      prepare = (fun n ->
+          let g = build Old.add Old.add_edge Old.empty n (sparse_edges n) in
+          fun () -> ignore (Old.Scc.kosaraju g)) };
 
     { name = "traverse/bfs"; doc = "Traverse.Bfs from every vertex, as a forest";
       sizes = [ 1_000; 10_000 ]; profile = 50_000;

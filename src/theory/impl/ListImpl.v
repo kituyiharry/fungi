@@ -38,6 +38,9 @@
     [NatTrailSearch] finds an Eulerian trail or circuit of any graph, and
     [NatTrails] and [NatUndirectedTrails] those of the directed and undirected
     adjacency-set graphs (algo/euler/Euler.v).
+    [NatTarjan] and [NatKosaraju] find the strongly connected components of
+    any graph, and [NatComponents] those of the adjacency-set graph, with
+    their numbers and the edges between them (algo/scc).
     [NatBfs] and [NatDfs] traverse the adjacency-set graph, breadth-first and
     depth-first (algo/traverse/Traversal.v), and [NatBfsSearch] and
     [NatDfsSearch] traverse any graph.
@@ -96,6 +99,7 @@ From Fungi.algo.acyclic Require FindCycle.
 From Fungi.algo.toposort Require TopoSort.
 From Fungi.algo.clique Require Clique.
 From Fungi.algo.euler Require Euler.
+From Fungi.algo.scc Require Kosaraju Tarjan Scc.
 From Fungi.algo.traverse Require Frontier Traversal.
 From Fungi.algo.laplacian Require GraphLaplacian.
 From Fungi.algo.serde Require GraphSerde.
@@ -412,6 +416,13 @@ Module NatUndirectedCliques := Clique.CliquesLaws NatSet NatMap NatUndirectedVie
 Module NatTrailSearch      := Euler.HierholzerLaws NatSet NatMap.
 Module NatTrails           := Euler.TrailsLaws NatSet NatMap NatView.
 Module NatUndirectedTrails := Euler.TrailsLaws NatSet NatMap NatUndirectedView.
+
+(** Strongly connected components: of any representation with vertices in
+    [nat], by Tarjan's algorithm and Kosaraju's, and of the adjacency-set
+    graph above. *)
+Module NatTarjan     := Tarjan.TarjanLaws NatSet NatMap.
+Module NatKosaraju   := Kosaraju.KosarajuLaws NatSet NatMap.
+Module NatComponents := Scc.ComponentsLaws NatSet NatMap NatView.
 
 (** Traversals, with a queue and with a stack: in any representation with
     vertices in [nat], and in the adjacency-set graph. *)

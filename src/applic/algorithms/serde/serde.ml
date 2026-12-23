@@ -58,6 +58,7 @@ type attr = string * string
 type stmt = Graphserde.stmt =
     | Node of string * attr list
     | Link of string * string * attr list
+    | Group of string * attr list * stmt list
 
 type doc = Graphserde.doc = {
     doc_kind  : View.kind;
@@ -107,6 +108,8 @@ module type S = sig
         ?name:string -> ?attrs:attr list ->
         ?vertex_attrs:(vertex -> attr list) ->
         ?edge_attrs:(vertex -> vertex -> weight option -> attr list) ->
+        ?clusters:(vertex -> int option) -> ?cluster_name:(int -> string) ->
+        ?cluster_attrs:(int -> attr list) ->
         graph -> doc
     val of_doc : doc -> (graph, error) result
     val write :
@@ -114,12 +117,16 @@ module type S = sig
         ?name:string -> ?attrs:attr list ->
         ?vertex_attrs:(vertex -> attr list) ->
         ?edge_attrs:(vertex -> vertex -> weight option -> attr list) ->
+        ?clusters:(vertex -> int option) -> ?cluster_name:(int -> string) ->
+        ?cluster_attrs:(int -> attr list) ->
         graph -> string
     val read : (module FORMAT) -> string -> (graph, error) result
     val to_dot :
         ?name:string -> ?attrs:attr list ->
         ?vertex_attrs:(vertex -> attr list) ->
         ?edge_attrs:(vertex -> vertex -> weight option -> attr list) ->
+        ?clusters:(vertex -> int option) -> ?cluster_name:(int -> string) ->
+        ?cluster_attrs:(int -> attr list) ->
         graph -> string
     val of_dot : string -> (graph, error) result
 end
@@ -133,6 +140,10 @@ module Formats (D : sig
     val to_doc :
         string -> attr list -> (vertex -> attr list) ->
         (vertex -> vertex -> weight option -> attr list) -> graph -> doc
+    val to_doc_clustered :
+        string -> attr list -> (vertex -> attr list) ->
+        (vertex -> vertex -> weight option -> attr list) ->
+        (vertex -> int option) -> (int -> string) -> (int -> attr list) -> graph -> doc
     val of_doc : doc -> (graph, Graphserde.error) result
 end) = struct
     type vertex = D.vertex
@@ -140,18 +151,25 @@ end) = struct
     type graph  = D.graph
 
     let to_doc ?(name = "") ?(attrs = []) ?(vertex_attrs = fun _ -> [])
-            ?(edge_attrs = fun _ _ _ -> []) g =
-        D.to_doc name attrs vertex_attrs edge_attrs g
+            ?(edge_attrs = fun _ _ _ -> []) ?clusters
+            ?(cluster_name = Printf.sprintf "cluster_%d") ?(cluster_attrs = fun _ -> []) g =
+        match clusters with
+        | None -> D.to_doc name attrs vertex_attrs edge_attrs g
+        | Some cl ->
+            D.to_doc_clustered name attrs vertex_attrs edge_attrs cl cluster_name cluster_attrs g
 
     let of_doc d = Result.map_error of_rocq (D.of_doc d)
 
-    let write (module F : FORMAT) ?name ?attrs ?vertex_attrs ?edge_attrs g =
-        F.write (to_doc ?name ?attrs ?vertex_attrs ?edge_attrs g)
+    let write (module F : FORMAT) ?name ?attrs ?vertex_attrs ?edge_attrs
+            ?clusters ?cluster_name ?cluster_attrs g =
+        F.write (to_doc ?name ?attrs ?vertex_attrs ?edge_attrs
+                    ?clusters ?cluster_name ?cluster_attrs g)
 
     let read (module F : FORMAT) s = Result.bind (F.read s) of_doc
 
-    let to_dot ?name ?attrs ?vertex_attrs ?edge_attrs g =
-        write (module Dot) ?name ?attrs ?vertex_attrs ?edge_attrs g
+    let to_dot ?name ?attrs ?vertex_attrs ?edge_attrs ?clusters ?cluster_name ?cluster_attrs g =
+        write (module Dot) ?name ?attrs ?vertex_attrs ?edge_attrs
+            ?clusters ?cluster_name ?cluster_attrs g
 
     let of_dot s = read (module Dot) s
 end

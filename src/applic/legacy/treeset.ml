@@ -22,6 +22,7 @@ module type TSet = sig
     val empty:          t set
     val add:            t -> t set -> t set
     val mem:            t -> t set -> bool
+    val find_opt:       t -> t set -> t option
     val cardinal:       t set -> int
     val of_list:        t list -> t set
     val to_list:        t set  -> t list
@@ -80,6 +81,7 @@ module TreeSet(Ord: Set.OrderedType): TSet with type t := Ord.t = struct
     (* --- straight pass-throughs to the Stdlib set --------------------------- *)
     let empty        = S.empty
     let mem          = S.mem
+    let find_opt     = S.find_opt
     let cardinal     = S.cardinal
     let is_empty     = S.is_empty
     let singleton    = S.singleton

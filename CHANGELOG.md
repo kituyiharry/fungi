@@ -380,6 +380,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   directed and undirected, against every simple path, and against
   Bellman-Ford. The `shortest/all-*` benchmarks compare them with the legacy
   `floydwarshall`, which keeps arrays and is faster at these sizes.
+- **`Scc`: strongly connected components, verified** (`src/theory/algo/scc/`,
+  `src/applic/algorithms/scc/`). Tarjan's algorithm and Kosaraju's, after
+  `Graph.Scc.tarjan` and `kosaraju`, over a `View`, directed or undirected:
+  `Scc.Make (G)` gives `tarjan` and `kosaraju`, each returning the
+  components with their numbers, read by `components` (in a topological
+  order), `count`, `component` (the number of a vertex's component),
+  `members`, `same` and `condensation` (the edges between components). It is
+  extracted from `Scc.Components`, a functor over a set of vertices, a map
+  from them and the view. `Strong.v` defines the components of a graph
+  (`components`) from reachability, `clos_refl_trans` of the edges, as in
+  `GraphPath`: two vertices are in one component exactly when each reaches
+  the other, and every edge goes from a component to the same one or a later
+  one, which also makes each component as large as it can be
+  (`components_spec`); any two lists of components have the same ones
+  (`components_unique`). `Kosaraju.v` proves Kosaraju's algorithm
+  (`kosaraju_spec`): the first search lists the vertices so that the first
+  of each component in the list reaches all it can before any vertex of an
+  earlier component (`first_rep`), and the second search, over the reverse
+  graph (`transpose_spec`), takes exactly the component of each first vertex
+  (`grab_spec`). `Tarjan.v` proves Tarjan's (`tarjan_spec`), with the
+  invariants of the stack and the low numbers of the search (`tstate`).
+  `Scc.v` proves the numbers (`index_spec`) and that the edges between
+  components go forward (`condense_spec`, `condense_forward`), and that
+  both algorithms find the same components (`agree`). `ListImpl.v`
+  instantiates it (`NatTarjan`, `NatKosaraju`, `NatComponents`), and
+  `Examples.v` runs both on the diamond with an edge back.
+  `test/graph/scc_tests.ml` checks on random graphs, directed and
+  undirected, against reachability by brute force, the components, their
+  order, the numbers and the condensation; it also checks the legacy
+  `Graph.Scc` in the same way, which found the bug below (see Fixed).
+  `examples/scc/modules.ml` finds the components of the calls between the
+  modules of a program, and the `scc/` benchmarks compare the verified code
+  with the legacy.
+- **Clusters in `Serde`.** A document's statements can be subgraphs:
+  `Group (name, attrs, stmts)`. `to_doc`, `to_dot` and `write` take
+  `~clusters:(vertex -> int option)`, with `~cluster_name` (`cluster_%d` by
+  default) and `~cluster_attrs`, and put the vertices of each cluster, and
+  the edges between them, in a subgraph, which Graphviz draws as a box:
+  `~clusters:(C.component t)` draws the components of `Scc`. Reading counts
+  the statements in subgraphs as if they were outside. In `GraphSerde.v`,
+  `encode_clustered` and `to_doc_clustered` gather the statements
+  (`gather`), and reading their document gives the same graph
+  (`of_to_doc_clustered`), since the statements only move
+  (`gather_perm`, `decode_perm`). `Dot` writes groups as
+  `subgraph "name" { ... }`, and reads a subgraph that stands on its own as
+  a group, with its name and attributes; one at an end of an edge is read
+  as before.
 - **`Span`: minimum spanning trees, verified** (`src/theory/algo/span/`,
   `src/applic/algorithms/span/`). Kruskal's and Prim's algorithms, after
   those of `Graph.Span`, now over the supporting structures: Kruskal's keeps
@@ -609,6 +656,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`Graph.Scc.kosaraju` (legacy) finds the strongly connected
+  components.** Its first search lost the vertices it had put on its stack
+  when it came back from a vertex, and its second took the vertices that
+  reach each one only while they stood together on that stack: with the
+  edges `0 -> 1`, `1 -> 0` and `0 -> 2`, it gave `{0}` and `{1, 2}`. It is
+  now the usual two searches, one over the graph and one over its reverse,
+  and gives each vertex the number of its component, from 1, as `tarjan`
+  does. `Graph.Scc.tarjan` gave the right components, but found each vertex
+  with a scan of all those found, so took 9.5 s on a graph of 10000
+  vertices; it now looks it up in the set (`TSet.find_opt`, added), and
+  takes 43 ms. Found by `test/graph/scc_tests.ml`, which checks both
+  against the verified code, and by the `scc/` benchmarks.
 - **The shortest paths of `Graph.Path` (legacy) agree with the verified
   `Shortest` and `Shortest.All`, on every pair of vertices.**
   - `dijkstra` gave a walk of infinite distances to a vertex it could not

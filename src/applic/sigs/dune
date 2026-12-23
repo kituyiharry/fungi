@@ -23,6 +23,7 @@
    ../../extract/topological.mli
    ../../extract/bronkerbosch.mli
    ../../extract/hierholzer.mli
+   ../../extract/components.mli
    ../../extract/traversal.mli
    ../../extract/graphlaplacian.mli
    ../../extract/graphserde.mli

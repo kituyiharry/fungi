@@ -1319,15 +1319,21 @@ module MakeGraph(Unique: GraphElt): Graph with type elt := Unique.t and type edg
                 }
             ;;
 
-            let whereis edg tarj = SccSet.find_first (hasnode edg) tarj.disc
+            (* the entry of [e]: the nodes are ordered by [node] alone, so a
+               lookup finds it in logarithmic time *)
+            let key e = { node = e; link = 0; indx = 0 }
+
+            let whereis edg tarj = match SccSet.find_opt (key edg) tarj.disc with
+                | Some x -> x
+                | None   -> raise Not_found
             ;;
 
-            let findby pred dset = Option.is_some (SccSet.find_first_opt (pred) dset)
+            let discovered e dset = SccSet.mem (key e) dset
             ;;
 
             (** tarjans visit args: function graph  root-node  neighbour-node solution*)
             let visit apply g root visited tarj =
-                if not (findby (hasnode visited) tarj.disc) then
+                if not (discovered visited tarj.disc) then
                     (* unvisited edge - recurse and update *)
                     let tarj' = apply   visited g tarj  in
                     let uss'  = whereis visited   tarj' in
@@ -1413,88 +1419,46 @@ module MakeGraph(Unique: GraphElt): Graph with type elt := Unique.t and type edg
                         s'
                 in
                 G.fold_vertices (fun elt acc ->
-                    if findby (hasnode elt) acc.disc then acc else (strongconnect elt graph acc)
+                    if discovered elt acc.disc then acc else (strongconnect elt graph acc)
                 ) graph (empty 8)
             ;;
 
-            (* How Kosaraju builds an scc within the f (el) constraint *)
-            let rec popwhile f t id =
-                match t.stck with
-                | el :: rest ->
-                    if f el then
-                        let _ = SccTbl.add t.sccs {el with link=id} el.node in
-                        let t' = { t with
-                            onst = AdjSet.add el.node t.onst;
-                            stck = rest;
-                        } in
-                        popwhile f t' id
-                    else
-                        t
-                | [] -> t
-            ;;
+            (* Kosaraju's algorithm, in two passes. The first, a depth-first
+               search, lists the vertices by when it is done with them, the
+               last done first. The second goes through that list: each vertex
+               not yet in a component starts one, with every vertex not yet in
+               one that reaches it, found by following the edges back.
 
-            (* how kosaraju composes a solution for later use *)
-            let kosaradd elt scc scc' =
-                (* if already on the stack then already discovered again *)
-                if AdjSet.mem elt scc'.onst then
-                    scc'
-                else
-                    (* not on the stack after recursion, stack and mark discovered *)
-                    {
-                        scc' with
-                        stck = (mksccnode elt scc.time) :: scc.stck;
-                        onst = AdjSet.add elt scc.onst;
-                    }
-            ;;
-
-            (* Kosaraju visits all nodes until the first nodes with all edges going
-               back into the discovered or has none and builds a stack. After that
-               we traverse the reversed graph popping from the stack, seeing which
-               elements in the stack are still reachable on pop
-               time values are not really as relevant for this algorithm *)
+               The solution has a component number from 1 in [link] for each
+               vertex, in [sccs] and [disc]; [indx] is the position, in the
+               list of the first pass, of the vertex that started its
+               component; [onst] has every vertex, and [time] counts them. *)
             let kosaraju graph =
-                let count  = ref 0 in
-                let rec iter node out scc =
-                    let scc'' =
-                        (* If already on the stack it has been discovered *)
-                        if AdjSet.mem node scc.onst then scc else
-                            (* If all out edges are a subset of the discovered elements *)
-                            if AdjSet.for_all (fun el -> findby (hasnode el) scc.disc) (out) then
-                                (* stack it and move on *)
-                                {
-                                    scc with
-                                    stck = (mksccnode node scc.time) :: scc.stck;
-                                    onst = AdjSet.add node scc.onst;
-                                }
-                            else
-                                (* Mark this node as discovered at this time *)
-                                let nvst = { scc with disc = SccSet.add (mksccnode node scc.time) scc.disc } in
-                                (* Get the subset of undiscovered elements for recurse *)
-                                let diff = AdjSet.filter (fun oe -> not (findby (hasnode oe) nvst.disc)) out in
-                                AdjSet.fold (fun elt state ->
-                                    iter elt (G.succset elt graph) state
-                                    |> kosaradd elt scc
-                                ) (diff) (nvst)
-                    in
-                    (* If already on the stack after first recursion then ok *)
-                    kosaradd node scc'' scc''
+                let rec finish v (seen, order) =
+                    if AdjSet.mem v seen then (seen, order) else
+                    let seen', order' =
+                        AdjSet.fold finish (G.succset v graph) (AdjSet.add v seen, order) in
+                    (seen', v :: order')
                 in
-                let fscc = G.fold_vertices (fun node scc ->
-                    iter node (G.succset node graph) scc
-                ) graph (empty 8) in
-                let iter2 scc sccnode =
-                    (* if onst the we consider it already a part of an scc *)
-                    if AdjSet.mem sccnode.node scc.onst then
-                        scc
-                    else
-                        let _ = incr count in
-                        (* find all reachable nodes in the reversed graph *)
-                        let vstd = Rev.dfs (fun _ -> Fun.id)
-                            (fun _ s' -> { s' with acc=s'.vis }) graph sccnode.node (AdjSet.empty)
-                        in
-                        (* popelements into an scc while they are visited *)
-                        popwhile (fun e -> AdjSet.mem e.node vstd) scc (!count)
-                in List.fold_left iter2 {fscc with onst = AdjSet.empty} fscc.stck
+                let _, order = G.fold_vertices finish graph (AdjSet.empty, []) in
+                let rec grab v (placed, members) =
+                    if AdjSet.mem v placed then (placed, members) else
+                    AdjSet.fold grab (G.predset v graph) (AdjSet.add v placed, v :: members)
+                in
+                let sol = empty 8 in
+                let _, sol, _ =
+                    List.fold_left (fun (count, s, i) v ->
+                        if AdjSet.mem v s.onst then (count, s, i + 1) else
+                        let id = count + 1 in
+                        let placed, members = grab v (s.onst, []) in
+                        let disc = List.fold_left (fun d m ->
+                            let x = { node = m; link = id; indx = i } in
+                            SccTbl.add s.sccs x m;
+                            SccSet.add x d) s.disc members in
+                        (id, { s with onst = placed; disc; time = s.time + List.length members }, i + 1)
+                    ) (0, sol, 0) order
+                in
+                sol
             ;;
 
         end

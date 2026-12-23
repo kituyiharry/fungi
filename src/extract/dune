@@ -3,7 +3,7 @@
 ; Extract.v runs extraction here, and rules in the main library copy the generated
 ; files into it. The graphs and their conversions, Fungi.Adjgraph, Fungi.Arcgraph,
 ; Fungi.Ugraph, Fungi.Adjarc and Fungi.Graphmatrix, go to ../applic/internals, and
-; the algorithms, such as Fungi.Findcycle, Fungi.Topological, Fungi.Bronkerbosch, Fungi.Hierholzer, Fungi.Traversal,
+; the algorithms, such as Fungi.Findcycle, Fungi.Topological, Fungi.Bronkerbosch, Fungi.Hierholzer, Fungi.Components, Fungi.Traversal,
 ; Fungi.Graphlaplacian, Fungi.Graphserde, Fungi.Spanning, Fungi.Singlesource and Fungi.Allpairs, to ../applic/algorithms, and the
 ; supporting data structures, Fungi.Fibheap and Fungi.Disjoint, to ../applic/support. Building fungi therefore needs
 ; Rocq.
@@ -19,6 +19,6 @@
 (rocq.extraction
  (prelude Extract)
  (extracted_modules adjgraph arcgraph ugraph adjarc graphmatrix findcycle topological bronkerbosch hierholzer
-  traversal graphlaplacian graphserde fibheap disjoint spanning singlesource
+  components traversal graphlaplacian graphserde fibheap disjoint spanning singlesource
   allpairs)
  (theories Stdlib Fungi))

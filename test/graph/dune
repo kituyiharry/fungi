@@ -6,7 +6,8 @@
 ; traversing them (traverse_tests), their Laplacian (laplacian_tests),
 ; writing them out and reading them back (serde_tests), their minimum
 ; spanning trees (span_tests), sorting them topologically (toposort_tests),
-; their maximal cliques (clique_tests), their Eulerian trails (euler_tests),
+; their maximal cliques (clique_tests), their Eulerian trails (euler_tests), their strongly connected components
+; (scc_tests),
 ; and their shortest paths from a vertex (shortest_tests)
 
 (test
@@ -102,3 +103,8 @@
  (name shortest_tests)
  (libraries fungi alcotest qcheck-core qcheck-alcotest)
  (modules shortest_tests))
+
+(test
+ (name scc_tests)
+ (libraries fungi fixtures alcotest qcheck-core qcheck-alcotest)
+ (modules scc_tests))

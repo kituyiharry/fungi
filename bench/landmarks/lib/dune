@@ -22,6 +22,7 @@
 (copy_files# (files ../../../src/applic/algorithms/clique/*.{ml,mli}) (only_sources))
 (copy_files# (files ../../../src/applic/algorithms/euler/*.{ml,mli}) (only_sources))
 (copy_files# (files ../../../src/applic/algorithms/shortest/*.{ml,mli}) (only_sources))
+(copy_files# (files ../../../src/applic/algorithms/scc/*.{ml,mli}) (only_sources))
 
 (library
  (name fungi_landmarks)

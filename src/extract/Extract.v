@@ -11,7 +11,8 @@
       [Fungi.Traversal], toposort/dune for [Fungi.Topological],
       laplacian/dune for [Fungi.Graphlaplacian], serde/dune
       for [Fungi.Graphserde], span/dune for [Fungi.Spanning], clique/dune
-      for [Fungi.Bronkerbosch], euler/dune for [Fungi.Hierholzer], shortest/dune
+      for [Fungi.Bronkerbosch], euler/dune for [Fungi.Hierholzer], scc/dune for
+      [Fungi.Components], shortest/dune
       for [Fungi.Singlesource] and [Fungi.Allpairs];
     - src/applic/support/dune has the one for the supporting data structures:
       [Fungi.Fibheap].
@@ -51,6 +52,10 @@
     - [Euler.Trails] -> [hierholzer.ml]: the Eulerian trails and circuits of a
       graph, directed or undirected, as a functor over a set of vertices, a
       map from them and the view of a graph.
+    - [Scc.Components] -> [components.ml]: the strongly connected components
+      of a graph, by Tarjan's algorithm and Kosaraju's, as a functor over a
+      set of vertices, a map from them and the view of a graph. [Scc]
+      (algorithms/scc/scc.ml) applies it to OCaml's sets and maps.
     - [Traversal.Traverse], [Frontier.Fifo] and [Frontier.Lifo] ->
       [traversal.ml]: traversing a graph, as a functor over a set of vertices,
       a frontier and the view of a graph, and the two frontiers made of lists,
@@ -128,6 +133,7 @@ From Fungi.algo.acyclic Require FindCycle.
 From Fungi.algo.toposort Require TopoSort.
 From Fungi.algo.clique Require Clique.
 From Fungi.algo.euler Require Euler.
+From Fungi.algo.scc Require Scc.
 From Fungi.algo.traverse Require Frontier Traversal.
 From Fungi.algo.laplacian Require GraphLaplacian.
 From Fungi.algo.serde Require GraphSerde.
@@ -188,6 +194,10 @@ Extraction "findcycle.ml" FindCycle.Cycles.
 Extraction "topological.ml" TopoSort.TopoSort.
 Extraction "bronkerbosch.ml" Clique.Cliques.
 Extraction "hierholzer.ml" Euler.Trails.
+(* [Init.Nat.min], which Tarjan's algorithm takes of two numbers, would be
+   extracted as a recursion on the predecessors. *)
+Extract Inlined Constant Init.Nat.min => "Stdlib.min".
+Extraction "components.ml" Scc.Components.
 Extraction "traversal.ml" Frontier.Fifo Frontier.Lifo Traversal.Traverse.
 Extraction "fibheap.ml" support.FibHeap.Make.
 Extraction "disjoint.ml" support.UnionFind.Make.

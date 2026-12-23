@@ -28,6 +28,10 @@
     - [Laws] and [UndirectedLaws] prove that reading what was written gives
       the same graph ([of_to_doc]), for labels that read back, and that what
       is read from any document is well formed ([of_doc_inv]).
+    - [to_doc_clustered] writes the same, with the vertices of each cluster,
+      and the edges between them, in a subgraph: [Group]. Graphviz draws a
+      box around each whose name starts with [cluster]. Reading flattens the
+      groups, and gives the same graph back ([of_to_doc_clustered]).
 
     [encode] and [decode] work on lists of vertices and of edges with their
     weights, for any labels: both kinds of graph use them. *)
@@ -39,11 +43,26 @@ module type UndirectedSig = Sigs.UndirectedSig
 (** An attribute: a key, and its value. *)
 type attr = string * string
 
-(** A statement: a vertex, with its attributes, or an edge from [src] to
-    [dst], with its attributes. *)
+(** A statement: a vertex, with its attributes; an edge from [src] to [dst],
+    with its attributes; or a subgraph, with its name, its attributes and its
+    statements. *)
 type stmt =
 | Node of string * attr list
 | Link of string * string * attr list
+| Group of string * attr list * stmt list
+
+(** val flat1 : stmt -> stmt list **)
+
+(** [flat1 s]: the vertices and edges of [s], out of its subgraphs. *)
+let rec flat1 s = match s with
+| Group (_, _, body) -> List.concat_map flat1 body
+| _ -> s :: []
+
+(** val flatten : stmt list -> stmt list **)
+
+(** [flatten ss]: the statements [ss], out of their subgraphs, in order. *)
+let flatten ss =
+  List.concat_map flat1 ss
 
 (** A document: whether the graph is directed ([OneWay], [digraph]) or not
     ([TwoWay], [graph]), its name, its attributes and its statements. *)
@@ -89,6 +108,50 @@ let rec find_attr k = function
 let other_attrs l =
   List.filter (fun a -> Bool.not ((=) weight_key (fst a))) l
 
+(** val in_cluster : int -> (int option * stmt) -> bool **)
+
+(** Whether the statement [p] is in cluster [i]. *)
+let in_cluster i p =
+  match fst p with
+  | Some j -> (=) i j
+  | None -> false
+
+(** val first_cluster : (int option * stmt) list -> int option **)
+
+(** The first cluster of [ps]. *)
+let rec first_cluster = function
+| [] -> None
+| p :: ps0 ->
+  let (o, _) = p in
+  (match o with
+   | Some i -> Some i
+   | None -> first_cluster ps0)
+
+(** val gather :
+    'a1 list -> (int -> string) -> (int -> attr list) -> (int option * stmt)
+    list -> stmt list **)
+
+(** [gather fuel cn ca ps]: the statements of [ps], each with its cluster,
+    if any: those of each cluster [i] in a [Group] named [cn i] with the
+    attributes [ca i], in the order of their first statement, and then the
+    others. [fuel] is as long as [ps], or longer: each group takes one. *)
+let rec gather fuel cn ca ps =
+  match fuel with
+  | [] -> List.map snd ps
+  | _ :: fuel0 ->
+    (match first_cluster ps with
+     | Some i ->
+       (Group ((cn i), (ca i),
+         (List.map snd (List.filter (in_cluster i) ps)))) :: (gather fuel0 cn
+                                                               ca
+                                                               (List.filter
+                                                                 (fun p ->
+                                                                 Bool.not
+                                                                   (in_cluster
+                                                                    i p))
+                                                                 ps))
+     | None -> List.map snd ps)
+
 (** val weight_attrs : ('a1 -> string) -> 'a1 option -> attr list **)
 
 (** The weight of an edge, as an attribute: none if it has no weight. *)
@@ -126,6 +189,39 @@ let encode to_v to_w k name ga va ea vs es =
     (List.append (List.map (node_stmt to_v va) vs)
       (List.map (link_stmt to_v to_w ea) es)) }
 
+(** val edge_cluster :
+    ('a1 -> int option) -> (('a1 * 'a1) * 'a2 option) -> int option **)
+
+(** The cluster of an edge: that of its ends, if they are in the same. *)
+let edge_cluster cl = function
+| (p, _) ->
+  let (u, v) = p in
+  (match cl u with
+   | Some i ->
+     (match cl v with
+      | Some j -> if (=) i j then Some i else None
+      | None -> None)
+   | None -> None)
+
+(** val encode_clustered :
+    ('a1 -> string) -> ('a2 -> string) -> View.kind -> string -> attr list ->
+    ('a1 -> attr list) -> ('a1 -> 'a1 -> 'a2 option -> attr list) -> ('a1 ->
+    int option) -> (int -> string) -> (int -> attr list) -> 'a1 list ->
+    (('a1 * 'a1) * 'a2 option) list -> doc **)
+
+(** [encode_clustered k name ga va ea cl cn ca vs es]: the document of
+    [encode k name ga va ea vs es], with the vertices [v] of each cluster
+    [i], [cl v = Some i], and the edges between two of them, in a [Group]
+    named [cn i] with the attributes [ca i]. *)
+let encode_clustered to_v to_w k name ga va ea cl cn ca vs es =
+  let ps =
+    List.append (List.map (fun v -> ((cl v), (node_stmt to_v va v))) vs)
+      (List.map (fun e -> ((edge_cluster cl e), (link_stmt to_v to_w ea e)))
+        es)
+  in
+  { doc_kind = k; doc_name = name; doc_attrs = ga; doc_stmts =
+  (gather ps cn ca ps) }
+
 (** val read_vertex :
     (string -> 'a1 option) -> string -> ('a1, error) Stdlib.result **)
 
@@ -160,7 +256,8 @@ let expand both = function
     ('a1 list * (('a1 * 'a1) * 'a2 option) list, error) Stdlib.result **)
 
 (** [decode both ss]: the vertices and the edges of the statements [ss]. The
-    ends of each edge are vertices too, as in DOT. *)
+    ends of each edge are vertices too, as in DOT. It skips subgraphs:
+    [flatten] them first. *)
 let rec decode of_v of_w both = function
 | [] -> Stdlib.Ok ([], [])
 | s0 :: ss0 ->
@@ -187,7 +284,8 @@ let rec decode of_v of_w both = function
                | Stdlib.Error e -> Stdlib.Error e)
             | Stdlib.Error e -> Stdlib.Error e)
          | Stdlib.Error e -> Stdlib.Error e)
-      | Stdlib.Error e -> Stdlib.Error e))
+      | Stdlib.Error e -> Stdlib.Error e)
+   | Group (_, _, _) -> decode of_v of_w both ss0)
 
 (** Writing and reading the graphs of [G], with the vertices written by [VL]
     and the weights by [WL]. From OCaml, use [Serde.Make]. *)
@@ -216,17 +314,32 @@ module Make =
     encode VL.to_label WL.to_label View.Directed name ga va ea
       (G.vertices_of g) (entries g)
 
+  (** val to_doc_clustered :
+      string -> attr list -> (G.elt -> attr list) -> (G.elt -> G.elt -> WL.t
+      option -> attr list) -> (G.elt -> int option) -> (int -> string) ->
+      (int -> attr list) -> WL.t G.graph -> doc **)
+
+  (** [to_doc_clustered name ga va ea cl cn ca g]: [to_doc name ga va ea g],
+      with the vertices [v] of each cluster [i], [cl v = Some i], and the
+      edges between two of them, in a [Group] named [cn i] with the
+      attributes [ca i]. The groups come in the order of their first vertex,
+      and then the vertices in none and the other edges. *)
+  let to_doc_clustered name ga va ea cl cn ca g =
+    encode_clustered VL.to_label WL.to_label View.Directed name ga va ea cl
+      cn ca (G.vertices_of g) (entries g)
+
   (** val of_doc : doc -> (WL.t G.graph, error) Stdlib.result **)
 
   (** [of_doc d]: the graph of [d], or why it can't be read. An undirected
-      document ([TwoWay]) gives each edge both ways. *)
+      document ([TwoWay]) gives each edge both ways. The statements in
+      subgraphs count as if they were outside. *)
   let of_doc d =
     let both =
       match d.doc_kind with
       | View.Directed -> false
       | View.Undirected -> true
     in
-    (match decode VL.of_label WL.of_label both d.doc_stmts with
+    (match decode VL.of_label WL.of_label both (flatten d.doc_stmts) with
      | Stdlib.Ok a ->
        let (vs, es) = a in
        Stdlib.Ok
@@ -265,12 +378,24 @@ module MakeUndirected =
     encode VL.to_label WL.to_label View.Undirected name ga va ea
       (U.vertices_of g) (entries g)
 
+  (** val to_doc_clustered :
+      string -> attr list -> (U.elt -> attr list) -> (U.elt -> U.elt -> WL.t
+      option -> attr list) -> (U.elt -> int option) -> (int -> string) ->
+      (int -> attr list) -> WL.t U.graph -> doc **)
+
+  (** [to_doc_clustered name ga va ea cl cn ca g]: the document of [g] with
+      clusters, as in [Make]. *)
+  let to_doc_clustered name ga va ea cl cn ca g =
+    encode_clustered VL.to_label WL.to_label View.Undirected name ga va ea cl
+      cn ca (U.vertices_of g) (entries g)
+
   (** val of_doc : doc -> (WL.t U.graph, error) Stdlib.result **)
 
   (** [of_doc d]: the graph of [d], or why it can't be read. In a directed
-      document ([OneWay]), [u -> v] and [v -> u] are the same edge. *)
+      document ([OneWay]), [u -> v] and [v -> u] are the same edge. The
+      statements in subgraphs count as if they were outside. *)
   let of_doc d =
-    match decode VL.of_label WL.of_label false d.doc_stmts with
+    match decode VL.of_label WL.of_label false (flatten d.doc_stmts) with
     | Stdlib.Ok a ->
       let (vs, es) = a in
       Stdlib.Ok

@@ -34,12 +34,25 @@ let write_to buf d =
         Buffer.add_char buf '\t'; quote buf k; Buffer.add_char buf '='; quote buf v;
         Buffer.add_string buf ";\n") d.doc_attrs;
     let op = if directed then " -> " else " -- " in
-    List.iter (fun s ->
-        Buffer.add_char buf '\t';
-        (match s with
-         | Node (v, l)    -> quote buf v; attr_list buf l
-         | Link (u, v, l) -> quote buf u; Buffer.add_string buf op; quote buf v; attr_list buf l);
-        Buffer.add_string buf ";\n") d.doc_stmts;
+    (* a subgraph: [subgraph "id" { ... }], its statements one tab further in *)
+    let rec stmts indent l =
+        List.iter (fun s ->
+            Buffer.add_string buf indent;
+            (match s with
+             | Node (v, l)    -> quote buf v; attr_list buf l
+             | Link (u, v, l) -> quote buf u; Buffer.add_string buf op; quote buf v; attr_list buf l
+             | Group (id, a, body) ->
+                 Buffer.add_string buf "subgraph ";
+                 if id <> "" then (quote buf id; Buffer.add_char buf ' ');
+                 Buffer.add_string buf "{\n";
+                 let inner = indent ^ "\t" in
+                 List.iter (fun (k, v) ->
+                     Buffer.add_string buf inner; quote buf k; Buffer.add_char buf '=';
+                     quote buf v; Buffer.add_string buf ";\n") a;
+                 stmts inner body;
+                 Buffer.add_string buf indent; Buffer.add_char buf '}');
+            Buffer.add_string buf ";\n") l in
+    stmts "\t" d.doc_stmts;
     Buffer.add_string buf "}\n"
 
 let write d =
@@ -163,8 +176,9 @@ type parser = {
     toks             : (token * int * int) array;
     mutable i        : int;
     mutable directed : bool;
-    mutable gattrs   : attr list;       (* reversed *)
-    mutable out      : stmt list;       (* reversed *)
+    mutable gattrs   : attr list;       (* of the graph or the subgraph being
+                                           read, reversed *)
+    mutable out      : stmt list;       (* of the same, reversed *)
     mutable groups   : string list ref list;  (* the open subgraphs, which
                                                  collect their vertices *)
 }
@@ -227,7 +241,10 @@ let id p =
 let mention p v = List.iter (fun g -> if not (List.mem v !g) then g := v :: !g) p.groups
 
 let emit p s =
-    (match s with Node (v, _) -> mention p v | Link (u, v, _) -> mention p u; mention p v);
+    (match s with
+     | Node (v, _) -> mention p v
+     | Link (u, v, _) -> mention p u; mention p v
+     | Group _ -> ());
     p.out <- s :: p.out
 
 (* a vertex: an ID, and a port, which is dropped *)
@@ -256,40 +273,40 @@ let attr_lists p =
         if peek p = Lbracket then (advance p; lists (items acc)) else acc in
     List.rev (lists [])
 
-type operand = Single of string | Group of string list
+(* an end of an edge: a vertex, or the vertices of a subgraph *)
+type operand = Single of string | Many of string list
 
-let vertices = function Single v -> [ v ] | Group vs -> vs
+let vertices = function Single v -> [ v ] | Many vs -> vs
 
-let rec statements p scope ~top =
+let rec statements p scope =
     let scope = ref scope in
     while peek p <> Rbrace && peek p <> Eof do
-        scope := statement p !scope ~top;
+        scope := statement p !scope;
         if peek p = Semi then advance p
     done
 
-and statement p scope ~top =
+and statement p scope =
     match keyword p with
     | Some "graph" ->
         advance p;
-        let a = attr_lists p in
-        if top then p.gattrs <- List.rev_append a p.gattrs;
+        p.gattrs <- List.rev_append (attr_lists p) p.gattrs;
         scope
     | Some "node" ->
         advance p; { scope with node_defaults = merge (attr_lists p) scope.node_defaults }
     | Some "edge" ->
         advance p; { scope with edge_defaults = merge (attr_lists p) scope.edge_defaults }
-    | Some "subgraph" -> edges p scope (Group (subgraph p scope)); scope
+    | Some "subgraph" -> group p scope; scope
     | Some k -> fail p (Printf.sprintf "%S is a keyword: quote it to use it as an ID" k)
     | None ->
         match peek p with
-        | Lbrace -> edges p scope (Group (subgraph p scope)); scope
+        | Lbrace -> group p scope; scope
         | Id _ ->
             let v = node_id p in
             (match peek p with
              | Equal ->
                  advance p;
                  let value = id p in
-                 if top then p.gattrs <- (v, value) :: p.gattrs
+                 p.gattrs <- (v, value) :: p.gattrs
              | Arrow | Dash -> edges p scope (Single v)
              | _ ->
                  let a = attr_lists p in
@@ -297,20 +314,42 @@ and statement p scope ~top =
             scope
         | t -> fail p (Printf.sprintf "expected a statement, not %s" (describe t))
 
-(* [subgraph name { ... }], [subgraph { ... }] or [{ ... }]: its statements are
-   read as if at the top, and its vertices returned *)
+(* a subgraph as a statement: a [Group], unless it is the start of an edge,
+   [{a b} -> c], and then its statements are read as if outside it *)
+and group p scope =
+    let (name, a, body, vs) = subgraph p scope in
+    if peek p = Arrow || peek p = Dash then begin
+        List.iter (emit p) body;
+        edges p scope (Many vs)
+    end
+    else emit p (Group (name, a, body))
+
+(* [subgraph name { ... }], [subgraph { ... }] or [{ ... }]: its name, its
+   attributes, its statements and its vertices *)
 and subgraph p scope =
-    if keyword p = Some "subgraph" then begin
-        advance p;
-        (match peek p with Id _ -> ignore (id p) | _ -> ())
-    end;
+    let name =
+        if keyword p = Some "subgraph" then begin
+            advance p;
+            (match peek p with Id _ -> id p | _ -> "")
+        end
+        else "" in
     expect p Lbrace;
     let group = ref [] in
+    let gattrs = p.gattrs and out = p.out in
+    p.gattrs <- []; p.out <- [];
     p.groups <- group :: p.groups;
-    statements p scope ~top:false;
+    statements p scope;
     expect p Rbrace;
     p.groups <- List.tl p.groups;
-    List.rev !group
+    let a = last_wins (List.rev p.gattrs) and body = List.rev p.out in
+    p.gattrs <- gattrs; p.out <- out;
+    (name, a, body, List.rev !group)
+
+(* a subgraph at the end of an edge: its statements, as if outside it *)
+and operand_subgraph p scope =
+    let (_, _, body, vs) = subgraph p scope in
+    List.iter (emit p) body;
+    Many vs
 
 (* the edges from [first], if an edge operator follows *)
 and edges p scope first =
@@ -324,14 +363,14 @@ and edges p scope first =
             advance p;
             let o =
                 match peek p, keyword p with
-                | Lbrace, _ | _, Some "subgraph" -> Group (subgraph p scope)
+                | Lbrace, _ | _, Some "subgraph" -> operand_subgraph p scope
                 | Id _, None -> let v = node_id p in mention p v; Single v
                 | t, _ -> fail p (Printf.sprintf "expected a vertex or a subgraph, not %s" (describe t))
             in
             operands (o :: acc)
         | _ -> List.rev acc
     in
-    (match first with Single v -> mention p v | Group _ -> ());
+    (match first with Single v -> mention p v | Many _ -> ());
     match operands [] with
     | [] -> ()  (* a subgraph on its own *)
     | rest ->
@@ -356,7 +395,7 @@ let read src =
         advance p;
         let name = match peek p with Id _ -> id p | _ -> "" in
         expect p Lbrace;
-        statements p { node_defaults = []; edge_defaults = [] } ~top:true;
+        statements p { node_defaults = []; edge_defaults = [] };
         expect p Rbrace;
         if peek p <> Eof then fail p (Printf.sprintf "expected the end, not %s" (describe (peek p)));
         Ok { doc_kind  = (if p.directed then View.Directed else View.Undirected);

@@ -297,6 +297,26 @@ The legacy `Graph.Path` (`dijkstra`, `astar`, `bellmanford`, `floydwarshall`,
 `johnsons`) is not proved, but the tests check it against these on every pair
 of vertices.
 
+`Scc` finds the strongly connected components: the groups of vertices that
+each reach every other one of the group. Tarjan's algorithm and Kosaraju's
+are both extracted from Rocq, with a proof that two vertices are in one
+component exactly when each reaches the other, and that the components come
+in a topological order, so every edge goes from one to the same or a later
+one. Each component has a number, its place in that order:
+
+```ocaml
+    module Net_scc = Scc.Make(Net);;
+
+    let t = Net_scc.tarjan g;;
+    Net_scc.components t;;                             (* [["A"]; ["B"]] *)
+    Net_scc.condensation t;;                           (* [(0, 1)] *)
+    Net_scc.count (Net_scc.kosaraju (Net.add_edge "B" "A" g));;   (* 1 *)
+```
+
+`Serde` draws them as clusters (see below). The legacy `Graph.Scc.kosaraju`
+used to split components wrongly; it is fixed, and the tests check both
+legacy functions against these.
+
 `Traverse` visits what can be reached from some vertices, breadth-first
 (`Traverse.Bfs`) or depth-first (`Traverse.Dfs`). Both are one traversal,
 extracted from Rocq, over a frontier that holds what is still to visit: a queue
@@ -355,6 +375,9 @@ attributes for the graph, its vertices and its edges, for Graphviz to draw
 with, and `of_dot` reads the DOT that people and Graphviz write: chains,
 subgraphs, defaults, comments. It is proved that reading what was written
 gives the same graph, and the DOT text is tested to read back what it writes.
+`~clusters` puts vertices in subgraphs, which Graphviz draws as boxes, such
+as the components of `Scc`: `Net_io.to_dot g ~clusters:(Net_scc.component t)`.
+Reading what was written with clusters gives the same graph, too.
 
 `Fibheap` is a Fibonacci heap, proved in Rocq against the model of a priority
 queue (`src/theory/model/FibHeap.v`, `src/theory/spec/FibHeap.v`,
@@ -432,7 +455,8 @@ weighted edges. Graphs other than `Ordgraph` get their weights with
 
 `examples/ordgraph/flights.ml` is a complete program, including how to run the
 algorithms above on it. `examples/matrix/distances.ml` finds the fastest way
-between every two cities on a `Matrix`.
+between every two cities on a `Matrix`, and `examples/scc/modules.ml` the
+groups of modules of a program that call each other, drawn as clusters.
 
 ### Benchmarks, profiles and coverage
 

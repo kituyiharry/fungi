@@ -25,6 +25,7 @@ From Fungi.algo.traverse Require Import Traversal.
 From Fungi.algo.toposort Require Import TopoSort.
 From Fungi.algo.clique Require Import Clique.
 From Fungi.algo.euler Require Import Euler.
+From Fungi.algo.scc Require Import Strong.
 From Fungi.model Require Import FibHeap.
 From Fungi.model Require Import UnionFind.
 From Fungi.algo.span Require Import Forest.
@@ -612,6 +613,71 @@ Section MaximalCliques.
   Example diamond_cliques : NatCliqueSearch.cliques adj_diamond = [[1]; [2]; [3]; [4]].
   Proof. vm_compute. reflexivity. Qed.
 End MaximalCliques.
+
+(** ** Strongly connected components
+
+    [NatTarjan] and [NatKosaraju] (algo/scc) find the strongly connected
+    components of any of the graphs here, in a topological order, and
+    [NatComponents] numbers those of the adjacency-set graph. *)
+
+Section StrongComponents.
+  (** The diamond with an edge back from the bottom to the left: [1] goes
+      down to [2] and [4], which go round, and [3] is on a path down only.
+<<
+        1
+       / \
+      2   3
+      ^\ /
+        4
+>>
+  *)
+  Definition back : Adj := gc_edge 4 2 adj_diamond.
+
+  Example back_tarjan : NatTarjan.tarjan (vertices back) (succs back) = [[1]; [3]; [2; 4]].
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** Kosaraju's algorithm finds the same components, the vertices of one
+      in another order. *)
+  Example back_kosaraju : NatKosaraju.kosaraju (vertices back) (succs back) = [[1]; [3]; [4; 2]].
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** Each vertex has the number of its component, and the components have
+      the edges between them, which go forward: one for each edge of the
+      graph, here [1 -> 3], [1 -> 2] and [3 -> 4], so maybe more than once. *)
+  Example back_numbers :
+    let cs := NatComponents.tarjan back in
+    let ix := NatComponents.index cs in
+    map (fun v => NatMap.find_opt v ix) [1; 2; 3; 4] = [Some 0; Some 2; Some 1; Some 2] /\
+    NatComponents.condense back ix = [(1, 2); (0, 1); (0, 2)].
+  Proof. vm_compute. split; reflexivity. Qed.
+
+  Lemma wf_back : wf back.
+  Proof. apply wf_gc_edge, wf_adj_diamond. Qed.
+
+  (** So [2] and [4] reach each other, and [1] and [3] do not. *)
+  Example two_four : strong back 2 4.
+  Proof.
+    assert (Hv : vertex back 2) by (vm_compute; auto).
+    apply (proj1 (components_spec back _ 2 4 (NatTarjan.tarjan_spec back wf_back) Hv)).
+    rewrite back_tarjan. exists [2; 4]. cbn. auto.
+  Qed.
+
+  Example not_one_three : ~ strong back 1 3.
+  Proof.
+    assert (Hv : vertex back 1) by (vm_compute; auto).
+    rewrite <- (components_spec back _ 1 3 (NatTarjan.tarjan_spec back wf_back) Hv).
+    rewrite back_tarjan. intros (c & Hc & H1 & H3). cbn in Hc. intuition (subst; cbn in *; intuition congruence).
+  Qed.
+
+  (** In any graph, the two algorithms find the same components. *)
+  Example same_components {G : Type} `{GraphLaws nat G} (g : G) : wf g ->
+    forall c, In c (NatTarjan.tarjan (vertices g) (succs g)) ->
+    exists c', In c' (NatKosaraju.kosaraju (vertices g) (succs g)) /\ Permutation c c'.
+  Proof.
+    intro Hwf. exact (components_unique g _ _ Hwf (NatTarjan.tarjan_spec g Hwf)
+                                       (NatKosaraju.kosaraju_spec g Hwf)).
+  Qed.
+End StrongComponents.
 
 (** ** Eulerian trails
 

@@ -100,6 +100,61 @@ let read_dot () =
         (List.mem (Serde.Node ("a", [ ("shape", "box") ])) d.Serde.doc_stmts
          && List.mem (Serde.Node ("b", [ ("shape", "circle") ])) d.Serde.doc_stmts)
 
+(* a subgraph on its own is a Group; one at an end of an edge is not *)
+let read_subgraphs () =
+    let s = {|
+        digraph {
+          subgraph cluster_x { label="X"; e -> f; subgraph inner { g } }
+          { rank=same; a b }
+          {a b} -> c
+        }
+    |} in
+    let d = ok (Serde.Dot.read s) in
+    check bool "groups" true
+        (d.Serde.doc_stmts = [
+            Serde.Group ("cluster_x", [ ("label", "X") ],
+                         [ Serde.Link ("e", "f", []); Serde.Group ("inner", [], [ Serde.Node ("g", []) ]) ]);
+            Serde.Group ("", [ ("rank", "same") ], [ Serde.Node ("a", []); Serde.Node ("b", []) ]);
+            Serde.Node ("a", []); Serde.Node ("b", []);
+            Serde.Link ("a", "c", []); Serde.Link ("b", "c", []) ]);
+    check (list string) "the vertices in subgraphs too"
+        [ "a"; "b"; "c"; "e"; "f"; "g" ] (fst (contents (ok (IO.of_doc d))));
+    check (list string) "the graph has no attributes from subgraphs" []
+        (List.map fst d.Serde.doc_attrs)
+
+(* ---- clusters ---- *)
+
+module C = Scc.Make (Net)
+
+let clusters () =
+    let g = Net.(empty |> add_vertex "a" |> add_vertex "b" |> add_vertex "c"
+                 |> add_vertex "d" |> add_edge "a" "b" |> add_edge "b" "a"
+                 |> add_edge "b" "c" |> add_edge "c" "d" |> add_edge "d" "c") in
+    let t = C.tarjan g in
+    check string "the components, as clusters"
+        "digraph {\n\
+         \tsubgraph \"cluster_0\" {\n\
+         \t\t\"label\"=\"component 0\";\n\
+         \t\t\"a\";\n\t\t\"b\";\n\t\t\"a\" -> \"b\";\n\t\t\"b\" -> \"a\";\n\
+         \t};\n\
+         \tsubgraph \"cluster_1\" {\n\
+         \t\t\"label\"=\"component 1\";\n\
+         \t\t\"c\";\n\t\t\"d\";\n\t\t\"c\" -> \"d\";\n\t\t\"d\" -> \"c\";\n\
+         \t};\n\
+         \t\"b\" -> \"c\";\n\
+         }\n"
+        (IO.to_dot g ~clusters:(C.component t)
+             ~cluster_attrs:(fun i -> [ ("label", Printf.sprintf "component %d" i) ]));
+    check string "names of your own, and vertices in none"
+        "digraph {\n\tsubgraph \"x1\" {\n\t\t\"b\";\n\t\t\"d\";\n\t};\n\
+         \t\"a\";\n\t\"c\";\n\
+         \t\"a\" -> \"b\";\n\t\"b\" -> \"a\";\n\t\"b\" -> \"c\";\n\
+         \t\"c\" -> \"d\";\n\t\"d\" -> \"c\";\n}\n"
+        (IO.to_dot g ~clusters:(fun v -> if v = "b" || v = "d" then Some 1 else None)
+             ~cluster_name:(Printf.sprintf "x%d"));
+    check (pair (list string) edges) "read back" (contents g)
+        (contents (ok (IO.of_dot (IO.to_dot g ~clusters:(C.component t)))))
+
 let read_undirected () =
     let s = "graph { a -- b [label=4]; c }" in
     let h = ok (IO.of_dot s) in
@@ -200,9 +255,15 @@ let gen_attrs =
 
 let gen_doc =
     QCheck.Gen.(
-        let stmt = oneof [
-            map2 (fun v a -> Serde.Node (v, a)) gen_string gen_attrs;
-            map3 (fun u v a -> Serde.Link (u, v, a)) gen_string gen_string gen_attrs ] in
+        (* subgraphs two deep at most *)
+        let rec stmt depth =
+            oneof_weighted ([
+                (3, map2 (fun v a -> Serde.Node (v, a)) gen_string gen_attrs);
+                (3, map3 (fun u v a -> Serde.Link (u, v, a)) gen_string gen_string gen_attrs) ]
+                @ if depth = 0 then [] else [
+                (1, map3 (fun id a b -> Serde.Group (id, a, b)) gen_string gen_attrs
+                        (list_size (int_bound 4) (stmt (depth - 1)))) ]) in
+        let stmt = stmt 2 in
         map (fun (k, name, attrs, stmts) ->
             { Serde.doc_kind = (if k then View.Directed else View.Undirected);
               doc_name = name; doc_attrs = attrs; doc_stmts = stmts })
@@ -232,6 +293,26 @@ let arb_ops =
 
 let test name p = QCheck_alcotest.to_alcotest (QCheck.Test.make ~count:1000 ~name arb_ops p)
 
+(* some vertices in clusters, by their remainder: 0, 3, 6 in none *)
+let by_remainder v = if v mod 3 = 0 then None else Some (v mod 3)
+
+(* each cluster once, with its vertices and the edges between them, and the
+   others outside *)
+let clustered (d : Serde.doc) =
+    let key s = by_remainder (int_of_string s) in
+    let rec ok_stmt inside = function
+        | Serde.Node (v, _) -> key v = inside
+        | Serde.Link (u, v, _) ->
+            (match inside with
+             | Some _ -> key u = inside && key v = inside
+             | None -> key u = None || key v = None || key u <> key v)
+        | Serde.Group (id, _, body) ->
+            inside = None
+            && List.for_all (ok_stmt (Some (int_of_string (String.sub id 8 (String.length id - 8))))) body in
+    let ids = List.filter_map (function Serde.Group (id, _, _) -> Some id | _ -> None) d.Serde.doc_stmts in
+    List.for_all (ok_stmt None) d.Serde.doc_stmts
+    && List.length (List.sort_uniq compare ids) = List.length ids
+
 module Directed (G : Adjarc.DirectedSig with type elt = int) = struct
     module S = Serde.Make (Serde.Int) (Serde.Int) (G)
     let run = List.fold_left (fun g -> function
@@ -245,6 +326,11 @@ module Directed (G : Adjarc.DirectedSig with type elt = int) = struct
         test (name ^ ", the same graph") (fun ops ->
             let g = run ops in
             match S.of_dot (S.to_dot g) with Ok h -> contents h = contents g | Error _ -> false);
+        test (name ^ ", in clusters") (fun ops ->
+            let g = run ops in
+            match S.of_dot (S.to_dot ~clusters:by_remainder g) with
+            | Ok h -> contents h = contents g && clustered (S.to_doc ~clusters:by_remainder g)
+            | Error _ -> false);
     ]
 end
 
@@ -261,6 +347,11 @@ module Undirected (U : Graphmatrix.UndirectedSig with type elt = int) = struct
         test (name ^ ", the same graph") (fun ops ->
             let g = run ops in
             match S.of_dot (S.to_dot g) with Ok h -> contents h = contents g | Error _ -> false);
+        test (name ^ ", in clusters") (fun ops ->
+            let g = run ops in
+            match S.of_dot (S.to_dot ~clusters:by_remainder g) with
+            | Ok h -> contents h = contents g && clustered (S.to_doc ~clusters:by_remainder g)
+            | Error _ -> false);
         test (name ^ ", each edge once") (fun ops ->
             let g = run ops in
             let d = S.to_doc g in
@@ -286,6 +377,10 @@ let () =
             test_case "dot"              `Quick read_dot;
             test_case "undirected"       `Quick read_undirected;
             test_case "errors"           `Quick errors;
+            test_case "subgraphs"        `Quick read_subgraphs;
+        ]);
+        ("clusters", [
+            test_case "components"       `Quick clusters;
         ]);
         ("labels", [
             test_case "labels"           `Quick labels;

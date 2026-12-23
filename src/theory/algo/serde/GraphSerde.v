@@ -24,11 +24,15 @@
     - [Laws] and [UndirectedLaws] prove that reading what was written gives
       the same graph ([of_to_doc]), for labels that read back, and that what
       is read from any document is well formed ([of_doc_inv]).
+    - [to_doc_clustered] writes the same, with the vertices of each cluster,
+      and the edges between them, in a subgraph: [Group]. Graphviz draws a
+      box around each whose name starts with [cluster]. Reading flattens the
+      groups, and gives the same graph back ([of_to_doc_clustered]).
 
     [encode] and [decode] work on lists of vertices and of edges with their
     weights, for any labels: both kinds of graph use them. *)
 
-From Stdlib Require Import List Bool String.
+From Stdlib Require Import List Bool String Permutation.
 Import ListNotations.
 From Fungi.spec      Require Import Graph GraphCons GraphWeight GraphEquiv.
 From Fungi.model     Require Import Directed View.
@@ -41,11 +45,23 @@ From Fungi.transform Require UndirectedBuild.
 (** An attribute: a key, and its value. *)
 Definition attr : Type := string * string.
 
-(** A statement: a vertex, with its attributes, or an edge from [src] to
-    [dst], with its attributes. *)
+(** A statement: a vertex, with its attributes; an edge from [src] to [dst],
+    with its attributes; or a subgraph, with its name, its attributes and its
+    statements. *)
 Inductive stmt : Type :=
 | Node (id : string) (attrs : list attr)
-| Link (src dst : string) (attrs : list attr).
+| Link (src dst : string) (attrs : list attr)
+| Group (id : string) (attrs : list attr) (body : list stmt).
+
+(** [flat1 s]: the vertices and edges of [s], out of its subgraphs. *)
+Fixpoint flat1 (s : stmt) : list stmt :=
+  match s with
+  | Group _ _ body => flat_map flat1 body
+  | s              => [s]
+  end.
+
+(** [flatten ss]: the statements [ss], out of their subgraphs, in order. *)
+Definition flatten (ss : list stmt) : list stmt := flat_map flat1 ss.
 
 (** A document: whether the graph is directed ([OneWay], [digraph]) or not
     ([TwoWay], [graph]), its name, its attributes and its statements. *)
@@ -175,6 +191,39 @@ Fixpoint find_attr (k : string) (l : list attr) : option string :=
 Definition other_attrs (l : list attr) : list attr :=
   filter (fun a => negb (String.eqb weight_key (fst a))) l.
 
+(** *** Clusters *)
+
+(** Whether the statement [p] is in cluster [i]. *)
+Definition in_cluster (i : nat) (p : option nat * stmt) : bool :=
+  match fst p with
+  | Some j => Init.Nat.eqb i j
+  | None   => false
+  end.
+
+(** The first cluster of [ps]. *)
+Fixpoint first_cluster (ps : list (option nat * stmt)) : option nat :=
+  match ps with
+  | []                => None
+  | (Some i, _) :: _  => Some i
+  | (None, _) :: ps   => first_cluster ps
+  end.
+
+(** [gather fuel cn ca ps]: the statements of [ps], each with its cluster,
+    if any: those of each cluster [i] in a [Group] named [cn i] with the
+    attributes [ca i], in the order of their first statement, and then the
+    others. [fuel] is as long as [ps], or longer: each group takes one. *)
+Fixpoint gather {A : Type} (fuel : list A) (cn : nat -> string) (ca : nat -> list attr)
+    (ps : list (option nat * stmt)) : list stmt :=
+  match fuel with
+  | []        => map snd ps
+  | _ :: fuel =>
+      match first_cluster ps with
+      | None   => map snd ps
+      | Some i => Group (cn i) (ca i) (map snd (filter (in_cluster i) ps))
+                  :: gather fuel cn ca (filter (fun p => negb (in_cluster i p)) ps)
+      end
+  end.
+
 Section Encode.
   Context {V W : Type} (to_v : V -> string) (to_w : W -> string).
 
@@ -202,6 +251,29 @@ Section Encode.
        doc_name  := name;
        doc_attrs := ga;
        doc_stmts := map (node_stmt va) vs ++ map (link_stmt ea) es |}.
+
+  (** The cluster of an edge: that of its ends, if they are in the same. *)
+  Definition edge_cluster (cl : V -> option nat) (e : V * V * option W) : option nat :=
+    let '(u, v, _) := e in
+    match cl u, cl v with
+    | Some i, Some j => if Init.Nat.eqb i j then Some i else None
+    | _, _           => None
+    end.
+
+  (** [encode_clustered k name ga va ea cl cn ca vs es]: the document of
+      [encode k name ga va ea vs es], with the vertices [v] of each cluster
+      [i], [cl v = Some i], and the edges between two of them, in a [Group]
+      named [cn i] with the attributes [ca i]. *)
+  Definition encode_clustered (k : kind) (name : string) (ga : list attr)
+      (va : V -> list attr) (ea : V -> V -> option W -> list attr)
+      (cl : V -> option nat) (cn : nat -> string) (ca : nat -> list attr)
+      (vs : list V) (es : list (V * V * option W)) : doc :=
+    let ps := map (fun v => (cl v, node_stmt va v)) vs ++
+              map (fun e => (edge_cluster cl e, link_stmt ea e)) es in
+    {| doc_kind  := k;
+       doc_name  := name;
+       doc_attrs := ga;
+       doc_stmts := gather ps cn ca ps |}.
 End Encode.
 
 (** ** Reading *)
@@ -235,7 +307,8 @@ Section Decode.
   Definition ends (e : V * V * option W) : list V := let '(u, v, _) := e in [u; v].
 
   (** [decode both ss]: the vertices and the edges of the statements [ss]. The
-      ends of each edge are vertices too, as in DOT. *)
+      ends of each edge are vertices too, as in DOT. It skips subgraphs:
+      [flatten] them first. *)
   Fixpoint decode (both : bool) (ss : list stmt) : result (list V * list (V * V * option W)) error :=
     match ss with
     | [] => Ok ([], [])
@@ -257,6 +330,7 @@ Section Decode.
             | Ok (vs, es) => Ok (u :: v :: vs, expand both (u, v, ow) ++ es)
             end
         end
+    | Group _ _ _ :: ss => decode both ss
     end.
 End Decode.
 
@@ -289,7 +363,7 @@ Section Roundtrip.
   Proof.
     revert vs1 es1. induction ss1 as [| s ss1 IH]; intros vs1 es1 H1 H2.
     - cbn in H1. injection H1 as <- <-. exact H2.
-    - cbn in H1 |- *. destruct s as [s l | s d l].
+    - cbn in H1 |- *. destruct s as [s l | s d l | i l b].
       + destruct (read_vertex of_v s) as [v | e]; [| discriminate].
         destruct (decode of_v of_w both ss1) as [[vs es] | e] eqn:E; [| discriminate].
         injection H1 as <- <-. rewrite (IH vs es eq_refl H2). reflexivity.
@@ -297,7 +371,118 @@ Section Roundtrip.
                  (read_weight of_w l) as [ow | e'']; try discriminate.
         destruct (decode of_v of_w both ss1) as [[vs es] | e] eqn:E; [| discriminate].
         injection H1 as <- <-. rewrite (IH vs es eq_refl H2), app_assoc. reflexivity.
+      + exact (IH vs1 es1 H1 H2).
   Qed.
+
+  (** The statements of a document have no subgraphs: [flatten] leaves them. *)
+  Lemma flatten_flat ss : (forall s, In s ss -> flat1 s = [s]) -> flatten ss = ss.
+  Proof.
+    induction ss as [| s ss IH]; intro H; [reflexivity |].
+    unfold flatten. cbn. fold (flatten ss).
+    rewrite (H s (or_introl eq_refl)), IH by (intros t Ht; apply H; now right). reflexivity.
+  Qed.
+
+  Lemma flatten_encode k name ga va ea vs es :
+    flatten (doc_stmts (encode to_v to_w k name ga va ea vs es)) =
+    doc_stmts (encode to_v to_w k name ga va ea vs es).
+  Proof.
+    apply flatten_flat. intros s Hs. cbn in Hs. apply in_app_iff in Hs as [Hs | Hs];
+      apply in_map_iff in Hs as (x & <- & _); [reflexivity |].
+    destruct x as [[u v] ow]. reflexivity.
+  Qed.
+
+  (** One statement, read. *)
+  Definition decode1 (both : bool) (s : stmt) : result (list V * list (V * V * option W)) error :=
+    match s with
+    | Node s _ =>
+        match read_vertex of_v s with
+        | Err e => Err e
+        | Ok v  => Ok ([v], [])
+        end
+    | Link s d l =>
+        match read_vertex of_v s, read_vertex of_v d, read_weight of_w l with
+        | Err e, _, _ | _, Err e, _ | _, _, Err e => Err e
+        | Ok u, Ok v, Ok ow => Ok ([u; v], expand both (u, v, ow))
+        end
+    | Group _ _ _ => Ok ([], [])
+    end.
+
+  Lemma decode_cons both s ss :
+    decode of_v of_w both (s :: ss) =
+    match decode1 both s with
+    | Err e => Err e
+    | Ok (vs1, es1) =>
+        match decode of_v of_w both ss with
+        | Err e => Err e
+        | Ok (vs2, es2) => Ok (vs1 ++ vs2, es1 ++ es2)
+        end
+    end.
+  Proof.
+    destruct s as [s l | s d l | i l b]; cbn.
+    - destruct (read_vertex of_v s); [| reflexivity].
+      destruct (decode of_v of_w both ss) as [[vs es] | e]; reflexivity.
+    - destruct (read_vertex of_v s), (read_vertex of_v d), (read_weight of_w l); try reflexivity.
+      all: destruct (decode of_v of_w both ss) as [[vs es] | e]; reflexivity.
+    - destruct (decode of_v of_w both ss) as [[vs es] | e]; reflexivity.
+  Qed.
+
+  (** Statements in another order are read as the same vertices and edges, in
+      another order. *)
+  Lemma decode_perm both ss ss' : Permutation ss ss' -> forall vs es,
+    decode of_v of_w both ss = Ok (vs, es) ->
+    exists vs' es', decode of_v of_w both ss' = Ok (vs', es') /\
+                    Permutation vs vs' /\ Permutation es es'.
+  Proof.
+    induction 1 as [| x l l' Hp IH | x y l | l l' l'' H1 IH1 H2 IH2]; intros vs es Hd.
+    - exists vs, es. auto.
+    - rewrite decode_cons in Hd |- *.
+      destruct (decode1 both x) as [[v1 e1] | e]; [| discriminate].
+      destruct (decode of_v of_w both l) as [[v2 e2] | e] eqn:E; [| discriminate].
+      injection Hd as <- <-. destruct (IH v2 e2 eq_refl) as (v3 & e3 & -> & Pv & Pe).
+      exists (v1 ++ v3), (e1 ++ e3). split; [reflexivity |].
+      split; apply Permutation_app_head; assumption.
+    - rewrite !decode_cons in Hd. rewrite !decode_cons.
+      destruct (decode1 both y) as [[vy ey] | e]; [| discriminate].
+      destruct (decode1 both x) as [[vx ex] | e]; [| discriminate].
+      destruct (decode of_v of_w both l) as [[vl el] | e]; [| discriminate].
+      injection Hd as <- <-. eexists _, _. split; [reflexivity |].
+      split; apply Permutation_app_swap_app.
+    - destruct (IH1 vs es Hd) as (v1 & e1 & Hd1 & P1 & Q1).
+      destruct (IH2 v1 e1 Hd1) as (v2 & e2 & Hd2 & P2 & Q2).
+      exists v2, e2. split; [exact Hd2 |]. split; eapply Permutation_trans; eassumption.
+  Qed.
+
+  Lemma filter_perm {A : Type} (f : A -> bool) l :
+    Permutation l (filter f l ++ filter (fun x => negb (f x)) l).
+  Proof.
+    induction l as [| x l IH]; [constructor |]. cbn.
+    destruct (f x); cbn.
+    - constructor. exact IH.
+    - apply Permutation_cons_app. exact IH.
+  Qed.
+
+  (** Gathering the statements into clusters only moves them. *)
+  Lemma gather_perm {A : Type} (fuel : list A) cn ca ps :
+    (forall p, In p ps -> flat1 (snd p) = [snd p]) ->
+    Permutation (flatten (gather fuel cn ca ps)) (map snd ps).
+  Proof.
+    revert ps. induction fuel as [| a fuel IH]; intros ps Hps; cbn.
+    - rewrite flatten_flat; [reflexivity |].
+      intros s Hs. apply in_map_iff in Hs as (p & <- & Hp). exact (Hps p Hp).
+    - destruct (first_cluster ps) as [i |].
+      + unfold flatten. cbn. fold (flatten (map snd (filter (in_cluster i) ps))).
+        fold (flatten (gather fuel cn ca (filter (fun p => negb (in_cluster i p)) ps))).
+        rewrite flatten_flat.
+        2: { intros s Hs. apply in_map_iff in Hs as (p & <- & Hp).
+             apply filter_In in Hp as [Hp _]. exact (Hps p Hp). }
+        eapply Permutation_trans.
+        * apply Permutation_app_head, IH.
+          intros p Hp. apply filter_In in Hp as [Hp _]. exact (Hps p Hp).
+        * rewrite <- map_app. apply Permutation_map, Permutation_sym, filter_perm.
+      + rewrite flatten_flat; [reflexivity |].
+        intros s Hs. apply in_map_iff in Hs as (p & <- & Hp). exact (Hps p Hp).
+  Qed.
+
 
   (** Reading the document of [vs] and [es] gives [vs], and the ends of the
       edges, and the edges, each both ways if [both]. *)
@@ -311,6 +496,27 @@ Section Roundtrip.
       unfold read_vertex. rewrite Hv, IH. reflexivity.
     - induction es as [| [[u v] ow] es IH]; [reflexivity |]. cbn.
       unfold read_vertex. rewrite !Hv, read_weight_attrs, IH. reflexivity.
+  Qed.
+
+  (** Reading the clustered document of [vs] and [es] gives the same as the
+      plain one, in another order. *)
+  Theorem decode_encode_clustered both k name ga va ea cl cn ca vs es :
+    exists vs' es',
+      decode of_v of_w both (flatten (doc_stmts (encode_clustered to_v to_w k name ga va ea cl cn ca vs es)))
+        = Ok (vs', es') /\
+      Permutation (vs ++ flat_map ends es) vs' /\ Permutation (flat_map (expand both) es) es'.
+  Proof.
+    cbn [doc_stmts encode_clustered].
+    set (ps := map (fun v => (cl v, node_stmt to_v va v)) vs ++
+               map (fun e => (edge_cluster cl e, link_stmt to_v to_w ea e)) es).
+    assert (Hs : map snd ps = doc_stmts (encode to_v to_w k name ga va ea vs es)).
+    { subst ps. cbn. rewrite map_app, !map_map. reflexivity. }
+    apply (decode_perm both (doc_stmts (encode to_v to_w k name ga va ea vs es))).
+    - rewrite <- Hs. apply Permutation_sym, gather_perm.
+      intros p Hp. subst ps. apply in_app_iff in Hp as [Hp | Hp];
+        apply in_map_iff in Hp as (x & <- & _); [reflexivity |].
+      destruct x as [[u v] ow]. reflexivity.
+    - apply decode_encode.
   Qed.
 
   Lemma in_expand_false (e : V * V * option W) es : In e (flat_map (expand false) es) <-> In e es.
@@ -351,12 +557,24 @@ Module Make (VL : LabelSig) (WL : LabelSig) (G : DirectedSig with Definition elt
       (ea : G.elt -> G.elt -> option WL.t -> list attr) (g : G.graph WL.t) : doc :=
     encode VL.to_label WL.to_label OneWay name ga va ea (G.vertices_of g) (entries g).
 
+  (** [to_doc_clustered name ga va ea cl cn ca g]: [to_doc name ga va ea g],
+      with the vertices [v] of each cluster [i], [cl v = Some i], and the
+      edges between two of them, in a [Group] named [cn i] with the
+      attributes [ca i]. The groups come in the order of their first vertex,
+      and then the vertices in none and the other edges. *)
+  Definition to_doc_clustered (name : string) (ga : list attr) (va : G.elt -> list attr)
+      (ea : G.elt -> G.elt -> option WL.t -> list attr)
+      (cl : G.elt -> option nat) (cn : nat -> string) (ca : nat -> list attr)
+      (g : G.graph WL.t) : doc :=
+    encode_clustered VL.to_label WL.to_label OneWay name ga va ea cl cn ca (G.vertices_of g) (entries g).
+
   (** [of_doc d]: the graph of [d], or why it can't be read. An undirected
-      document ([TwoWay]) gives each edge both ways. *)
+      document ([TwoWay]) gives each edge both ways. The statements in
+      subgraphs count as if they were outside. *)
   Definition of_doc (d : doc) : result (G.graph WL.t) error :=
     Eval cbv beta iota delta [build copy_entry copy_vertices gc_empty gc_vertex gc_edge gc_weight] in
     let both := match doc_kind d with OneWay => false | TwoWay => true end in
-    match decode VL.of_label WL.of_label both (doc_stmts d) with
+    match decode VL.of_label WL.of_label both (flatten (doc_stmts d)) with
     | Err e       => Err e
     | Ok (vs, es) => Ok (build vs es)
     end.
@@ -383,7 +601,7 @@ Module Laws (VL : LawfulLabelSig) (WL : LawfulLabelSig) (G : DirectedSig with De
 
     Lemma of_doc_build d vs es :
       decode VL.of_label WL.of_label
-        (match doc_kind d with OneWay => false | TwoWay => true end) (doc_stmts d) = Ok (vs, es) ->
+        (match doc_kind d with OneWay => false | TwoWay => true end) (flatten (doc_stmts d)) = Ok (vs, es) ->
       of_doc d = Ok (build vs es : G.graph WL.t).
     Proof. intro H. unfold of_doc. rewrite H. reflexivity. Qed.
 
@@ -401,6 +619,30 @@ Module Laws (VL : LawfulLabelSig) (WL : LawfulLabelSig) (G : DirectedSig with De
       apply He, Hv, wf_gc_empty.
     Qed.
 
+    (* a document that reads as the vertices and edges of [g], in any order *)
+    Lemma of_doc_perm d g vs es : G.inv g -> doc_kind d = OneWay ->
+      decode VL.of_label WL.of_label false (flatten (doc_stmts d)) = Ok (vs, es) ->
+      Permutation (G.vertices_of g ++ flat_map ends (entries g)) vs ->
+      Permutation (flat_map (expand false) (entries g)) es ->
+      exists g', of_doc d = Ok g' /\ G.inv g' /\ wequiv g g'.
+    Proof.
+      intros Hg Hk Hd Pv Pe.
+      assert (Iv : forall x, In x vs <-> In x (G.vertices_of g ++ flat_map ends (entries g)))
+        by (intro x; split; apply Permutation_in; [apply Permutation_sym |]; assumption).
+      assert (Ie : forall e, In e es <-> In e (flat_map (expand false) (entries g)))
+        by (intro e; split; apply Permutation_in; [apply Permutation_sym |]; assumption).
+      eexists. split.
+      - apply of_doc_build. rewrite Hk. exact Hd.
+      - apply (build_spec (G2 := G.graph WL.t) g).
+        + exact Hg.
+        + intro x. rewrite Iv, in_app_iff, (in_ends x (entries g)). split.
+          * intros [Hx | (u & v & ow & Hin & [-> | ->])]; [exact Hx | |];
+              apply (in_entries g u v ow Hg) in Hin as [He _];
+              [exact (edge_vertex_l g u v He) | exact (edge_vertex_r g u v Hg He)].
+          * intro Hx. left. exact Hx.
+        + intros u v ow. rewrite Ie, in_expand_false. apply in_entries, Hg.
+    Qed.
+
     (** Reading the document of [g] gives [g] back, whatever the attributes.
 <<
         g  ------- to_doc ------->  .
@@ -413,17 +655,22 @@ Module Laws (VL : LawfulLabelSig) (WL : LawfulLabelSig) (G : DirectedSig with De
     Theorem of_to_doc name ga va ea g :
       G.inv g -> exists g', of_doc (to_doc name ga va ea g) = Ok g' /\ G.inv g' /\ wequiv g g'.
     Proof.
-      intro Hg. eexists. split.
-      - apply of_doc_build. unfold to_doc.
-        apply (decode_encode _ _ _ _ VL.of_to_label WL.of_to_label).
-      - apply (build_spec (G2 := G.graph WL.t) g).
-        + exact Hg.
-        + intro x. rewrite in_app_iff, (in_ends x (entries g)). split.
-          * intros [Hx | (u & v & ow & Hin & [-> | ->])]; [exact Hx | |];
-              apply (in_entries g u v ow Hg) in Hin as [He _];
-              [exact (edge_vertex_l g u v He) | exact (edge_vertex_r g u v Hg He)].
-          * intro Hx. left. exact Hx.
-        + intros u v ow. rewrite in_expand_false. apply in_entries, Hg.
+      intro Hg. apply (of_doc_perm (to_doc name ga va ea g) g
+        (G.vertices_of g ++ flat_map ends (entries g)) (flat_map (expand false) (entries g)) Hg eq_refl);
+        [| reflexivity | reflexivity].
+      unfold to_doc. rewrite flatten_encode.
+      apply (decode_encode _ _ _ _ VL.of_to_label WL.of_to_label).
+    Qed.
+
+    (** The same with clusters: they are only for display. *)
+    Theorem of_to_doc_clustered name ga va ea cl cn ca g :
+      G.inv g -> exists g', of_doc (to_doc_clustered name ga va ea cl cn ca g) = Ok g' /\
+                            G.inv g' /\ wequiv g g'.
+    Proof.
+      intro Hg. unfold to_doc_clustered.
+      destruct (decode_encode_clustered _ _ _ _ VL.of_to_label WL.of_to_label false OneWay
+                  name ga va ea cl cn ca (G.vertices_of g) (entries g)) as (vs & es & Hd & Pv & Pe).
+      exact (of_doc_perm (to_doc_clustered name ga va ea cl cn ca g) g vs es Hg eq_refl Hd Pv Pe).
     Qed.
   End Laws.
 End Laws.
@@ -449,11 +696,20 @@ Module MakeUndirected (VL : LabelSig) (WL : LabelSig)
       (ea : U.elt -> U.elt -> option WL.t -> list attr) (g : U.graph WL.t) : doc :=
     encode VL.to_label WL.to_label TwoWay name ga va ea (U.vertices_of g) (entries g).
 
+  (** [to_doc_clustered name ga va ea cl cn ca g]: the document of [g] with
+      clusters, as in [Make]. *)
+  Definition to_doc_clustered (name : string) (ga : list attr) (va : U.elt -> list attr)
+      (ea : U.elt -> U.elt -> option WL.t -> list attr)
+      (cl : U.elt -> option nat) (cn : nat -> string) (ca : nat -> list attr)
+      (g : U.graph WL.t) : doc :=
+    encode_clustered VL.to_label WL.to_label TwoWay name ga va ea cl cn ca (U.vertices_of g) (entries g).
+
   (** [of_doc d]: the graph of [d], or why it can't be read. In a directed
-      document ([OneWay]), [u -> v] and [v -> u] are the same edge. *)
+      document ([OneWay]), [u -> v] and [v -> u] are the same edge. The
+      statements in subgraphs count as if they were outside. *)
   Definition of_doc (d : doc) : result (U.graph WL.t) error :=
     Eval cbv beta iota delta [build copy_entry copy_vertices gc_empty gc_vertex gc_edge gc_weight] in
-    match decode VL.of_label WL.of_label false (doc_stmts d) with
+    match decode VL.of_label WL.of_label false (flatten (doc_stmts d)) with
     | Err e       => Err e
     | Ok (vs, es) => Ok (build vs es)
     end.
@@ -477,31 +733,58 @@ Module UndirectedLaws (VL : LawfulLabelSig) (WL : LawfulLabelSig)
       - intros [Hin <-]. exists (u, v). auto.
     Qed.
 
-    (** Reading the document of [g] gives [g] back, whatever the attributes. *)
-    Theorem of_to_doc name ga va ea g :
-      exists g', of_doc (to_doc name ga va ea g) = Ok g' /\ wequiv g g'.
+    (* a document that reads as the vertices and edges of [g], in any order *)
+    Lemma of_doc_perm d g vs es :
+      decode VL.of_label WL.of_label false (flatten (doc_stmts d)) = Ok (vs, es) ->
+      Permutation (U.vertices_of g ++ flat_map ends (entries g)) vs ->
+      Permutation (flat_map (expand false) (entries g)) es ->
+      exists g', of_doc d = Ok g' /\ wequiv g g'.
     Proof.
+      intros Hd Pv Pe.
+      assert (Iv : forall x, In x vs <-> In x (U.vertices_of g ++ flat_map ends (entries g)))
+        by (intro x; split; apply Permutation_in; [apply Permutation_sym |]; assumption).
+      assert (Ie : forall e, In e es <-> In e (flat_map (expand false) (entries g)))
+        by (intro e; split; apply Permutation_in; [apply Permutation_sym |]; assumption).
       eexists. split.
-      - unfold of_doc, to_doc.
-        rewrite (decode_encode _ _ _ _ VL.of_to_label WL.of_to_label). reflexivity.
-      - change (wequiv g (build (U.vertices_of g ++ flat_map ends (entries g))
-                               (flat_map (expand false) (entries g)) : U.graph WL.t)).
+      - unfold of_doc. rewrite Hd. reflexivity.
+      - change (wequiv g (build vs es : U.graph WL.t)).
         apply build_spec.
-        + intro x. rewrite in_app_iff, (in_ends x (entries g)). split.
+        + intro x. rewrite Iv, in_app_iff, (in_ends x (entries g)). split.
           * intros [Hx | (u & v & ow & Hin & Hx)]; [exact Hx |].
             apply in_entries in Hin as [Hin _].
             assert (He : U.has_edge g u v = true) by (apply U.edges_of_spec; auto).
             apply U.has_edge_vertex in He as [Hu Hv]. apply vertex_iff.
             destruct Hx as [-> | ->]; assumption.
           * intro Hx. left. exact Hx.
-        + intros u v ow. rewrite in_expand_false, in_entries. intros [Hin <-].
+        + intros u v ow. rewrite Ie, in_expand_false, in_entries. intros [Hin <-].
           split; [apply edge_iff, U.edges_of_spec; auto | reflexivity].
         + intros u v He. apply edge_iff, U.edges_of_spec in He as [Hin | Hin].
-          * exists (U.weight_of g u v). left. rewrite in_expand_false. apply in_entries. auto.
-          * exists (U.weight_of g v u). right. rewrite in_expand_false. apply in_entries. auto.
+          * exists (U.weight_of g u v). left. rewrite Ie, in_expand_false. apply in_entries. auto.
+          * exists (U.weight_of g v u). right. rewrite Ie, in_expand_false. apply in_entries. auto.
         + intros u v He. split.
           * apply edge_iff. rewrite U.has_edge_sym. apply edge_iff, He.
           * cbn. apply U.weight_of_sym.
+    Qed.
+
+    (** Reading the document of [g] gives [g] back, whatever the attributes. *)
+    Theorem of_to_doc name ga va ea g :
+      exists g', of_doc (to_doc name ga va ea g) = Ok g' /\ wequiv g g'.
+    Proof.
+      apply (of_doc_perm (to_doc name ga va ea g) g
+        (U.vertices_of g ++ flat_map ends (entries g)) (flat_map (expand false) (entries g)));
+        [| reflexivity | reflexivity].
+      unfold to_doc. rewrite flatten_encode.
+      apply (decode_encode _ _ _ _ VL.of_to_label WL.of_to_label).
+    Qed.
+
+    (** The same with clusters: they are only for display. *)
+    Theorem of_to_doc_clustered name ga va ea cl cn ca g :
+      exists g', of_doc (to_doc_clustered name ga va ea cl cn ca g) = Ok g' /\ wequiv g g'.
+    Proof.
+      unfold to_doc_clustered.
+      destruct (decode_encode_clustered _ _ _ _ VL.of_to_label WL.of_to_label false TwoWay
+                  name ga va ea cl cn ca (U.vertices_of g) (entries g)) as (vs & es & Hd & Pv & Pe).
+      exact (of_doc_perm _ g vs es Hd Pv Pe).
     Qed.
   End Laws.
 End UndirectedLaws.

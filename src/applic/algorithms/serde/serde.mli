@@ -57,6 +57,28 @@
     Reading ignores them. An edge attribute [label] is dropped: that is the
     weight.
 
+    {1:clusters Clusters}
+
+    [clusters] puts vertices in clusters: [clusters v = Some i] puts [v] in
+    cluster [i], and [None] in none. Each cluster is written as a subgraph,
+    with its vertices and the edges between two of them, named
+    [cluster_name i], [cluster_i] by default, with the attributes
+    [cluster_attrs i]. Graphviz draws a box around each subgraph whose name
+    starts with [cluster]. The strongly connected components of {!Scc} make
+    clusters:
+
+    {[
+      module C = Scc.Make (Net)
+
+      let t = C.tarjan g
+      let s = IO.to_dot g ~clusters:(C.component t)
+            ~cluster_attrs:(fun i -> [ ("label", Printf.sprintf "component %d" i) ])
+    ]}
+
+    The clusters come first, in the order of their first vertex, and then
+    the vertices in none and the edges between clusters. Reading takes the
+    vertices and edges out of the subgraphs: clusters are for display only.
+
     {1 Formats}
 
     A format is a {!FORMAT}: [write] prints a document, and [read] parses one.
@@ -73,8 +95,9 @@
     where it is proved, for labels that read back what they write
     ([of_label (to_label x) = Some x]), that reading the document of a graph
     gives the same graph: the same vertices, edges and weights. The vertices
-    and the edges may come back in another order. It is also proved that any
-    document that reads gives a well-formed graph.
+    and the edges may come back in another order. The same is proved with
+    clusters. It is also proved that any document that reads gives a
+    well-formed graph.
 
     The text is not proved: {!Dot} is tested, with random documents, to read
     back what it writes. [Float] reads back exactly, but for [nan], which is
@@ -123,10 +146,12 @@ end) : LABEL with type t = T.t
 type attr = string * string
 
 (** A statement: a vertex, or an edge from the first ID to the second, each
-    with its attributes. *)
+    with its attributes; or a subgraph, with its name, its attributes and its
+    statements. *)
 type stmt = Graphserde.stmt =
     | Node of string * attr list
     | Link of string * string * attr list
+    | Group of string * attr list * stmt list
 
 (** A document: directed or not, its name, its attributes and its
     statements. *)
@@ -169,14 +194,18 @@ module type S = sig
     (** [to_doc g]: the document of [g]: each vertex, then each edge with its
         weight. [name] (empty by default) names the graph, [attrs] are its
         attributes, and [vertex_attrs] and [edge_attrs] give each vertex and
-        edge its own. *)
+        edge its own. [clusters], [cluster_name] and [cluster_attrs] put
+        vertices in subgraphs: see {!section-clusters}. *)
     val to_doc :
         ?name:string -> ?attrs:attr list ->
         ?vertex_attrs:(vertex -> attr list) ->
         ?edge_attrs:(vertex -> vertex -> weight option -> attr list) ->
+        ?clusters:(vertex -> int option) -> ?cluster_name:(int -> string) ->
+        ?cluster_attrs:(int -> attr list) ->
         graph -> doc
 
-    (** [of_doc d]: the graph of [d]. The ends of an edge are vertices too. *)
+    (** [of_doc d]: the graph of [d]. The ends of an edge are vertices too,
+        and the statements in subgraphs count as if they were outside. *)
     val of_doc : doc -> (graph, error) result
 
     (** [write (module F) g]: [g] in the format [F], with the attributes of
@@ -186,6 +215,8 @@ module type S = sig
         ?name:string -> ?attrs:attr list ->
         ?vertex_attrs:(vertex -> attr list) ->
         ?edge_attrs:(vertex -> vertex -> weight option -> attr list) ->
+        ?clusters:(vertex -> int option) -> ?cluster_name:(int -> string) ->
+        ?cluster_attrs:(int -> attr list) ->
         graph -> string
 
     (** [read (module F) s]: the graph in [s], in the format [F]. *)
@@ -196,6 +227,8 @@ module type S = sig
         ?name:string -> ?attrs:attr list ->
         ?vertex_attrs:(vertex -> attr list) ->
         ?edge_attrs:(vertex -> vertex -> weight option -> attr list) ->
+        ?clusters:(vertex -> int option) -> ?cluster_name:(int -> string) ->
+        ?cluster_attrs:(int -> attr list) ->
         graph -> string
 
     (** [of_dot s]: [read (module Dot) s]. *)

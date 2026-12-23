@@ -114,6 +114,29 @@ keep a set of the edges taken, it is about a fifth faster.
 dune exec bench/bench.exe -- -only euler/
 ```
 
+The `scc/` workloads find the strongly connected components: `verified`,
+`Scc.Make (Adj)`, by Tarjan's algorithm and Kosaraju's, and `legacy`,
+`Graph.Scc.tarjan` and `kosaraju`. The graph has n vertices and 4n random
+edges, which make one large component, or, for `sparse`, n random edges,
+which make many small ones and one large one. On one run (`-quota 1s`):
+
+| workload | Tarjan, verified | Kosaraju, verified | Tarjan, legacy | Kosaraju, legacy |
+|---|---|---|---|---|
+| 1000 vertices, 4n edges | 0.78 ms | 1.7 ms | 2.6 ms | 1.2 ms |
+| 10000 vertices, 4n edges | 15 ms | 31 ms | 43 ms | 21 ms |
+| 1000 vertices, n edges | 0.51 ms | 0.82 ms | 0.63 ms | 0.74 ms |
+| 10000 vertices, n edges | 9.6 ms | 15 ms | 9.8 ms | 13 ms |
+
+The verified Kosaraju takes about twice the time of the verified Tarjan: it
+searches the graph twice, and builds the reverse graph in between. The
+legacy Tarjan looked each vertex up with a scan of all those found, which
+took 9.5 s on the dense graph of 10000 vertices; it now uses the order of
+the set (see the CHANGELOG).
+
+```sh
+dune exec bench/bench.exe -- -only scc/
+```
+
 The `span/` workloads find minimum spanning trees two ways: `verified`,
 `Span.Make (Uadj) (Int)` (over `Disjoint` and `Fibheap`, returning the
 edges), and `legacy`, `Graph.Span` (over `Unionfind`, `List.fast_sort` and
