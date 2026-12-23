@@ -7,7 +7,7 @@
 ; writing them out and reading them back (serde_tests), their minimum
 ; spanning trees (span_tests), sorting them topologically (toposort_tests),
 ; their maximal cliques (clique_tests), their Eulerian trails (euler_tests), their strongly connected components
-; (scc_tests),
+; (scc_tests), their matchings, with Hall's theorem, and stable ones (matching_tests),
 ; and their shortest paths from a vertex (shortest_tests)
 
 (test
@@ -108,3 +108,8 @@
  (name scc_tests)
  (libraries fungi fixtures alcotest qcheck-core qcheck-alcotest)
  (modules scc_tests))
+
+(test
+ (name matching_tests)
+ (libraries fungi fixtures alcotest qcheck-core qcheck-alcotest)
+ (modules matching_tests))

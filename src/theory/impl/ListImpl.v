@@ -41,6 +41,12 @@
     [NatTarjan] and [NatKosaraju] find the strongly connected components of
     any graph, and [NatComponents] those of the adjacency-set graph, with
     their numbers and the edges between them (algo/scc).
+    [NatAugment] finds a matching that saturates a list of vertices, or a
+    part of it that breaks Hall's condition, in any graph, and [NatHall]
+    and [NatUndirectedHall] in the adjacency-set graphs, directed and
+    undirected; [NatGaleShapley] finds a stable matching from any
+    preferences, and [NatStable] and [NatUndirectedStable] from the weights
+    of those graphs, with [NatScore], [nat] in its order (algo/matching).
     [NatBfs] and [NatDfs] traverse the adjacency-set graph, breadth-first and
     depth-first (algo/traverse/Traversal.v), and [NatBfsSearch] and
     [NatDfsSearch] traverse any graph.
@@ -100,6 +106,8 @@ From Fungi.algo.toposort Require TopoSort.
 From Fungi.algo.clique Require Clique.
 From Fungi.algo.euler Require Euler.
 From Fungi.algo.scc Require Kosaraju Tarjan Scc.
+From Fungi.algo.matching Require Augment GaleShapley Matching.
+From Stdlib Require Orders.
 From Fungi.algo.traverse Require Frontier Traversal.
 From Fungi.algo.laplacian Require GraphLaplacian.
 From Fungi.algo.serde Require GraphSerde.
@@ -657,6 +665,27 @@ Module NatEdgeHeap := support.FibHeap.Laws NatEdge.
 Module NatKruskal           := Kruskal.KruskalLaws NatWeight NatEq NatUnionFind NatEdge NatEdgeHeap NatView.
 Module NatUndirectedKruskal := Kruskal.KruskalLaws NatWeight NatEq NatUnionFind NatEdge NatEdgeHeap NatUndirectedView.
 Module NatPrim              := Prim.PrimLaws NatWeight NatEq NatSet NatEdge NatEdgeHeap NatUndirectedView.
+
+(** Matchings: Hall's theorem through augmenting paths, in any graph and in
+    the adjacency-set graphs, directed and undirected; and stable matchings,
+    with [nat] weights in their order, the heavier the better liked. *)
+Module NatAugment     := Augment.AugmentLaws NatSet NatMap.
+Module NatGaleShapley := GaleShapley.GaleShapleyLaws NatSet NatMap.
+Module NatHall           := Matching.HallLaws NatSet NatMap NatView.
+Module NatUndirectedHall := Matching.HallLaws NatSet NatMap NatUndirectedView.
+
+Module NatScore <: Orders.TotalTransitiveLeBool'.
+  Definition t := nat.
+  Definition leb := Nat.leb.
+  Infix "<=?" := leb (at level 70, no associativity).
+  Lemma leb_total : forall x y, (x <=? y) = true \/ (y <=? x) = true.
+  Proof. intros x y. unfold leb. rewrite !Nat.leb_le. lia. Qed.
+  Lemma leb_trans : forall x y z, leb x y = true -> leb y z = true -> leb x z = true.
+  Proof. intros x y z. unfold leb. rewrite !Nat.leb_le. lia. Qed.
+End NatScore.
+
+Module NatStable           := Matching.StableLaws NatScore NatSet NatMap NatView.
+Module NatUndirectedStable := Matching.StableLaws NatScore NatSet NatMap NatUndirectedView.
 
 (** Integers, as weights that may be below zero: for the shortest paths. *)
 Module ZWeight <: Walks.LawfulPathWeightSig with Definition t := BinInt.Z.

@@ -137,6 +137,35 @@ the set (see the CHANGELOG).
 dune exec bench/bench.exe -- -only scc/
 ```
 
+The `matching/` workloads find matchings. `hall-verified` is
+`Matching.Bipartite (Adj)`, `saturate` on n left and n right vertices, each
+left one joined to a right one of its own and three more at random: a
+perfect matching, by augmenting paths. The legacy `Graph.Matching.hall` tries
+every subset, so it is not measured. `stable` is `Matching.Stable (Adj) (Int)`
+and the legacy `Graph.Matching.Compute.galeshapely`, with n proposers and n
+acceptors, each rating all of the other side, or, for `sparse`, ten of them
+at random, all weights different. On one run (`-quota 1s`):
+
+| workload | verified | legacy |
+|---|---|---|
+| hall, 1000 + 1000 vertices | 9.5 ms | - |
+| hall, 10000 + 10000 vertices | 590 ms | - |
+| stable, 100 + 100, all rated | 1.9 ms | 2.2 ms |
+| stable, 300 + 300, all rated | 22 ms | 24 ms |
+| stable, 1000 + 1000, 10 rated | 4.1 ms | 4.0 ms |
+| stable, 10000 + 10000, 10 rated | 55 ms | 50 ms |
+
+The search for an augmenting path takes a free successor when it sees one,
+which took the time of the 10000 down from 4.5 s; still, the paths grow
+long as the free vertices get few, so the time grows faster than the size.
+The legacy Gale-Shapley used to look at every acceptor for each proposer,
+which took 1.7 s on the sparse 10000; it now looks at its edges (see the
+CHANGELOG).
+
+```sh
+dune exec bench/bench.exe -- -only matching/
+```
+
 The `span/` workloads find minimum spanning trees two ways: `verified`,
 `Span.Make (Uadj) (Int)` (over `Disjoint` and `Fibheap`, returning the
 edges), and `legacy`, `Graph.Span` (over `Unionfind`, `List.fast_sort` and

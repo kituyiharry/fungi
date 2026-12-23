@@ -413,6 +413,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `examples/scc/modules.ml` finds the components of the calls between the
   modules of a program, and the `scc/` benchmarks compare the verified code
   with the legacy.
+- **`Matching`: Hall's theorem and stable matchings, verified**
+  (`src/theory/algo/matching/`, `src/applic/algorithms/matching/`).
+  `Bipartite.v` defines a matching of a graph (pairs along edges, no vertex
+  twice on either side), one that saturates a list of vertices, Hall's
+  condition on the list, and a `deficient` part of it, and proves that a
+  matching gives Hall's condition (`matching_hall`). `Augment.v` finds the
+  matching by augmenting paths, one depth-first search from each vertex of
+  the list, which takes a free successor first: `saturate` gives the matching
+  (`saturate_matching`), or, when a search finds no path, the vertices it
+  reached on the left, whose successors are all among the ones it saw, one
+  fewer (`saturate_deficient`). That proves Hall's theorem
+  (`hall_theorem`): a matching saturates the list exactly when Hall's
+  condition holds; and `hall` decides it (`hall_spec`). `GaleShapley.v`
+  proves the Gale-Shapley algorithm, over any preferences: the proposers'
+  lists, in an order, and the acceptors' strict preference, transitive and
+  asymmetric. Its result is stable (`gale_shapley_stable`): an acceptor only
+  trades up, and a proposer goes down its list, so no pair would both rather
+  be together (`inv_reject`). With no ties, each proposer gets the best
+  partner it has in any stable matching (`gale_shapley_optimal`): no one is
+  turned down by a partner it has in a stable matching. `Matching.v` runs
+  both over a view: `Hall` (`saturate`, `hall`), and `Stable`, which reads
+  the preferences from the weights of the edges, in a total order, the
+  heaviest liked best (`stable_spec`, `stable_optimal`), sorting each
+  proposer's edges with the standard library's merge sort. From OCaml,
+  `Matching.Bipartite (G)` gives `saturate`, a result with the matching or
+  the `deficiency`, and `hall`; `Matching.Stable (G) (W)` gives
+  `stable g ~proposers ~acceptors`. Extracted to `marriage.ml`. `ListImpl.v`
+  instantiates them (`NatAugment`, `NatGaleShapley`, `NatHall`,
+  `NatUndirectedHall`, `NatStable`, `NatUndirectedStable`, with
+  `NatScore`), and `Examples.v` runs them on workers and jobs, and on two
+  proposers and two acceptors. `test/graph/matching_tests.ml` checks, on
+  random graphs, directed and undirected, the matching, or why there is
+  none, against Hall's condition over every subset and every assignment, and
+  the stable matching against every matching: stable, with and without
+  ties, and the best for the proposers; it checks the legacy
+  `Graph.Matching` too, which found the bugs below (see Fixed).
+  `examples/matching/mentors.ml` matches students with mentors, both ways,
+  and the `matching/` benchmarks compare the verified code with the legacy.
 - **Clusters in `Serde`.** A document's statements can be subgraphs:
   `Group (name, attrs, stmts)`. `to_doc`, `to_dot` and `write` take
   `~clusters:(vertex -> int option)`, with `~cluster_name` (`cluster_%d` by
@@ -656,6 +694,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`Graph.Matching.Compute.galeshapely` (legacy) takes any preferences.**
+  It needed every proposer and acceptor to rate all of the other side, and
+  as many of each: otherwise it raised `Not_found`, for a missing weight, or
+  `Empty`, when a proposer had asked every acceptor, or paired a proposer
+  with a free acceptor that did not rate it. A proposer now asks only the
+  acceptors it rates, an acceptor takes only proposers it rates, and a
+  proposer that has asked them all stays single. A proposer that an acceptor
+  let go asked again from the top of its list; it now goes on from where it
+  was. It looked at every acceptor for each proposer, so took 1.7 s on 10000
+  proposers that rate ten acceptors each; it now looks at its edges, and
+  takes 50 ms. It no longer sets the global `Heap.churn_threshold`. Found by
+  `test/graph/matching_tests.ml`, which checks it against the verified code.
 - **`Graph.Scc.kosaraju` (legacy) finds the strongly connected
   components.** Its first search lost the vertices it had put on its stack
   when it came back from a vertex, and its second took the vertices that

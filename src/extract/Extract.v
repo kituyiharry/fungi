@@ -13,7 +13,8 @@
       for [Fungi.Graphserde], span/dune for [Fungi.Spanning], clique/dune
       for [Fungi.Bronkerbosch], euler/dune for [Fungi.Hierholzer], scc/dune for
       [Fungi.Components], shortest/dune
-      for [Fungi.Singlesource] and [Fungi.Allpairs];
+      for [Fungi.Singlesource] and [Fungi.Allpairs], matching/dune for
+      [Fungi.Marriage];
     - src/applic/support/dune has the one for the supporting data structures:
       [Fungi.Fibheap].
 
@@ -88,6 +89,14 @@
       vertices, by Floyd-Warshall and Johnson's algorithm, as a functor over
       the same, with weights that can be subtracted too ([PathGroupSig]).
       [Shortest.All] applies it as [Shortest] does [singlesource.ml].
+    - [Matching.Hall] and [Matching.Stable] -> [marriage.ml]: matchings, as
+      functors over a set of vertices, a map from them and the view of a
+      graph: one that saturates a list of vertices, by augmenting paths, or
+      the part of it that breaks Hall's condition; and a stable matching, by
+      the Gale-Shapley algorithm, over a view with weights in an order
+      ([Orders.TotalLeBool'] of the standard library: [t] and [leb]; the
+      proofs also need it transitive). [Matching] (algorithms/matching/matching.ml) applies them to
+      OCaml's sets and maps.
     - [GraphSerde.Make] and [GraphSerde.MakeUndirected] -> [graphserde.ml]:
       a graph as the statements of a DOT file and back, as functors over the
       labels of the vertices and of the weights ([LabelSig]) and a directed
@@ -134,6 +143,7 @@ From Fungi.algo.toposort Require TopoSort.
 From Fungi.algo.clique Require Clique.
 From Fungi.algo.euler Require Euler.
 From Fungi.algo.scc Require Scc.
+From Fungi.algo.matching Require Matching.
 From Fungi.algo.traverse Require Frontier Traversal.
 From Fungi.algo.laplacian Require GraphLaplacian.
 From Fungi.algo.serde Require GraphSerde.
@@ -212,6 +222,8 @@ Extract Inductive sum => "Either.t" [ "Either.Left" "Either.Right" ].
 Extract Inlined Constant Init.Nat.pred => "(fun n -> Stdlib.max 0 (n - 1))".
 Extraction "singlesource.ml" Relax.QOrder Single.SingleSource.
 Extraction "allpairs.ml" All.AllPairs.
+(* After the [sum] above: [saturate] gives an [Either.t]. *)
+Extraction "marriage.ml" Matching.Hall Matching.Stable.
 
 (* From here on, a cell of a matrix is the type in src/applic/matrix.ml, so that
    [Matrix] is a matrix of the Laplacian's functor. It comes after

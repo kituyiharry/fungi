@@ -317,6 +317,39 @@ one. Each component has a number, its place in that order:
 used to split components wrongly; it is fixed, and the tests check both
 legacy functions against these.
 
+`Matching` has matchings: pairs along edges, no vertex in two. Hall's theorem
+is proved in Rocq: a matching gives each vertex of a list a partner of its own
+exactly when any `k` of them have at least `k` successors between them.
+`Matching.Bipartite` finds that matching by augmenting paths, or else the
+vertices that have too few successors, which show that there is none:
+
+```ocaml
+    module Net_match = Matching.Bipartite(Net);;
+
+    Net_match.saturate g ["A"];;          (* Ok [("A", "B")] *)
+    Net_match.saturate g ["A"; "B"];;     (* Error {group = ["B"]; successors = []} *)
+    Net_match.hall g ["A"; "B"];;         (* false *)
+```
+
+`Matching.Stable` finds a stable matching of proposers with acceptors, by the
+Gale-Shapley algorithm, each liking the others as much as the weights of its
+edges to them: no proposer and acceptor would both rather be together than
+with whom they have. It is proved stable, and, when no vertex gives two
+others the same weight, the best one for the proposers:
+
+```ocaml
+    module Net_stable = Matching.Stable(Net)(Float);;
+
+    let d = Net.(g |> add_vertex "C" |> add_weight 1. "B" "A"
+                 |> add_weight 3. "C" "B" |> add_weight 2. "B" "C");;
+    Net_stable.stable d ~proposers:["A"; "C"] ~acceptors:["B"];;   (* [("C", "B")] *)
+```
+
+The legacy `Graph.Matching.Compute.galeshapely` used to need every proposer
+and acceptor to rate all of the other side, and as many of each; it is
+fixed, and the tests check it, and the legacy `Graph.Matching.hall`, against
+these.
+
 `Traverse` visits what can be reached from some vertices, breadth-first
 (`Traverse.Bfs`) or depth-first (`Traverse.Dfs`). Both are one traversal,
 extracted from Rocq, over a frontier that holds what is still to visit: a queue
@@ -455,8 +488,9 @@ weighted edges. Graphs other than `Ordgraph` get their weights with
 
 `examples/ordgraph/flights.ml` is a complete program, including how to run the
 algorithms above on it. `examples/matrix/distances.ml` finds the fastest way
-between every two cities on a `Matrix`, and `examples/scc/modules.ml` the
-groups of modules of a program that call each other, drawn as clusters.
+between every two cities on a `Matrix`, `examples/scc/modules.ml` the
+groups of modules of a program that call each other, drawn as clusters, and
+`examples/matching/mentors.ml` students matched with mentors, both ways.
 
 ### Benchmarks, profiles and coverage
 

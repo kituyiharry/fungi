@@ -9,8 +9,9 @@
    Graph.Cluster, each with and without its pivot, the Euler ones Euler
    and the legacy Graph.Path.hierholzer, and the shortest-path ones Shortest
    and the legacy Graph.Path.dijkstra and bellmanford, Shortest.All and
-   the legacy Graph.Path.floydwarshall, and the strongly connected component
-   ones Scc and the legacy Graph.Scc.
+   the legacy Graph.Path.floydwarshall, the strongly connected component
+   ones Scc and the legacy Graph.Scc, and the matching ones Matching and the
+   legacy Graph.Matching.
 
    Each workload builds its input once, in [prepare], outside what is measured,
    and returns the function to measure. The graphs are random but fixed: the
@@ -35,6 +36,8 @@ module Groups = Clique.Make (Uadj)
 module Walk   = Euler.Make (Adj)
 module Uwalk  = Euler.Make (Uadj)
 module Comps  = Scc.Make (Adj)
+module Pairs  = Matching.Bipartite (Adj)
+module Stab   = Matching.Stable (Adj) (Int)
 module Bfs    = Traverse.Bfs (Adj)
 module Dfs    = Traverse.Dfs (Adj)
 module Qbfs   = Traverse.Make (Traverse.Queue) (Adj)
@@ -58,6 +61,7 @@ module Old_span = Old.Span (Graph.Adapt (Int))
 module Paths    = Shortest.Make (Adj) (Int)
 module All_paths = Shortest.All.Make (Adj) (Int)
 module Old_path = Old.Path.Compute (Graph.Adapt (Int))
+module Old_match = Old.Matching.Compute (Graph.Adapt (Int))
 
 module Dsu    = Disjoint.Make (Int) (Map.Make (Int)) (Parray)
 module Oldsu  = Unionfind.MakeDisjointSet (struct
@@ -181,6 +185,45 @@ let sparse_edges n =
     List.init n (fun _ -> (Random.State.int st n, Random.State.int st n))
 
 let scc_sizes = [ 1_000; 10_000 ]
+
+(* a bipartite graph with a perfect matching: the left vertices 0 .. n - 1,
+   the right ones n .. 2n - 1, each left one joined to a right one of its
+   own, in a random order, and to three more at random *)
+let hall_edges n =
+    let st = Random.State.make [| n; 17 |] in
+    let p = Array.init n Fun.id in
+    for i = n - 1 downto 1 do
+        let j = Random.State.int st (i + 1) in
+        let t = p.(i) in p.(i) <- p.(j); p.(j) <- t
+    done;
+    List.concat (List.init n (fun l ->
+        (l, n + p.(l)) :: List.init 3 (fun _ -> (l, n + Random.State.int st n))))
+
+let hall_sizes = [ 1_000; 10_000 ]
+
+(* stable matching preferences: the proposers 0 .. n - 1 and the acceptors
+   n .. 2n - 1, each rating [k] of the other side at random (all of them if
+   [k = n]), with all the weights different, given both ways: (u, v, w) is
+   u -> v of weight w *)
+let stable_weights n k =
+    let st = Random.State.make [| n; k; 19 |] in
+    let pick () = if k = n then List.init n Fun.id
+                  else List.sort_uniq compare (List.init k (fun _ -> Random.State.int st n)) in
+    let half side other = List.concat (List.init n (fun u ->
+        List.map (fun v -> (side + u, other + v)) (pick ()))) in
+    let es = half 0 n @ half n 0 in
+    List.mapi (fun i (u, v) -> (u, v, Random.State.int st 1_000_000 * 1_000_000 + i)) es
+
+let rated_adj n ws : int Adj.graph =
+    let g = List.fold_left (fun g v -> Adj.add_vertex v g) Adj.empty (List.init n Fun.id) in
+    List.fold_left (fun g (u, v, w) -> Adj.add_weight w u v g) g ws
+
+let rated_old n ws =
+    let g = List.fold_left (fun g v -> Old.add v g) Old.empty (List.init n Fun.id) in
+    List.fold_left (fun g (u, v, w) -> Old.add_weight w u v g) g ws
+
+let stable_dense_sizes  = [ 100; 300 ]
+let stable_sparse_sizes = [ 1_000; 10_000 ]
 
 (* n random priorities, some of them the same *)
 let random_ints n =
@@ -432,6 +475,42 @@ let all = [
       prepare = (fun n ->
           let g = build Old.add Old.add_edge Old.empty n (sparse_edges n) in
           fun () -> ignore (Old.Scc.kosaraju g)) };
+
+    { name = "matching/hall-verified"; doc = "Matching.Bipartite.saturate, n + n vertices, 4n edges, a perfect matching";
+      sizes = hall_sizes; profile = 50_000;
+      prepare = (fun n ->
+          let g = adj (2 * n) (hall_edges n) and ls = List.init n Fun.id in
+          fun () -> ignore (Pairs.saturate g ls)) };
+
+    { name = "matching/stable-verified"; doc = "Matching.Stable.stable, n proposers and n acceptors, each rating all";
+      sizes = stable_dense_sizes; profile = 300;
+      prepare = (fun n ->
+          let g = rated_adj (2 * n) (stable_weights n n) in
+          let ps = List.init n Fun.id and accs = List.init n (fun i -> n + i) in
+          fun () -> ignore (Stab.stable g ~proposers:ps ~acceptors:accs)) };
+
+    { name = "matching/stable-legacy"; doc = "legacy Graph.Matching.Compute.galeshapely on the same graph";
+      sizes = stable_dense_sizes; profile = 300;
+      prepare = (fun n ->
+          let g = rated_old (2 * n) (stable_weights n n) in
+          let ps = Old.AdjSet.of_list (List.init n Fun.id) in
+          let accs = Old.AdjSet.of_list (List.init n (fun i -> n + i)) in
+          fun () -> ignore (Old_match.galeshapely g ps accs)) };
+
+    { name = "matching/sparse-stable-verified"; doc = "Matching.Stable.stable, each rating 10 of the other side";
+      sizes = stable_sparse_sizes; profile = 50_000;
+      prepare = (fun n ->
+          let g = rated_adj (2 * n) (stable_weights n 10) in
+          let ps = List.init n Fun.id and accs = List.init n (fun i -> n + i) in
+          fun () -> ignore (Stab.stable g ~proposers:ps ~acceptors:accs)) };
+
+    { name = "matching/sparse-stable-legacy"; doc = "legacy Graph.Matching.Compute.galeshapely on the same graph";
+      sizes = stable_sparse_sizes; profile = 50_000;
+      prepare = (fun n ->
+          let g = rated_old (2 * n) (stable_weights n 10) in
+          let ps = Old.AdjSet.of_list (List.init n Fun.id) in
+          let accs = Old.AdjSet.of_list (List.init n (fun i -> n + i)) in
+          fun () -> ignore (Old_match.galeshapely g ps accs)) };
 
     { name = "traverse/bfs"; doc = "Traverse.Bfs from every vertex, as a forest";
       sizes = [ 1_000; 10_000 ]; profile = 50_000;

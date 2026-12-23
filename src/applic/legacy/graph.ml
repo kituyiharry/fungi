@@ -326,8 +326,16 @@ module type MatchingImpl = sig
     module AdjSet:  TSet with type t := elt
     module EdgeSet: TSet with type t := (elt * elt)
 
+    (** [hall g left]: whether every subset of [left] has at least as many
+        neighbours (predecessors or successors) as it has vertices. It tries
+        every subset, so takes time [2^n]: [Matching.Bipartite.hall] decides
+        the same in polynomial time, and gives the matching. *)
     val hall: graph -> elt AdjSet.set -> bool
     module Compute(_: Measurable with type t = edge and type edge = edge): sig
+        (** [galeshapely g proposers acceptors]: a stable matching, as pairs
+            (acceptor, proposer), by the Gale-Shapley algorithm. Each edge
+            weighs how much its tail likes its head, the more the better; a
+            pair needs a weight both ways. *)
         val galeshapely: graph -> elt AdjSet.set -> elt AdjSet.set -> (elt * elt) EdgeSet.set
     end
 end
@@ -2334,72 +2342,66 @@ module MakeGraph(Unique: GraphElt): Graph with type elt := Unique.t and type edg
                 end
                 module RankHeap = MakeFibHeap (RankElt)
 
-                (* Graph is modeled as a complete graph with edges representing
-                   the rankings - higher values mean better rankings *)
+                (* Each edge weighs how much its tail likes its head: higher
+                   weights are preferred. A proposer [p] and an acceptor [a]
+                   can be a pair only when [p -> a] and [a -> p] both have a
+                   weight, and a proposer that has asked every acceptor it
+                   rates stays single: so the preferences may be incomplete,
+                   and the sides of different sizes. Gives the pairs
+                   (acceptor, proposer). *)
                 let galeshapely graph proposers acceptors =
-                    (* matching from acceptors to proposers *)
-                    let matching = EdgeSet.empty in
-
                     (* max heap - higher ranked first meaning more preffered *)
                     let cmp = RankHeap.maxify in
-                    let _   = RankHeap.churn_threshold := 16 in
 
-                    let proprank = AdjSet.fold (fun el ac ->
-                        let ranks  = RankHeap.empty in
-                        let wgts   = G.weights_of el graph in
-                        let ranks' = AdjSet.fold (fun el' ac' ->
-                            let rate = wfind wgts el' in
-                            RankHeap.insert ~cmp:cmp (el', rate) ac'
-                        ) acceptors ranks in
-                        (el, ranks') :: ac
-                    ) proposers  [] in
+                    (* the acceptors that [p] rates, the best first: through
+                       its successors, not every acceptor *)
+                    let ranks p =
+                        let wgts = G.weights_of p graph in
+                        AdjSet.fold (fun a h ->
+                            if not (AdjSet.mem a acceptors) then h
+                            else match wgts a with
+                                | Some w -> RankHeap.insert ~cmp (a, w) h
+                                | None   -> h
+                        ) (G.succset p graph) RankHeap.empty in
 
-                    (* closure over proprank for 'recalling' proposers for
-                       rematching *)
-                    let recall elt = List.find (fun (x,_) ->  equal elt x) proprank in
+                    (* how [a] rates the proposer [p], if it does *)
+                    let rating a p =
+                        if AdjSet.mem p proposers then G.weights_of a graph p else None in
 
-                    let rec iter matches props complete =
-                        match props with
-                        | []  ->
-                            matches
-                        | ((prps, prnk) :: rest) ->
-                            (* our next choice
-                               TODO: what if we run out of choices ?? *)
-                            let ((acp, _), rem) = RankHeap.extract ~cmp:cmp prnk in
-
-                            if AdjSet.mem acp complete then
-
-                                (* Find the partner *)
-                                let (_, curp) = EdgeSet.find_first (
-                                    fun (a, _) -> equal a acp
-                                ) matches in
-
-                                (* how do they rank us against their current partner *)
-                                let wgt = G.weights_of acp graph in
-
-                                let rnk = wfind wgt prps in
-                                let cur = wfind wgt curp in
-
-                                (* higher weight = more preferred: the acceptor swaps
-                                   only if it ranks the new proposer above its current
-                                   partner *)
-                                if Measure.compare rnk cur = 1 then
-                                    (* prefers the new proposer over the current one *)
-                                    let newmtch = EdgeSet.add (acp, prps) (EdgeSet.remove (acp, curp) matches) in
-                                    (* curp is now unmatched and must propose again *)
-                                    let np = recall curp in
-                                    iter newmtch (np :: rest) complete
-                                else
-                                    (* keeps the current partner, prps tries the next
-                                       acceptor on its list *)
-                                    iter matches ((prps, rem) :: rest) complete
-                            else
-                                (* match them and move on *)
-                                let  matches' = EdgeSet.add (acp, prps) matches in
-                                (* cross them off our lists *)
-                                iter matches' rest (AdjSet.add acp complete)
+                    (* [free]: the proposers still to ask, each with what is
+                       left of its list; [holds]: for each acceptor, the
+                       proposer it holds, what is left of its list, and how
+                       the acceptor rates it *)
+                    let rec iter holds free =
+                        match free with
+                        | [] -> holds
+                        | (prps, prnk) :: rest ->
+                            match RankHeap.extract_opt ~cmp prnk with
+                            | None ->
+                                (* asked every acceptor it rates: stays single *)
+                                iter holds rest
+                            | Some ((acp, _), rem) ->
+                                match rating acp prps with
+                                | None ->
+                                    (* the acceptor does not rate it *)
+                                    iter holds ((prps, rem) :: rest)
+                                | Some rnk ->
+                                    match NodeMap.find_opt acp holds with
+                                    | None ->
+                                        iter (NodeMap.add acp (prps, rem, rnk) holds) rest
+                                    | Some (curp, curem, cur) ->
+                                        (* the acceptor swaps only if it rates the
+                                           new proposer above its current partner,
+                                           who then asks the next on its list *)
+                                        if Measure.compare rnk cur > 0 then
+                                            iter (NodeMap.add acp (prps, rem, rnk) holds)
+                                                ((curp, curem) :: rest)
+                                        else
+                                            iter holds ((prps, rem) :: rest)
                     in
-                    iter matching proprank AdjSet.empty
+                    let free = AdjSet.fold (fun p acc -> (p, ranks p) :: acc) proposers [] in
+                    NodeMap.fold (fun a (p, _, _) acc -> EdgeSet.add (a, p) acc)
+                        (iter NodeMap.empty free) EdgeSet.empty
                 ;;
             end
         end

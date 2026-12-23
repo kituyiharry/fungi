@@ -229,6 +229,7 @@ class Decl:
     line: int
     qualname: str = ""          # logical name, if reachable outside any functor
     functor: str = ""           # enclosing functor's logical name, if any
+    below: str = ""             # modules between that functor and it ("A.B."), if any
     in_module_type: bool = False
     module_type: str = ""       # enclosing Module Type, if any
     in_section: bool = False
@@ -398,6 +399,9 @@ def scan_file(root, logical, path):
                 d.module_type = [n for k, n in stack if k == "type"][-1]
             if name and not in_type and not functor:
                 d.qualname = ".".join([st.logical] + module_path() + [name])
+            elif functor:
+                below = instance_path([])[1]
+                d.below = below + "." if below else ""
             # interactive: theorem kinds always; Definition / Instance / Fixpoint
             # without a body (proved with tactics)
             if kind in THEOREM_KINDS or (kind in DEFINITION_KINDS | {"Instance"} and not has_body):
@@ -508,7 +512,7 @@ def assumption_queries(all_stats):
                 if not mods:
                     unchecked.append(d)
                 for mod in mods:
-                    queries.append((mod + "." + d.name, d))
+                    queries.append((mod + "." + d.below + d.name, d))
     return queries, unchecked, hidden
 
 

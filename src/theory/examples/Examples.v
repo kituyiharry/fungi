@@ -26,6 +26,7 @@ From Fungi.algo.toposort Require Import TopoSort.
 From Fungi.algo.clique Require Import Clique.
 From Fungi.algo.euler Require Import Euler.
 From Fungi.algo.scc Require Import Strong.
+From Fungi.algo.matching Require Import Bipartite GaleShapley.
 From Fungi.model Require Import FibHeap.
 From Fungi.model Require Import UnionFind.
 From Fungi.algo.span Require Import Forest.
@@ -678,6 +679,68 @@ Section StrongComponents.
                                        (NatKosaraju.kosaraju_spec g Hwf)).
   Qed.
 End StrongComponents.
+
+Section Matchings.
+  (** Three workers [1], [2], [3] and three jobs [4], [5], [6]: [1] can do
+      [4] and [5], and [2] and [3] only [4].
+<<
+      1   2   3
+      |\  |  /
+      5  4---
+>>
+  *)
+  Definition jobs : Adj :=
+    gc_run [GcVertex 1; GcVertex 2; GcVertex 3; GcVertex 4; GcVertex 5; GcVertex 6;
+            GcEdge 1 4; GcEdge 1 5; GcEdge 2 4; GcEdge 3 4].
+
+  Lemma wf_jobs : wf jobs.
+  Proof. apply wf_gc_run. Qed.
+
+  (** [2] and [3] can only do [4] between them: Hall's condition fails, and
+      [saturate] says where. *)
+  Example jobs_deficient : NatHall.saturate jobs [1; 2; 3] = inr ([3; 2], [4]).
+  Proof. vm_compute. reflexivity. Qed.
+
+  Example jobs_no_matching : ~ exists ms, matching jobs ms /\ saturates ms [1; 2; 3].
+  Proof.
+    intros (ms & Hm & Hs).
+    exact (deficient_no_matching jobs [1; 2; 3] [3; 2] [4]
+             (NatHall.saturate_deficient jobs [1; 2; 3] [3; 2] [4] wf_jobs jobs_deficient) ms Hm Hs).
+  Qed.
+
+  (** With [3] able to do [6] too, each worker gets a job: [1] gives [4] up
+      for [5], so that [2] can have it. *)
+  Definition jobs6 : Adj := gc_edge 3 6 jobs.
+
+  Example jobs6_matching : NatHall.saturate jobs6 [1; 2; 3] = inl [(3, 6); (2, 4); (1, 5)].
+  Proof. vm_compute. reflexivity. Qed.
+
+  Example jobs6_hall : hall_condition jobs6 [1; 2; 3].
+  Proof.
+    apply (NatHall.hall_spec jobs6 [1; 2; 3] (wf_gc_edge _ _ _ wf_jobs)). vm_compute. reflexivity.
+  Qed.
+
+  (** Two proposers [1], [2] and two acceptors [3], [4]. Each edge weighs
+      how much its tail likes its head. Both proposers like [3] best, and
+      [3] likes [2] best: [2] gets [3], and [1] makes do with [4]. *)
+  Definition dance : Adj :=
+    gc_weight 2 1 3 (gc_weight 1 1 4 (gc_weight 2 2 3 (gc_weight 1 2 4
+      (gc_weight 1 3 1 (gc_weight 2 3 2 (gc_weight 1 4 1 (gc_weight 2 4 2
+        (gc_run [GcVertex 1; GcVertex 2; GcVertex 3; GcVertex 4])))))))).
+
+  Example dance_stable : NatStable.stable dance [1; 2] [3; 4] = [(1, 4); (2, 3)].
+  Proof. vm_compute. reflexivity. Qed.
+
+  Lemma wf_dance : wf dance.
+  Proof. unfold dance. repeat apply wf_gc_weight. apply wf_gc_run. Qed.
+
+  (** It is stable: so [1] and [3] do not block it, though [1] likes [3]
+      better than [4]. *)
+  Example dance_no_block : ~ NatStable.wblocking dance [1; 2] [3; 4] [(1, 4); (2, 3)] 1 3.
+  Proof.
+    rewrite <- dance_stable. apply NatStable.wstable_none, NatStable.stable_spec, wf_dance.
+  Qed.
+End Matchings.
 
 (** ** Eulerian trails
 
