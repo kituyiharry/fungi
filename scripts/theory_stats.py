@@ -39,9 +39,17 @@ Usage (from the repository root; needs rocq and dune on PATH, e.g. under
   scripts/theory_stats.py --theory DIR=NAME  another theory (repeatable)
   scripts/theory_stats.py --no-build         skip `dune build` first
   scripts/theory_stats.py --no-dynamic       skip Print Assumptions
+  scripts/theory_stats.py --no-cache         ask Rocq again about every declaration
+
+The answers of Print Assumptions are kept in _build/theory_stats/, for each
+module, under a key of its .vo, the .vo of the modules of the theory it
+depends on, and the version of Rocq: a later run asks only about the
+modules whose key changed. All the questions go to one `rocq repl`, which
+reports a declaration it cannot find and goes on.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -522,38 +530,169 @@ def assumption_queries(all_stats):
     return queries, unchecked, hidden
 
 
-def run_assumptions(queries, theories, rocq):
+CACHE_VERSION = 1
+CACHE_FILE = os.path.join("_build", "theory_stats", "assumptions.json")
+
+
+def owner_module(query, modules):
+    """The module whose .vo holds [query]: the longest one it starts with."""
+    best = ""
+    for m in modules:
+        if query.startswith(m + ".") and len(m) > len(best):
+            best = m
+    return best
+
+
+def vo_file(module, theories):
+    for root, logical in theories["roots"]:
+        if module.startswith(logical + "."):
+            return os.path.join(root, *module[len(logical) + 1:].split(".")) + ".vo"
+    return None
+
+
+def module_keys(all_stats, theories, rocq):
+    """A key for each module that changes when its .vo, or the .vo of any
+    module of the theory it depends on, does, or Rocq does. A change in a
+    dependency's proofs need not change the module's own .vo, so it is not
+    enough by itself."""
+    modules = [st.logical for st in all_stats]
+    digest = {}
+    for m in modules:
+        f = vo_file(m, theories)
+        try:
+            with open(f, "rb") as fh:
+                digest[m] = hashlib.sha256(fh.read()).hexdigest()
+        except (OSError, TypeError):
+            digest[m] = None
+    deps = {}
+    for st in all_stats:
+        deps[st.logical] = {m for r in st.required for m in modules
+                            if m != st.logical and (m == r or m.endswith("." + r))}
+    closure = {}
+
+    def close(m, seen):
+        if m in closure:
+            return closure[m]
+        out = set()
+        for d in deps.get(m, ()):
+            if d not in seen:
+                out |= {d} | close(d, seen | {d})
+        closure[m] = out
+        return out
+
+    try:
+        version = subprocess.run([rocq, "--version"], capture_output=True, text=True).stdout.strip()
+    except OSError:
+        version = ""
+    keys = {}
+    for m in modules:
+        if digest[m] is None:
+            keys[m] = None
+            continue
+        parts = [str(CACHE_VERSION), version, digest[m]]
+        parts += [f"{d}={digest[d]}" for d in sorted(close(m, {m}))]
+        keys[m] = hashlib.sha256("\n".join(parts).encode()).hexdigest()
+    return keys
+
+
+def load_cache():
+    try:
+        with open(CACHE_FILE) as fh:
+            data = json.load(fh)
+        return data.get("modules", {}) if data.get("version") == CACHE_VERSION else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_cache(entries):
+    os.makedirs(os.path.dirname(CACHE_FILE), exist_ok=True)
+    tmp = CACHE_FILE + ".tmp"
+    with open(tmp, "w") as fh:
+        json.dump({"version": CACHE_VERSION, "modules": entries}, fh)
+    os.replace(tmp, CACHE_FILE)
+
+
+def run_assumptions(queries, all_stats, theories, rocq, use_cache=True):
     """Print Assumptions for each query. Returns {query: [assumptions]} ([]
-    means closed) and {query: error} for queries Rocq rejected."""
-    results, errors = {}, {}
-    pending = list(queries)
-    modules = sorted(set(theories["modules"]))
-    with tempfile.TemporaryDirectory() as tmp:
-        src = os.path.join(tmp, "Assumptions.v")
-        for _attempt in range(100):
-            lines = [f"Require {m}." for m in modules]
-            line_of = {}
-            for q, _ in pending:
-                lines.append(f'Goal True. idtac "@@BEGIN {q}". Abort.')
-                line_of[len(lines) + 1] = q
-                lines.append(f"Print Assumptions {q}.")
-            with open(src, "w") as fh:
-                fh.write("\n".join(lines) + "\n")
-            cmd = [rocq, "compile"]
-            for root, logical in theories["roots"]:
-                cmd += ["-R", root, logical]
-            cmd += ["-o", os.path.join(tmp, "Assumptions.vo"), src]
-            proc = subprocess.run(cmd, capture_output=True, text=True)
-            if proc.returncode == 0:
-                parse_assumptions(proc.stdout, results)
-                return results, errors
-            m = re.search(r'line (\d+), characters', proc.stderr)
-            bad = line_of.get(int(m.group(1))) if m else None
-            if bad is None:
-                raise RuntimeError("rocq failed:\n" + proc.stderr)
-            errors[bad] = proc.stderr.strip().splitlines()[-1]
-            pending = [(q, d) for q, d in pending if q != bad]
-    raise RuntimeError("too many failing queries")
+    means closed), {query: error} for queries Rocq rejected, and how many
+    came from the cache.
+
+    The results of a module are kept in CACHE_FILE, under the key of
+    [module_keys]; only the modules whose key changed are asked again. Those
+    queries go to one [rocq repl], which reports an error and goes on, so a
+    bad query costs nothing more."""
+    modules = [st.logical for st in all_stats]
+    keys = module_keys(all_stats, theories, rocq)
+    cache = load_cache() if use_cache else {}
+    results, errors, pending = {}, {}, []
+    owner = {}
+    for q, _ in queries:
+        m = owner[q] = owner_module(q, modules)
+        entry = cache.get(m)
+        if entry and keys.get(m) and entry.get("key") == keys[m]:
+            if q in entry.get("results", {}):
+                results[q] = entry["results"][q]
+                continue
+            if q in entry.get("errors", {}):
+                errors[q] = entry["errors"][q]
+                continue
+        pending.append(q)
+    cached = len(results) + len(errors)
+    if pending:
+        print(f"theory_stats: Print Assumptions for {len(pending)} declarations "
+              f"({cached} unchanged, from the cache)", file=sys.stderr, flush=True)
+        fresh, bad = ask_rocq(pending, sorted({owner[q] for q in pending if owner[q]}), theories, rocq)
+        results.update(fresh)
+        errors.update(bad)
+    entries = {}
+    for q, _ in queries:
+        m = owner[q]
+        if not keys.get(m):
+            continue
+        e = entries.setdefault(m, {"key": keys[m], "results": {}, "errors": {}})
+        if q in results:
+            e["results"][q] = results[q]
+        elif q in errors:
+            e["errors"][q] = errors[q]
+    save_cache(entries)
+    return results, errors, cached
+
+
+def ask_rocq(pending, modules, theories, rocq):
+    lines = [f"Require {m}." for m in modules]
+    for q in pending:
+        lines.append(f'Goal True. idtac "@@BEGIN {q}". Abort.')
+        lines.append(f"Print Assumptions {q}.")
+    cmd = [rocq, "repl", "-q"]
+    for root, logical in theories["roots"]:
+        cmd += ["-R", root, logical]
+    proc = subprocess.run(cmd, input="\n".join(lines) + "\n", capture_output=True, text=True)
+    # An error repeats its command ("> Print Assumptions X."), then says why,
+    # up to the next prompt or blank line.
+    errors, cmd_line, why = {}, None, None
+    for line in proc.stderr.splitlines() + [""]:
+        if line.startswith("> ") and not line.lstrip("> ").startswith("^"):
+            cmd_line, why = line[2:].strip(), None
+        elif line.startswith("Error:"):
+            why = [line]
+        elif why is not None and line.strip() and not line.startswith("Rocq <"):
+            why.append(line.strip())
+        elif why is not None:
+            text = " ".join(why)
+            m = re.match(r"^Print Assumptions (\S+)\.$", cmd_line or "")
+            if m:
+                errors[m.group(1)] = text
+            elif cmd_line and cmd_line.startswith("Require"):
+                raise RuntimeError(f"rocq failed: {cmd_line}: {text}")
+            why = None
+    results = {}
+    parse_assumptions(proc.stdout, results)
+    found = {q: results[q] for q in pending if q in results and q not in errors}
+    # a query with neither an answer nor an error: Rocq stopped
+    for q in pending:
+        if q not in found and q not in errors:
+            errors[q] = "no answer from rocq"
+    return found, errors
 
 
 UNSAFE_LINES = [
@@ -565,20 +704,30 @@ UNSAFE_LINES = [
 
 
 def parse_assumptions(out, results):
-    current, found, collecting = None, [], False
+    """The answers in [out], after each "@@BEGIN query" line. A query that
+    has none (Rocq rejected it) is left out."""
+    current, found, collecting, answered = None, [], False, False
+
+    def keep():
+        if current is not None and answered:
+            results[current] = found
+
     for line in out.splitlines():
         m = re.match(r"^@@BEGIN (\S+)$", line.strip())
         if m:
-            if current is not None:
-                results[current] = found
-            current, found, collecting = m.group(1), [], False
+            keep()
+            current, found, collecting, answered = m.group(1), [], False, False
             continue
         if current is None:
             continue
         if line.startswith("Closed under the global context"):
-            collecting = False
+            collecting, answered = False, True
         elif re.match(r"^(Axioms|Section Variables|Opaque constants|Transparent constants):", line):
             collecting = line.startswith("Axioms") or line.startswith("Section Variables")
+            answered = True
+        elif re.match(r"^\d+ goals?$", line.strip()) or line.startswith("Fetching opaque proofs"):
+            # the repl shows the goal of the next marker
+            collecting = False
         elif collecting and line and not line[0].isspace() and not line.startswith(":"):
             for pat, label in UNSAFE_LINES:
                 um = pat.match(line.strip())
@@ -588,8 +737,7 @@ def parse_assumptions(out, results):
             else:
                 # "name : type", or "name" with the type on the next lines
                 found.append(line.split(" : ", 1)[0].split()[0])
-    if current is not None:
-        results[current] = found
+    keep()
 
 
 # --------------------------------------------------------------------------
@@ -870,6 +1018,9 @@ def main():
                          "that are not closed")
     ap.add_argument("--no-build", action="store_true", help="do not run `dune build` first")
     ap.add_argument("--no-dynamic", action="store_true", help="skip Print Assumptions")
+    ap.add_argument("--no-cache", action="store_true",
+                    help=f"ask Rocq about every declaration, not only those of changed modules "
+                         f"(the cache is {CACHE_FILE})")
     args = ap.parse_args()
 
     rocq = os.environ.get("ROCQ", "rocq")
@@ -898,7 +1049,10 @@ def main():
     if args.no_dynamic:
         assumptions, errors, queries = {}, {}, []
     else:
-        assumptions, errors = run_assumptions(queries, theories, rocq)
+        assumptions, errors, cached = run_assumptions(queries, all_stats, theories, rocq,
+                                                      use_cache=not args.no_cache)
+        print(f"theory_stats: {cached} of {len(queries)} answers from the cache",
+              file=sys.stderr)
     timing = time_files(theories, rocq) if args.timing else None
 
     report = build_report(all_stats, assumptions, errors, unchecked, hidden, queries, timing)

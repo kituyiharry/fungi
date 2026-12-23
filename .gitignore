@@ -4,6 +4,7 @@ _build/
 .ocamlinit
 *.install
 src/theory/.lia.cache
+scripts/__pycache__/
 
 # output of stepping through src/extract/Extract.v in an editor; dune ignores it,
 # and dune build @clean-extract removes it
