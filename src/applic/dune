@@ -18,7 +18,10 @@
 ; which read a Matrix instead. serde/ has graphserde, extracted, Dot, the DOT
 ; text, and Serde, which writes graphs out and reads them back. span/ has
 ; spanning, extracted, and Span: minimum spanning trees, by Kruskal's and Prim's
-; algorithms, over a View with weights and the structures in support/.
+; algorithms, over a View with weights and the structures in support/. shortest/
+; has singlesource and allpairs, extracted, and Shortest: shortest paths from a
+; vertex, by Dijkstra's algorithm and Bellman-Ford, and between every two
+; vertices, by Floyd-Warshall and Johnson's algorithm.
 ;
 ; sigs/ has Sigs, the signatures that the extracted modules share, written
 ; there once (see sigs/dune).
@@ -41,6 +44,6 @@
   (public_name fungi)
   (modules sigs treeset graph adjgraph arcgraph ugraph adjarc graphmatrix findcycle
    topological toposort bronkerbosch clique hierholzer euler traversal graphlaplacian graphserde view ordgraph matrix convert acyclic traverse
-   laplacian dot serde fibheap binheap parray disjoint spanning span heap axiom
+   laplacian dot serde fibheap binheap parray disjoint spanning span singlesource allpairs shortest heap axiom
    unionfind)
   (instrumentation (backend bisect_ppx)))

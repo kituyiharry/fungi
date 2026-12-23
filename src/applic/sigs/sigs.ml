@@ -199,3 +199,47 @@ module type ViewSig =
       [u]. *)
   val succs_of : 'a1 graph -> elt -> elt list
  end
+
+(** A view with the weights of the edges. From OCaml, use [View.Weighted]. *)
+module type WeightedViewSig =
+ sig
+  (** The vertices. *)
+  type elt
+
+  (** A graph with edge weights of the type it is given. *)
+  type 'x graph
+
+  (** Whether the graphs are directed or undirected. *)
+  val kind : View.kind
+
+  (** The vertices, each once. *)
+  val vertices_of : 'a1 graph -> elt list
+
+  (** [succs_of g u]: the vertices that [u] has an edge to, each once, and each
+      a vertex of [g]. In an undirected graph, they are the neighbours of
+      [u]. *)
+  val succs_of : 'a1 graph -> elt -> elt list
+
+  (** [weight_of g u v]: the weight of the edge [u -> v]; [None] if it has no
+      weight, or if there is no such edge. *)
+  val weight_of : 'a1 graph -> elt -> elt -> 'a1 option
+ end
+
+(** Weights that can be added and compared: what a minimum spanning tree needs
+    of the weights of the edges (algo/span). A monoid, for the cost of a tree,
+    the sum of its weights, with [leb] (less or equal), to pick the lightest
+    edges. From OCaml's [compare], [leb x y] is [compare x y <= 0]. *)
+module type WeightSig =
+ sig
+  (** The values. *)
+  type t
+
+  (** The identity of [add]: the sum of nothing. *)
+  val zero : t
+
+  (** [add x y]: [x] and [y] combined. *)
+  val add : t -> t -> t
+
+  (** [leb x y]: whether [x] is less than or equal to [y]. *)
+  val leb : t -> t -> bool
+ end

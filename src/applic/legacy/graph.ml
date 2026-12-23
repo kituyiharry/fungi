@@ -1718,8 +1718,6 @@ module MakeGraph(Unique: GraphElt): Graph with type elt := Unique.t and type edg
                 module PathHeap = MakeFibHeap (PathList)
                 module PathSet  = TreeSet     (PathList)
 
-                let shorterpathto e p =  PathSet.find_first_opt (fun e' -> equal e'.next e) p
-
                 (*
                    resolve djikstra path by skipping over non-interlinked nodes
                    e.g. for a sample output path
@@ -1745,275 +1743,222 @@ module MakeGraph(Unique: GraphElt): Graph with type elt := Unique.t and type edg
                             (dijkresolve[@tailcall]) target acc rest
                 ;;
 
-                (** Single source shortest path implementation of dijkstra *)
-                (* WARN: when [target] is unreachable this still returns it, because
-                   it is pre-seeded and extracted at `Inf; the returned pair for the
-                   target then carries an `Inf cost and a bogus (start) predecessor.
-                   TODO(revisit): signal unreachability directly (e.g. return None /
-                   an option, or stop reconstructing when the target cost is `Inf)
-                   instead of leaving callers to test the goal's cost is finite. *)
+                (* the vertices still to settle, nearest first, as pairs of a
+                   measure and a vertex: a vertex that comes nearer is removed
+                   and added again, so each is there at most once *)
+                module Pq = Set.Make (struct
+                    type t = measure * elt
+                    let compare (a, x) (b, y) = match wcompare (Measure.compare) a b with
+                        | 0 -> Unique.compare x y
+                        | c -> c
+                end)
+
+                (* the walk from [start] to [target] along the predecessors in
+                   [best], as pairs of a vertex and its measure from [start];
+                   [[]] if it does not get back to [start] in as many steps as
+                   [best] has vertices *)
+                let path_back best start target =
+                    let rec back v k acc = match NodeMap.find_opt v best with
+                        | None -> []
+                        | Some (d, p) ->
+                            let acc = (v, d) :: acc in
+                            if equal v start then acc
+                            else if k = 0 then []
+                            else back p (k - 1) acc
+                    in back target (NodeMap.cardinal best) []
+                ;;
+
+                (* best-first search from [start] until [target] is settled: [key g v]
+                   orders a vertex [v] at measure [g] from [start]. [best] has
+                   the measure and the predecessor of each vertex seen. A
+                   vertex that comes nearer goes back in the queue, settled or
+                   not, so the key may underestimate what is left (A* ). *)
+                let search key start target graph =
+                    let zero = `Val Measure.zero in
+                    let rec loop best pq =
+                        match Pq.min_elt_opt pq with
+                        | None -> []
+                        | Some ((_, u) as m) ->
+                            let pq = Pq.remove m pq in
+                            if equal u target then path_back best start target else
+                                let (gu, _) = NodeMap.find u best in
+                                let w = G.weights_of u graph in
+                                let best, pq = AdjSet.fold (fun v (best, pq) ->
+                                    let alt = wbind (Measure.add) gu (Measure.measure (wfind w v)) in
+                                    match NodeMap.find_opt v best with
+                                    | Some (gv, _) when wcompare (Measure.compare) alt gv >= 0 -> (best, pq)
+                                    | Some (gv, _) ->
+                                        (NodeMap.add v (alt, u) best, Pq.add (key alt v, v) (Pq.remove (key gv v, v) pq))
+                                    | None ->
+                                        (NodeMap.add v (alt, u) best, Pq.add (key alt v, v) pq)
+                                ) (G.succset u graph) (best, pq) in
+                                loop best pq
+                    in loop (NodeMap.singleton start (zero, start)) (Pq.singleton (key zero start, start))
+                ;;
+
+                (** Single source shortest path implementation of dijkstra: the
+                    walk from [start] to [target], as each vertex with its
+                    measure from [start]; [[]] if [target] can't be reached.
+                    The weights must be at least zero. *)
                 let dijkstra start target graph =
-                    (* we take the path to ourselves as 0 *)
-                    let startp = (viapath start start start (`Val Measure.zero)) in
-                    (*
-                    Set all start to out edges to infinity except the pseudo edge to
-                    self to denote the start point of dijkstra
-
-                    caveat: this may take longer but does not duplicate nodes hence
-                    save some memory. Tradeoff for dense graphs
-                    *)
-                    let init =
-                        G.fold_vertices (fun k acc ->
-                            (PathHeap.insert (viapath start start k `Inf) acc)
-                        ) graph (PathHeap.singleton startp)
-                    in
-                    let rec iter ps heap elp =
-                        if PathHeap.is_empty heap then
-                            elp
-                        else
-                            let (u, rest) = PathHeap.extract heap in
-                            if equal u.next target  then
-                                ((u.via, u.next, u.value) :: elp)
-                            else
-                                let out = G.succset    u.next graph in
-                                let w   = G.weights_of u.next graph in
-                                let (ps'', h') = AdjSet.fold (fun e (p, a) ->
-                                    (* get distance from u to e *)
-                                    let d   = Measure.measure (wfind w e) in
-                                    (* add to distance from start to u *)
-                                    let alt = wbind (Measure.add) u.value d in
-                                    (* demarkate edge with distance from start *)
-                                    let pe  = viapath start u.next e alt in
-                                    (* Relaxation *)
-                                    match shorterpathto e ps with
-                                    | Some v ->
-                                        (* If alternative path is shorter than
-                                           previous we 'override it' in the set and
-                                           decrease the value in the heap *)
-                                        if wcompare (Measure.compare) alt v.value = -1 then
-                                            (PathSet.add pe p, PathHeap.decrease pe pe a)
-                                        else
-                                            (p, a)
-                                    | None   ->
-                                        (* First sighting *)
-                                        (PathSet.add pe p, PathHeap.decrease pe pe a)
-                                ) out (ps, rest)
-                                in iter ps'' h' ((u.via, u.next, u.value) :: elp)
-                    in dijkresolve target [] @@ iter (PathSet.singleton startp) init []
+                    search (fun g _ -> g) start target graph
                 ;;
 
-                (** shortest path with heuristics called on a node to align dijkstra outputs *)
+                (** shortest path with heuristics: as [dijkstra], with
+                    [heuristic v] a guess of the measure from [v] to [target]
+                    that is never more than it, to settle first the vertices
+                    that look nearer to [target]. The heap is ordered by the
+                    measure from [start] plus the guess, and the measures given
+                    are from [start], without the guess. *)
                 let astar heuristic start target graph =
-                    (* we take the path to ourselves as 0. Entries are keyed on
-                       (next, from) by PathList.compare, so - exactly like dijkstra -
-                       we fix [from = start] via [viapath] and pre-seed every node at
-                       infinity. That keeps a node's heap identity stable no matter
-                       which predecessor relaxes it, so [decrease] can always find it
-                       (using [mkpath], where [from] is the predecessor, made the key
-                       shift between relaxations and raised "value not in heap").
-
-                       WARN: [value] conflates the path cost g and the ordering key
-                       f = g + heuristic in a single field, and the relaxation then
-                       reuses it as if it were g (`alt = u.value + d`), double
-                       counting the heuristic. With a NON-trivial heuristic this
-                       yields wrong predecessors and non-optimal / broken paths (it
-                       only behaves for a zero heuristic, where A* degenerates to
-                       dijkstra). TODO(revisit): track g and f separately (e.g. add a
-                       cost field to pathelt, order the heap by f, report/relax on g)
-                       so A* returns optimal paths for real heuristics. *)
-                    let startp = (viapath start start start (`Val Measure.zero)) in
-                    let init =
-                        G.fold_vertices (fun k acc ->
-                            (PathHeap.insert (viapath start start k `Inf) acc)
-                        ) graph (PathHeap.singleton startp)
-                    in
-                    let rec iter ps heap elp =
-                        if PathHeap.is_empty heap then
-                            elp
-                        else
-                            let (u, rest) = PathHeap.extract heap in
-                            if equal u.next target  then
-                                ((u.via, u.next, u.value) :: elp)
-                            else
-                                let out = G.succset    u.next graph in
-                                let w   = G.weights_of u.next graph in
-                                let (ps'', h') = AdjSet.fold (fun e (p, a) ->
-                                    (* get distance from u to e *)
-                                    let d   = Measure.measure (wfind w e) in
-                                    (* add to distance from start to u *)
-                                    (* WARN: u.value already includes h(u) here, so
-                                       this double counts the heuristic - see the A*
-                                       TODO above. *)
-                                    let alt  = wbind (Measure.add) u.value d in
-                                    let alt' = wbind (Measure.add) alt (heuristic e) in
-                                    (* demarkate edge with distance from start
-                                       accounting for the heuristic cost *)
-                                    let pe  = viapath start u.next e alt' in
-                                    match shorterpathto e ps with
-                                    | Some v ->
-                                        (* If alternative path is shorter than
-                                           previous we 'override it' *)
-                                        if wcompare (Measure.compare) alt' v.value = -1 then
-                                            (PathSet.add pe p, PathHeap.decrease pe pe a)
-                                        else
-                                            (p, a)
-                                    | None   ->
-                                        (* First sighting: the node is pre-seeded at
-                                           infinity, so decrease it in place *)
-                                        (PathSet.add pe p, PathHeap.decrease pe pe a)
-                                ) out (ps, rest)
-                                in iter ps'' h' ((u.from, u.next, u.value) :: elp)
-                    in dijkresolve target [] @@ iter (PathSet.singleton startp) init []
+                    search (fun g v -> wbind (Measure.add) g (heuristic v)) start target graph
                 ;;
 
-                (* similar idea to dijkstraresolve *)
+                (* the walk to [target] from the bellman ford [nodes], each the
+                   path element of a vertex [from] to its predecessor [next];
+                   [[]] if [target] is not reached or the predecessors go round *)
                 let bellresolve start target nodes =
-                    if PathSet.is_empty nodes then [] else
-                        let rec iter target cycle acc =
-                            let {from; next=nxt; value;_} = PathSet.find_first (fun {from;_} -> equal from target) nodes in
-                            if equal start from then
-                                (from, value) :: acc
-                            else
-                            if equal start nxt then
-                                let  {from=from'; value=value';_} = PathSet.find_first (fun {from;_} -> equal from start) nodes in
-                                (from', value') :: ((from, value) :: acc)
-                            else
-                            if EdgeSet.mem (from, nxt) cycle then
-                                failwith "cycle in resolution"
-                            else
-                                iter nxt (EdgeSet.add (from, nxt) cycle) ((from, value) :: acc)
-                        in  iter target EdgeSet.empty []
+                    let find v = PathSet.find_first_opt (fun {from;_} -> equal from v) nodes in
+                    let rec iter v k acc = match find v with
+                        | None -> []
+                        | Some {from; next; value; _} ->
+                            if wcompare (Measure.compare) value `Inf = 0 then [] else
+                                let acc = (from, value) :: acc in
+                                if equal start from then acc
+                                else if k = 0 then []
+                                else iter next (k - 1) acc
+                    in iter target (PathSet.cardinal nodes) []
                 ;;
 
                 (* how bellman ford updates values. [belltable] maps each vertex
                    to its predecessor so far, its distance from the source and
-                   the weights of its outgoing edges ([G.weights_of]) *)
+                   the weights of its outgoing edges ([G.weights_of]). At most
+                   [maxsz] sweeps over the edges, then one more: [true] once a
+                   sweep changes nothing, [false] if the last one still did,
+                   which means a closed walk of negative cost *)
                 let belliter belltable maxsz graph =
-                    (* every sweep visits each vertex's edges: collect them once *)
-                    let adjs = List.rev @@ G.fold_vertices (fun elt acc ->
-                        (elt, G.predset elt graph, G.succset elt graph) :: acc
+                    (* every sweep visits each edge: collect them once *)
+                    let edges = G.fold_vertices (fun u acc ->
+                        AdjSet.fold (fun v acc -> (u, v) :: acc) (G.succset u graph) acc
                     ) graph [] in
-                    let rec iter sweep =
-                        if sweep = maxsz then () else
-                            let _ = List.iter (fun (elt, inc, out) ->
-                                let (_, sofar, wgts) =  Hashtbl.find belltable elt in
-                                (* All incoming edges *)
-                                let sofar'' = AdjSet.fold (fun prv sofar' ->
-                                    let (_, value, wgts') = Hashtbl.find belltable prv in
-                                    let cost   = wfind wgts' elt |> Measure.measure in
-                                    let value' = wbind (Measure.add) cost value in
-                                    (* relaxation *)
-                                    if wcompare (Measure.compare)  value' sofar' = -1 then
-                                        let _ = Hashtbl.replace belltable elt (Some prv, value', wgts) in
-                                        value'
-                                    else
-                                        sofar'
-                                ) inc sofar in
-                                (* All outgoing edges *)
-                                let _ = AdjSet.fold (fun nxt sofar'' ->
-                                    let (_, value, wgts') = Hashtbl.find belltable nxt in
-                                    let cost    = wfind wgts nxt |> Measure.measure in
-                                    let value'  = wbind (Measure.add) cost sofar'' in
-                                    (* relaxation *)
-                                    if wcompare (Measure.compare) value' value = -1 then
-                                        let _ = Hashtbl.replace belltable nxt (Some elt, value', wgts') in
-                                        sofar''
-                                    else
-                                        sofar''
-                                ) out sofar'' in ()
-                            ) adjs in iter (sweep + 1)
-                    in let _  = iter 0 in ()
+                    let sweep () = List.fold_left (fun changed (u, v) ->
+                        let (_, du, wu) = Hashtbl.find belltable u in
+                        let (_, dv, wv) = Hashtbl.find belltable v in
+                        let alt = wbind (Measure.add) du (Measure.measure (wfind wu v)) in
+                        (* relaxation *)
+                        if wcompare (Measure.compare) alt dv < 0 then
+                            let _ = Hashtbl.replace belltable v (Some u, alt, wv) in true
+                        else changed
+                    ) false edges in
+                    let rec iter k = if not (sweep ()) then true else if k <= 0 then false else iter (k - 1) in
+                    iter maxsz
                 ;;
 
                 (**
-                   the Bellman-Ford algorithm can handle directed and undirected graphs with non-negative weights
-                   it can only handle directed graphs with negative weights, as long as we don't have negative cycles
-                   If there is a negative cycle we return it as part of the EdgeSet
+                   the Bellman-Ford algorithm: the walk from [start] to [target],
+                   as each vertex with its measure from [start] ([[]] if
+                   [target] can't be reached), and an empty set; or, if [start]
+                   reaches a closed walk of negative cost, [[]] and the edges
+                   of such a walk. It stops at the first sweep over the edges
+                   that changes nothing. In an undirected graph, an edge of
+                   negative weight is such a walk, there and back.
                 *)
                 let bellmanford start target graph =
-                    (* Set initial distance at `Inf except start *)
-                    let (sz, lst) = (G.fold_vertices (fun k (acc, lst) ->
-                        let w = G.weights_of k graph in
-                        if equal k start then
-                            acc + 1,
-                            (k, (None, `Val Measure.zero, w)) :: lst
-                        else
-                            acc + 1,
-                            (k, (None, `Inf, w)) :: lst
-                    ) graph (0, [])) in
-                    (* Hashtbl for tracking predecessors *)
-                    let belltable = Hashtbl.create sz in
-                    let _ = List.iter (fun (k, v) -> Hashtbl.add belltable k v) lst in
-                    (* upper bound of n - 1 sweeps for convergence *)
-                    let maxsz = sz - 1 in
-                    let _  = belliter belltable maxsz graph in
-                    (* Do an extra iteration to detect a negative cycle by marking
-                       edges that relax as part of a negative cycle
-                       *)
-                    let negcycles =  G.fold_vertices (
-                        fun elt acc ->
-                        let inc  = G.predset    elt graph in
-                        let out  = G.succset    elt graph in
-                        let (_, sofar, wgts) =  Hashtbl.find belltable elt in
-                        let (sofar'', acc') = AdjSet.fold (fun prv (sofar', acc') ->
-                            let (_, value, wgts') = Hashtbl.find belltable prv in
-                            let cost   = wfind wgts' elt |> Measure.measure  in
-                            let value' = wbind (Measure.add) cost value in
-                            (* relaxation *)
-                            if wcompare (Measure.compare)  value' sofar' = -1 then
-                                let _ = Hashtbl.replace belltable elt (Some prv, value', wgts) in
-                                (value', EdgeSet.add (prv, elt) acc')
-                            else
-                                (sofar', acc')
-                        ) inc (sofar, acc) in
-                        (* All outgoing edges *)
-                        let (_, acc'') = AdjSet.fold (fun nxt (sofar'', acc'') ->
-                            let (_, value, wgts') = Hashtbl.find belltable nxt in
-                            let cost    = wfind wgts nxt |> Measure.measure in
-                            let value'  = wbind (Measure.add) cost sofar'' in
-                            (* relaxation *)
-                            if wcompare (Measure.compare) value' value = -1 then
-                                let _ = Hashtbl.replace belltable nxt (Some elt, value', wgts') in
-                                (sofar'', EdgeSet.add (elt, nxt) acc'')
-                            else
-                                (sofar'', acc'')
-                        ) out (sofar'', acc') in acc''
-                    ) graph EdgeSet.empty in
-                    let pl = PathSet.of_seq @@ Seq.map (fun (k, (p,v,_)) ->
-                        let p' = Option.value ~default:k p in mkpath k p' v
-                    ) @@ Hashtbl.to_seq belltable in
-                    (bellresolve start target pl, negcycles)
+                    let n = G.fold_vertices (fun _ n -> n + 1) graph 0 in
+                    let edges = G.fold_vertices (fun u acc ->
+                        let w = G.weights_of u graph in
+                        AdjSet.fold (fun v acc -> (u, v, Measure.measure (wfind w v)) :: acc) (G.succset u graph) acc
+                    ) graph [] in
+                    (* the distance and the predecessor of each vertex reached *)
+                    let tbl = Hashtbl.create (max n 1) in
+                    let _ = Hashtbl.replace tbl start (`Val Measure.zero, None) in
+                    let relaxed u v w = match Hashtbl.find_opt tbl u with
+                        | None -> None
+                        | Some (du, _) ->
+                            let alt = wbind (Measure.add) du w in
+                            match Hashtbl.find_opt tbl v with
+                            | Some (dv, _) when wcompare (Measure.compare) alt dv >= 0 -> None
+                            | _ -> Some alt
+                    in
+                    (* one sweep: the last vertex it changed *)
+                    let sweep () = List.fold_left (fun last (u, v, w) -> match relaxed u v w with
+                        | Some alt -> let _ = Hashtbl.replace tbl v (alt, Some u) in Some v
+                        | None     -> last
+                    ) None edges in
+                    (* at most n - 1 sweeps, and one more to check *)
+                    let rec rounds k = match sweep () with
+                        | None   -> None
+                        | Some x -> if k <= 0 then Some x else rounds (k - 1)
+                    in
+                    let pred v = Option.bind (Hashtbl.find_opt tbl v) snd in
+                    match rounds (n - 1) with
+                    | None ->
+                        let rec back v k acc = match Hashtbl.find_opt tbl v with
+                            | None -> []
+                            | Some (d, p) ->
+                                let acc = (v, d) :: acc in
+                                if equal v start then acc else
+                                    match p with
+                                    | Some p when k > 0 -> back p (k - 1) acc
+                                    | _ -> []
+                        in (back target n [], EdgeSet.empty)
+                    | Some x ->
+                        (* n steps back from the last vertex changed are on a
+                           closed walk of negative cost, along the predecessors *)
+                        let rec back_n k v = if k = 0 then Some v else Option.bind (pred v) (back_n (k - 1)) in
+                        let rec collect y v k acc = match pred v with
+                            | Some p when k > 0 ->
+                                let acc = EdgeSet.add (p, v) acc in
+                                if equal p y then Some acc else collect y p (k - 1) acc
+                            | _ -> None
+                        in
+                        let cycle = Option.bind (back_n n x) (fun y -> collect y y n EdgeSet.empty) in
+                        (* if the predecessors do not go round, which they should,
+                           the edges that would still relax *)
+                        let still () = List.fold_left (fun acc (u, v, w) ->
+                            if Option.is_some (relaxed u v w) then EdgeSet.add (u, v) acc else acc
+                        ) EdgeSet.empty edges in
+                        ([], match cycle with Some c -> c | None -> still ())
                 ;;
 
+                (** the walk from [start] to [target] in what [floydwarshall]
+                    gives, as each vertex with its measure from [start]; [None]
+                    if [target] can't be reached from [start], or if a walk
+                    between them can go round a closed walk of negative cost
+                    (with [~negcycles:true], its distance is [`NegInf]) *)
                 let floydwresolve start target dist pred map =
                     (* decode node indices *)
                     let  decode idx = snd @@ List.nth map idx in
                     let* sidx = List.find_opt (fun (_i, n) -> equal n start)  map in
                     let* tidx = List.find_opt (fun (_i, n) -> equal n target) map in
                     let  s,e = fst sidx, fst tidx in
-                    let rec iter at path  =
-                        if not (at = s) then
-                            let d   = dist.(s).(at) in
-                            let at' = pred.(s).(at) in
-                            if wcompare (Int.compare) at' `Nan = 0  then
-                                (* denote a negative cycle! *)
-                                Some ((target, `Nan) :: path)
-                            else
-                                let v  = decode at in
-                                let c' = wapply (Fun.id) at' in
-                                iter c' ((v, d) :: path)
-                        else
-                            Some ((start, `Val Measure.zero) :: path)
-                    in iter e []
+                    match dist.(s).(e) with
+                    | `Val _ ->
+                        let rec iter at k path =
+                            if at = s then Some ((start, `Val Measure.zero) :: path)
+                            else if k = 0 then None
+                            else match pred.(s).(at) with
+                                | `Val at' -> iter at' (k - 1) ((decode at, dist.(s).(at)) :: path)
+                                | _ -> None
+                        in iter e (Array.length dist) []
+                    | _ -> None
                 ;;
 
-                (** All pairs shortest path via Floyd Warshall using a matrix, negative cycles are not detected by
-                    default  *)
+                (** All pairs shortest path via Floyd Warshall using a matrix:
+                    the distances, the predecessors, and which vertex each index
+                    is. A vertex is at zero from itself, unless a loop on it
+                    weighs less. A closed walk of negative cost makes some
+                    vertex reach itself below zero; with [~negcycles:true],
+                    every distance that can go round one is [`NegInf]. *)
                 let floydwarshall ?(negcycles=false) graph =
                     (* get distance matrix with non-existent edges at infinity *)
                     let dist, map = wgtmatrix (fun x -> `Val x) `Inf graph in
 
                     let sz = List.length map in
+                    let zero = `Val Measure.zero in
+                    let _ = for i = 0 to sz - 1 do
+                        if wcompare (Measure.compare) zero dist.(i).(i) < 0 then dist.(i).(i) <- zero
+                    done in
                     (* reconstruction matrix should point to i by default or null *)
                     let next = _init_matrix sz sz (fun i j ->
                         if wcompare (Measure.compare) dist.(i).(j) `Inf != 0 then
@@ -2041,21 +1986,18 @@ module MakeGraph(Unique: GraphElt): Graph with type elt := Unique.t and type edg
                         done) in
 
                     let _ = if not negcycles then () else
-                        (* extra iterations which check if a path is improved to
-                           detect a negative cycle similar to bellmanford *)
+                        (* every walk that can go round a vertex that reaches
+                           itself below zero has no shortest distance *)
                         (for k = 0 to idx do
-                            for i = 0 to idx do
-                                for j = 0 to idx do
-                                    let ik     = dist.(i).(k) in
-                                    let kj     = dist.(k).(j) in
-                                    let ik_kj  = wbind (Measure.add) ik kj in
-                                    let ik_kj' = dist.(i).(j) in
-                                    (* compare widist.th current calculation *)
-                                    if wcompare (Measure.compare) ik_kj ik_kj' = -1 then
-                                        let _  = next.(i).(j) <- `NegInf in
-                                        dist.(i).(j) <- `NegInf
+                            if wcompare (Measure.compare) dist.(k).(k) zero < 0 then
+                                for i = 0 to idx do
+                                    for j = 0 to idx do
+                                        if wcompare (Measure.compare) dist.(i).(k) `Inf <> 0
+                                        && wcompare (Measure.compare) dist.(k).(j) `Inf <> 0 then
+                                            let _ = next.(i).(j) <- `NegInf in
+                                            dist.(i).(j) <- `NegInf
+                                    done
                                 done
-                            done
                         done) in
                     dist, next, map
                 ;;
@@ -3084,20 +3026,26 @@ module MakeGraph(Unique: GraphElt): Graph with type elt := Unique.t and type edg
 
             include A.Path.Compute (Measure)
 
-            (** allpairs shortest paths best suited for sparse weighted directed graphs
-                if temp is equal to any value in the graph it will overwrite it
-                so it needs to be chosen carefully - we don't check for negative
-                cycles here!
+            (** the reweighting of Johnson's algorithm, for sparse weighted
+                directed graphs: the graph with each edge [u -> v] of weight
+                [w] at [w + h u - h v], which is at least zero, so that
+                [dijkstra] can be run on it from every vertex, and a function
+                that gives back the weight [w] of [u -> v] from the new one.
+                [h] comes from Bellman-Ford, from [temp], a vertex added with
+                an edge of weight zero to every other.
 
-                If the graph had negative weights, it will be "reweighted" to
-                positive weights such that dijkstra can be applied!. This also*)
+                Raises [Invalid_argument] if [temp] is a vertex of the graph,
+                and [Failure] if the graph has a closed walk of negative cost.
+                For the shortest paths themselves, see [Shortest.All]. *)
             let johnsons temp graph =
+                let _ = if NodeMap.mem temp graph then
+                    invalid_arg "johnsons: the temporary vertex is a vertex of the graph" in
                 (* temporary external source node *)
                 let g', sz = NodeMap.fold (fun e _ (g, sz') ->
                     (add_weight (Measure.zero) temp e g, sz' + 1)
                 ) graph (add temp graph, 0) in
                 (* also includes the temp vertex *)
-                let ht = Hashtbl.create sz in
+                let ht = Hashtbl.create (sz + 1) in
                 (* assume all nodes start at infinity for bellman ford relaxation except temp *)
                 let _  = NodeMap.iter (fun k {edg=w;_} ->
                     let w' v = Weights.find_opt v w in
@@ -3106,9 +3054,10 @@ module MakeGraph(Unique: GraphElt): Graph with type elt := Unique.t and type edg
                     else
                         Hashtbl.add ht k (None, `Inf, w')
                 ) g' in
-                (* reweighting with bellman ford *)
-                let _  = belliter ht (sz-1) g' in
-                (* reweight the graph *)
+                (* reweighting with bellman ford: sz + 1 vertices, so sz sweeps *)
+                let _  = if not (belliter ht sz g') then
+                    failwith "johnsons: a closed walk of negative cost" in
+                (* reweight the graph, without temp *)
                 let g'' = NodeMap.map (
                     fun {inc; out; lab=u; edg=wgt} ->
                     let (_, d_u, _) = Hashtbl.find ht u in
@@ -3119,7 +3068,7 @@ module MakeGraph(Unique: GraphElt): Graph with type elt := Unique.t and type edg
                         let w_uv' = wbind (Measure.sub) w_uv d_v in
                         wapply (fun w -> Vertex.update v acc w) w_uv'
                     ) out wgt in {inc; out; lab=u; edg=wgt'}
-                ) g' in
+                ) graph in
                 (* A way to restore weights from f -> t *)
                 let restore f t edgev =
                     let (_,h_v,_) = Hashtbl.find ht t in

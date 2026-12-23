@@ -6,8 +6,10 @@
    Disjoint and the legacy Unionfind.MakeDisjointSet, the spanning tree
    workloads Span and the legacy Graph.Span, the toposort ones Toposort
    and the legacy Graph.toposort, the clique ones Clique and the legacy
-   Graph.Cluster, each with and without its pivot, and the Euler ones Euler
-   and the legacy Graph.Path.hierholzer.
+   Graph.Cluster, each with and without its pivot, the Euler ones Euler
+   and the legacy Graph.Path.hierholzer, and the shortest-path ones Shortest
+   and the legacy Graph.Path.dijkstra and bellmanford, and Shortest.All and
+   the legacy Graph.Path.floydwarshall.
 
    Each workload builds its input once, in [prepare], outside what is measured,
    and returns the function to measure. The graphs are random but fixed: the
@@ -51,6 +53,9 @@ module Legacy = Heap.MakeFibHeap (Heap.Adapt (Int))
 module Tree     = Span.Make (Uadj) (Int)
 module Old      = Graph.MakeGraph (struct type t = int type edge = int let compare = Int.compare end)
 module Old_span = Old.Span (Graph.Adapt (Int))
+module Paths    = Shortest.Make (Adj) (Int)
+module All_paths = Shortest.All.Make (Adj) (Int)
+module Old_path = Old.Path.Compute (Graph.Adapt (Int))
 
 module Dsu    = Disjoint.Make (Int) (Map.Make (Int)) (Parray)
 module Oldsu  = Unionfind.MakeDisjointSet (struct
@@ -116,6 +121,27 @@ let span_old n es =
     List.fold_left (fun g (u, v, w) -> Old.add_weight2 w u v g) g es
 
 let span_sizes = [ 1_000; 10_000 ]
+
+(* a directed graph for the shortest paths: the random tree, each edge from
+   the vertex before to the one after, so that 0 reaches every vertex, and the
+   random edges, about five edges per vertex in all, each with a random weight
+   from 0 to 999. The same edges, as an Adj graph and as a legacy Graph. *)
+let path_edges n =
+    let st = Random.State.make [| n; 17 |] in
+    List.map (fun (u, v) -> (u, v, Random.State.int st 1_000)) (tree_edges n @ random_edges n)
+
+let path_adj n es : int Adj.graph =
+    let g = List.fold_left (fun g v -> Adj.add_vertex v g) Adj.empty (List.init n Fun.id) in
+    List.fold_left (fun g (u, v, w) -> Adj.add_weight w u v g) g es
+
+let path_old n es =
+    let g = List.fold_left (fun g v -> Old.add v g) Old.empty (List.init n Fun.id) in
+    List.fold_left (fun g (u, v, w) -> Old.add_weight w u v g) g es
+
+let path_sizes = [ 1_000; 10_000 ]
+
+(* between every two vertices: n^3 for Floyd-Warshall, so smaller graphs *)
+let all_sizes = [ 100; 300 ]
 
 (* each pair of vertices joined with probability 1/2: a dense graph, with
    many maximal cliques *)
@@ -517,6 +543,35 @@ let all = [
     { name = "span/prim-legacy"; doc = "legacy Graph.Span.prim (Heap.MakeFibHeap) from vertex 0, on the same graph";
       sizes = span_sizes; profile = 100_000;
       prepare = (fun n -> let g = span_old n (span_edges n) in fun () -> ignore (Old_span.prim 0 g)) };
+
+    { name = "shortest/dijkstra-verified"; doc = "Shortest.dijkstra (Fibheap) from vertex 0, on a directed graph of n vertices, 5n edges";
+      sizes = path_sizes; profile = 100_000;
+      prepare = (fun n -> let g = path_adj n (path_edges n) in fun () -> ignore (Paths.dijkstra g 0)) };
+
+    { name = "shortest/dijkstra-legacy"; doc = "legacy Graph.Path.dijkstra from vertex 0 to vertex n - 1, on the same graph";
+      sizes = path_sizes; profile = 10_000;
+      prepare = (fun n -> let g = path_old n (path_edges n) in fun () -> ignore (Old_path.dijkstra 0 (n - 1) g)) };
+
+    { name = "shortest/bellman-ford-verified"; doc = "Shortest.bellman_ford from vertex 0, on the same graph";
+      sizes = path_sizes; profile = 100_000;
+      prepare = (fun n -> let g = path_adj n (path_edges n) in fun () -> ignore (Paths.bellman_ford g 0)) };
+
+    (* a minute a run at 10000 vertices: only the smaller size *)
+    { name = "shortest/bellman-ford-legacy"; doc = "legacy Graph.Path.bellmanford from vertex 0 to vertex n - 1, on the same graph";
+      sizes = [ 1_000 ]; profile = 1_000;
+      prepare = (fun n -> let g = path_old n (path_edges n) in fun () -> ignore (Old_path.bellmanford 0 (n - 1) g)) };
+
+    { name = "shortest/all-floyd-warshall-verified"; doc = "Shortest.All.floyd_warshall, on a directed graph of n vertices, 5n edges";
+      sizes = all_sizes; profile = 300;
+      prepare = (fun n -> let g = path_adj n (path_edges n) in fun () -> ignore (All_paths.floyd_warshall g)) };
+
+    { name = "shortest/all-johnson-verified"; doc = "Shortest.All.johnson (Fibheap), on the same graph";
+      sizes = all_sizes; profile = 1_000;
+      prepare = (fun n -> let g = path_adj n (path_edges n) in fun () -> ignore (All_paths.johnson g)) };
+
+    { name = "shortest/all-floyd-warshall-legacy"; doc = "legacy Graph.Path.floydwarshall, on the same graph";
+      sizes = all_sizes; profile = 300;
+      prepare = (fun n -> let g = path_old n (path_edges n) in fun () -> ignore (Old_path.floydwarshall g)) };
 ]
 
 let find name = List.find_opt (fun w -> w.name = name) all

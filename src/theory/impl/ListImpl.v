@@ -72,6 +72,15 @@
     the adjacency-set graphs, directed and undirected, and [NatPrim] minimum
     spanning trees of the undirected ones (algo/span).
 
+    [ZWeight] implements the weights of the shortest paths (algo/path/Walks.v)
+    with the integers, which may be below zero. [ZDist] orders the pairs of a
+    distance and a vertex, and [ZDistHeap] is their Fibonacci heap.
+    [ZPaths] and [ZUndirectedPaths] find shortest paths from a vertex, by
+    Dijkstra's algorithm and Bellman-Ford, in the adjacency-set graphs,
+    directed and undirected (algo/path/Single.v); [ZAllPaths] between every
+    two vertices, by Floyd-Warshall and Johnson's algorithm, in the
+    directed ones (algo/path/All.v).
+
     [NatUGraph] and [NatArcUGraph] are their undirected graphs ([ugraph],
     GraphUndirected.v), with the same check. *)
 
@@ -93,6 +102,7 @@ From Fungi.algo.serde Require GraphSerde.
 From Fungi.spec Require FibHeap.
 From Fungi.support Require FibHeap UnionFind.
 From Fungi.algo.span Require Edges Kruskal Prim.
+From Fungi.algo.path Require Relax Single All.
 
 (** The vertices of the models below: [nat], with its boolean equality. The
     list implementations take any [EqSig]. *)
@@ -636,6 +646,49 @@ Module NatEdgeHeap := support.FibHeap.Laws NatEdge.
 Module NatKruskal           := Kruskal.KruskalLaws NatWeight NatEq NatUnionFind NatEdge NatEdgeHeap NatView.
 Module NatUndirectedKruskal := Kruskal.KruskalLaws NatWeight NatEq NatUnionFind NatEdge NatEdgeHeap NatUndirectedView.
 Module NatPrim              := Prim.PrimLaws NatWeight NatEq NatSet NatEdge NatEdgeHeap NatUndirectedView.
+
+(** Integers, as weights that may be below zero: for the shortest paths. *)
+Module ZWeight <: Walks.LawfulPathWeightSig with Definition t := BinInt.Z.
+  Definition t    : Type := BinInt.Z.
+  Definition zero : t := BinInt.Z.zero.
+  Definition add  : t -> t -> t := BinInt.Z.add.
+  Definition leb  : t -> t -> bool := BinInt.Z.leb.
+  Lemma add_assoc x y z : add x (add y z) = add (add x y) z.
+  Proof. apply BinInt.Z.add_assoc. Qed.
+  Lemma add_0_l x : add zero x = x.
+  Proof. reflexivity. Qed.
+  Lemma add_0_r x : add x zero = x.
+  Proof. apply BinInt.Z.add_0_r. Qed.
+  Lemma add_comm x y : add x y = add y x.
+  Proof. apply BinInt.Z.add_comm. Qed.
+  Lemma leb_total x y : leb x y = true \/ leb y x = true.
+  Proof. unfold leb. rewrite !BinInt.Z.leb_le. lia. Qed.
+  Lemma leb_trans x y z : leb x y = true -> leb y z = true -> leb x z = true.
+  Proof. unfold leb. rewrite !BinInt.Z.leb_le. lia. Qed.
+  Lemma leb_antisym x y : leb x y = true -> leb y x = true -> x = y.
+  Proof. unfold leb. rewrite !BinInt.Z.leb_le. lia. Qed.
+  Lemma add_leb_mono x y z : leb x y = true -> leb (add x z) (add y z) = true.
+  Proof. unfold leb, add. rewrite !BinInt.Z.leb_le. lia. Qed.
+  Lemma add_leb_cancel x y z : leb (add x z) (add y z) = true -> leb x y = true.
+  Proof. unfold leb, add. rewrite !BinInt.Z.leb_le. lia. Qed.
+  (** Johnson's algorithm subtracts too (algo/path/Johnson.v). *)
+  Definition sub  : t -> t -> t := BinInt.Z.sub.
+  Lemma sub_add x y : add (sub x y) y = x.
+  Proof. unfold add, sub. lia. Qed.
+End ZWeight.
+
+(** The shortest paths from a vertex, by Dijkstra's algorithm and by
+    Bellman-Ford, over the directed graphs and the undirected ones, with
+    integer weights, the list sets and maps, and the Fibonacci heap of pairs
+    of a distance and a vertex. *)
+Module ZDist      := Relax.QOrder ZWeight NatEq.
+Module ZDistHeap  := support.FibHeap.Laws ZDist.
+Module ZPaths           := Single.SingleSourceLaws ZWeight NatEq NatSet NatMap ZDist ZDistHeap NatView.
+Module ZUndirectedPaths := Single.SingleSourceLaws ZWeight NatEq NatSet NatMap ZDist ZDistHeap NatUndirectedView.
+
+(** The shortest paths between every two vertices, by Floyd-Warshall and by
+    Johnson's algorithm, over the directed graphs (algo/path/All.v). *)
+Module ZAllPaths := All.AllPairsLaws ZWeight NatEq NatSet NatMap ZDist ZDistHeap NatView.
 
 (** The two models agree: the same construction script builds equivalent
     graphs with each, by [gequiv_gc_run]. *)

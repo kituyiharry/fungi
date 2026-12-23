@@ -879,3 +879,128 @@ Section Spanning.
     conn (NatPrim.wedges_of g) s x -> conn (NatPrim.prim g s) s x.
   Proof. intros Hs Hx. apply (NatPrim.prim_conn g I s Hs eq_refl), Hx. Qed.
 End Spanning.
+
+(** ** Shortest paths
+
+    [ZPaths] (algo/path/Single.v) on directed graphs with integer weights,
+    some below zero:
+<<
+        1 --4--> 2 --(-2)--> 4
+        |        ^           ^
+        1        2           |
+        |        |           |
+        +------> 3 ----5-----+
+>>
+    and [5] on its own. The shortest walk from [1] to [4] is
+    [1 -> 3 -> 2 -> 4], of cost [1 + 2 - 2 = 1]. *)
+
+Section ShortestPaths.
+  Open Scope Z_scope.
+
+  Definition zbase : NatGraph.graph Z :=
+    gc_run [GcVertex 1%nat; GcVertex 2%nat; GcVertex 3%nat; GcVertex 4%nat; GcVertex 5%nat].
+
+  Definition zg : NatGraph.graph Z :=
+    gc_weight (-2) 2%nat 4%nat (gc_weight 5 3%nat 4%nat (gc_weight 2 3%nat 2%nat
+      (gc_weight 1 1%nat 3%nat (gc_weight 4 1%nat 2%nat zbase)))).
+
+  Lemma wf_zg : wf zg.
+  Proof. unfold zg. repeat apply wf_gc_weight. apply wf_gc_run. Qed.
+
+  (** Dijkstra's algorithm refuses it, giving the edge below [zero]. *)
+  Example zg_dijkstra : match ZPaths.dijkstra zg 1%nat with inr e => Some e | inl _ => None end
+                        = Some (2%nat, 4%nat).
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** Bellman-Ford gives a shortest walk to each vertex reached, with its
+      cost, and none to [5]. *)
+  Example zg_bellman_ford :
+    match ZPaths.bellman_ford zg 1%nat with
+    | inl r => map (ZPaths.path r) [1; 2; 3; 4; 5]%nat
+    | inr _ => []
+    end = [Some ([1%nat], 0); Some ([1; 3; 2]%nat, 3); Some ([1; 3]%nat, 1);
+           Some ([1; 3; 2; 4]%nat, 1); None].
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** So no walk from [1] to [4] costs less than [1]: from the laws, without
+      listing the walks. *)
+  Theorem zg_shortest q c : ZPaths.DL.WK.walk (NatView.weight_of zg) 1%nat 4%nat q c -> 1 <= c.
+  Proof.
+    intro Hw. pose proof zg_bellman_ford as P.
+    destruct (ZPaths.bellman_ford zg 1%nat) as [r | cy] eqn:E; [| discriminate].
+    cbn [map] in P. injection P as _ _ _ P4 _.
+    destruct (ZPaths.bellman_ford_path zg wf_zg 1%nat r 4%nat _ _ E P4) as [_ Hmin].
+    apply Z.leb_le, (Hmin q c Hw).
+  Qed.
+
+  (** And no walk at all reaches [5]. *)
+  Theorem zg_unreached : ~ exists q c, ZPaths.DL.WK.walk (NatView.weight_of zg) 1%nat 5%nat q c.
+  Proof.
+    intro Hw. pose proof zg_bellman_ford as P.
+    destruct (ZPaths.bellman_ford zg 1%nat) as [r | cy] eqn:E; [| discriminate].
+    cbn [map] in P. injection P as _ _ _ _ P5.
+    destruct (proj2 (ZPaths.bellman_ford_reach zg wf_zg 1%nat r 5%nat E) Hw) as (q & c & Hp). congruence.
+  Qed.
+
+  (** With an edge [4 -> 3] of weight [-1], the closed walk [2 -> 4 -> 3 -> 2]
+      costs [-2 - 1 + 2 = -1]: no walk is shortest, and Bellman-Ford gives the
+      closed walk. *)
+  Definition zcycle : NatGraph.graph Z := gc_weight (-1) 4%nat 3%nat zg.
+
+  Example zcycle_bellman_ford :
+    match ZPaths.bellman_ford zcycle 1%nat with inr c => c | inl _ => [] end = [2; 4; 3; 2]%nat.
+  Proof. vm_compute. reflexivity. Qed.
+
+  Theorem zcycle_neg : ZPaths.DL.WK.neg_cycle (NatView.weight_of zcycle) 1%nat.
+  Proof.
+    apply (ZPaths.bellman_ford_neg_iff zcycle (wf_gc_weight _ _ _ _ wf_zg)).
+    destruct (ZPaths.bellman_ford zcycle 1%nat) as [r | c] eqn:E; [| eauto].
+    pose proof zcycle_bellman_ford as P. rewrite E in P. discriminate.
+  Qed.
+
+  (** With the edge [2 -> 4] at [2] instead, no weight is below [zero]: both
+      algorithms give the same walks. *)
+  Definition zpos : NatGraph.graph Z := gc_weight 2 2%nat 4%nat zg.
+
+  Example zpos_both :
+    (match ZPaths.dijkstra zpos 1%nat with inl r => map (ZPaths.path r) [1; 2; 3; 4; 5]%nat | inr _ => [] end,
+     match ZPaths.bellman_ford zpos 1%nat with inl r => map (ZPaths.path r) [1; 2; 3; 4; 5]%nat | inr _ => [] end)
+    = let p := [Some ([1%nat], 0); Some ([1; 3; 2]%nat, 3); Some ([1; 3]%nat, 1);
+                Some ([1; 3; 2; 4]%nat, 5); None] in (p, p).
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** **** Between every two vertices *)
+
+  (** Floyd-Warshall and Johnson's algorithm, on [zg]: every distance, from
+      each of the vertices [1] to [5] to each. Both give the same, and from
+      [1] the same as Bellman-Ford. *)
+  Definition zall (tb : ZAllPaths.table) : list (list (option Z)) :=
+    map (fun s => map (ZAllPaths.distance tb s) [1; 2; 3; 4; 5]%nat) [1; 2; 3; 4; 5]%nat.
+
+  Example zg_all :
+    (match ZAllPaths.floyd_warshall zg with inl tb => zall tb | inr _ => [] end,
+     match ZAllPaths.johnson zg with inl tb => zall tb | inr _ => [] end)
+    = let d := [[Some 0; Some 3; Some 1; Some 1; None];
+                [None; Some 0; None; Some (-2); None];
+                [None; Some 2; Some 0; Some 0; None];
+                [None; None; None; Some 0; None];
+                [None; None; None; None; Some 0]] in (d, d).
+  Proof. vm_compute. reflexivity. Qed.
+
+  Example zg_all_path :
+    match ZAllPaths.johnson zg with inl tb => ZAllPaths.path tb 3%nat 4%nat | inr _ => None end
+    = Some ([3; 2; 4]%nat, 0).
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** Each [path] is a shortest walk, from any vertex. *)
+  Theorem zg_all_shortest tb s t q c : ZAllPaths.johnson zg = inl tb -> ZAllPaths.path tb s t = Some (q, c) ->
+    ZAllPaths.FL.WK.shortest (NatView.weight_of zg) s t q c.
+  Proof. apply (ZAllPaths.johnson_path zg wf_zg). Qed.
+
+  (** With the closed walk of negative cost in [zcycle], both fail, and give
+      it, each from its own first vertex. *)
+  Example zcycle_all :
+    (match ZAllPaths.floyd_warshall zcycle with inr c => c | inl _ => [] end,
+     match ZAllPaths.johnson zcycle with inr c => c | inl _ => [] end) = ([4; 3; 2; 4]%nat, [3; 2; 4; 3]%nat).
+  Proof. vm_compute. reflexivity. Qed.
+End ShortestPaths.

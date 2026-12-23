@@ -58,30 +58,7 @@ module type LawfulWeightSig =
   val leb : t -> t -> bool
  end
 
-(** A view with the weights of the edges. From OCaml, use [View.Weighted]. *)
-module type WeightedViewSig =
- sig
-  (** The vertices. *)
-  type elt
-
-  (** A graph with edge weights of the type it is given. *)
-  type 'x graph
-
-  (** Whether the graphs are directed or undirected. *)
-  val kind : View.kind
-
-  (** The vertices, each once. *)
-  val vertices_of : 'a1 graph -> elt list
-
-  (** [succs_of g u]: the vertices that [u] has an edge to, each once, and each
-      a vertex of [g]. In an undirected graph, they are the neighbours of
-      [u]. *)
-  val succs_of : 'a1 graph -> elt -> elt list
-
-  (** [weight_of g u v]: the weight of the edge [u -> v]; [None] if it has no
-      weight, or if there is no such edge. *)
-  val weight_of : 'a1 graph -> elt -> elt -> 'a1 option
- end
+module type WeightedViewSig = Sigs.WeightedViewSig
 
 (** Edges ordered by their weights, lightest first, as the elements of a heap
     (spec/FibHeap.v). Two edges are equal when their ends and weights are.

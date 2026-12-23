@@ -11,7 +11,8 @@
       [Fungi.Traversal], toposort/dune for [Fungi.Topological],
       laplacian/dune for [Fungi.Graphlaplacian], serde/dune
       for [Fungi.Graphserde], span/dune for [Fungi.Spanning], clique/dune
-      for [Fungi.Bronkerbosch], euler/dune for [Fungi.Hierholzer];
+      for [Fungi.Bronkerbosch], euler/dune for [Fungi.Hierholzer], shortest/dune
+      for [Fungi.Singlesource] and [Fungi.Allpairs];
     - src/applic/support/dune has the one for the supporting data structures:
       [Fungi.Fibheap].
 
@@ -71,6 +72,17 @@
       ordered by weight ([EdgeOrder]) and a heap of them, and the view of a
       graph with its weights. [Span] (algorithms/span/span.ml) applies them
       to [Disjoint], [Fibheap] and OCaml's sets.
+    - [Relax.QOrder] and [Single.SingleSource] -> [singlesource.ml]: shortest
+      paths from a vertex, by Dijkstra's algorithm and Bellman-Ford, as
+      functors over the weights ([WeightSig]), an equality on the vertices, a
+      set and a map of them, the pairs of a distance and a vertex ordered by
+      the distance ([QOrder]) and a heap of them, and the view of a graph with
+      its weights. [Shortest] (algorithms/shortest/shortest.ml) applies them
+      to [Fibheap] and OCaml's sets and maps.
+    - [All.AllPairs] -> [allpairs.ml]: shortest paths between every two
+      vertices, by Floyd-Warshall and Johnson's algorithm, as a functor over
+      the same, with weights that can be subtracted too ([PathGroupSig]).
+      [Shortest.All] applies it as [Shortest] does [singlesource.ml].
     - [GraphSerde.Make] and [GraphSerde.MakeUndirected] -> [graphserde.ml]:
       a graph as the statements of a DOT file and back, as functors over the
       labels of the vertices and of the weights ([LabelSig]) and a directed
@@ -107,6 +119,9 @@ Extract Inlined Constant Init.Nat.add => "(+)".
 (* [Init.Nat.even] would be extracted as a recursion on the predecessors, two
    at a time. *)
 Extract Inlined Constant Init.Nat.even => "(fun n -> n land 1 = 0)".
+(* [Init.Nat.leb], which compares the numbers of edges of two distances in the
+   shortest paths, would be extracted as a recursion on the predecessors. *)
+Extract Inlined Constant Init.Nat.leb => "(<=)".
 From Fungi.model Require Sigs AdjGraph ArcGraph UGraph Matrix View.
 From Fungi.transform Require AdjArc GraphMatrix UndirectedMatrix.
 From Fungi.algo.acyclic Require FindCycle.
@@ -118,6 +133,7 @@ From Fungi.algo.laplacian Require GraphLaplacian.
 From Fungi.algo.serde Require GraphSerde.
 From Fungi.support Require FibHeap UnionFind.
 From Fungi.algo.span Require Edges Kruskal Prim.
+From Fungi.algo.path Require Relax Single All.
 
 (** ** Rocq's list functions as OCaml's [List]
 
@@ -179,6 +195,13 @@ Extraction "disjoint.ml" support.UnionFind.Make.
    algorithm has the loops themselves, over its own view. *)
 Extraction Inline Edges.wedges_from.
 Extraction "spanning.ml" Edges.EdgeOrder Kruskal.Kruskal Prim.Prim.
+(* From here on, a Rocq [sum] is OCaml's [Either.t], whose constructors are in
+   the same order, and [pred] is inlined. They come here, so that the files
+   above stay as they were: only singlesource.ml and allpairs.ml have them. *)
+Extract Inductive sum => "Either.t" [ "Either.Left" "Either.Right" ].
+Extract Inlined Constant Init.Nat.pred => "(fun n -> Stdlib.max 0 (n - 1))".
+Extraction "singlesource.ml" Relax.QOrder Single.SingleSource.
+Extraction "allpairs.ml" All.AllPairs.
 
 (* From here on, a cell of a matrix is the type in src/applic/matrix.ml, so that
    [Matrix] is a matrix of the Laplacian's functor. It comes after

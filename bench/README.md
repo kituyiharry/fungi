@@ -136,6 +136,54 @@ of the legacy one (69 ms against 118 ms).
 dune exec bench/bench.exe -- -only span/          # the four side by side
 ```
 
+The `shortest/` workloads find shortest paths from vertex 0 two ways:
+`verified`, `Shortest.Make (Adj) (Int)` (over `Fibheap`, a `Set` and a
+`Map`, returning the tree of every vertex), and `legacy`, `Graph.Path`
+(over `Axiom`'s infinities, to vertex n - 1 only). The graph is the same for
+both: n vertices, directed, a random tree from 0 so that it reaches every
+vertex, and random edges, about 5n in all, with random weights from 0 to 999.
+
+| Workload | What it does |
+|---|---|
+| `shortest/dijkstra-*` | Dijkstra's algorithm |
+| `shortest/bellman-ford-*` | Bellman-Ford |
+| `shortest/all-floyd-warshall-*` | Floyd-Warshall, between every two vertices |
+| `shortest/all-johnson-verified` | Johnson's algorithm, between every two vertices |
+
+On one run (`-quota 1s`):
+
+| workload | Dijkstra, verified | Dijkstra, legacy | Bellman-Ford, verified | Bellman-Ford, legacy |
+|---|---|---|---|---|
+| 1000 vertices | 2.6 ms | 17 ms | 4.1 ms | 509 ms |
+| 10000 vertices | 44 ms | 2.6 s | 84 ms | 61 s |
+
+The legacy Dijkstra's finds the nearest vertex by a scan of all of them, so
+it takes time `O(n m)`, where the verified one takes `O((n + m) log m)`. The
+legacy Bellman-Ford does all its rounds; the verified one stops at the first
+that changes nothing, a few on these graphs. A minute a run at 10000
+vertices, the legacy Bellman-Ford is run on the smaller size only.
+
+The `shortest/all-*` workloads find the shortest paths between every two
+vertices, on the same kind of graph, smaller: `verified`,
+`Shortest.All.Make (Adj) (Int)`, by Floyd-Warshall and by Johnson's
+algorithm, and `legacy`, `Graph.Path.floydwarshall`. The legacy `johnsons`
+only reweights the edges, so it is not compared.
+
+| workload | Floyd-Warshall, verified | Johnson, verified | Floyd-Warshall, legacy |
+|---|---|---|---|
+| 100 vertices | 34 ms | 22 ms | 8.6 ms |
+| 300 vertices | 1.05 s | 289 ms | 202 ms |
+
+The legacy Floyd-Warshall keeps its distances in arrays, in time `O(n^3)`;
+the verified one keeps a `Map` for each row, `O(n^3 log n)`, about five times
+slower here. Johnson's algorithm, `O(n m log m)`, is faster on graphs with
+few edges, as these are, and gives the table that the legacy `johnsons`
+does not.
+
+```sh
+dune exec bench/bench.exe -- -only shortest/
+```
+
 ```sh
 dune exec bench/bench.exe -- -list
 ```

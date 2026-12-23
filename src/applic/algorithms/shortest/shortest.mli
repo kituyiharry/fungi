@@ -1,0 +1,334 @@
+(** Shortest paths from a vertex: Dijkstra's algorithm and Bellman-Ford;
+    and between every two vertices: Floyd-Warshall and Johnson's algorithm
+    ({!All}).
+
+    A walk goes from vertex to vertex along edges, and costs the sum of their
+    weights. A shortest walk from [s] to [t] is one that costs no more than
+    any other.
+
+    {[
+      module Roads = Ordgraph.Make_ord (String)
+      module P     = Shortest.Make (Roads) (Int)
+
+      (* a -> b of 4, a -> c of 1, c -> b of 2, b -> d of -2 *)
+      let g = Roads.(empty |> add_vertex "a" |> add_vertex "b" |> add_vertex "c"
+                     |> add_vertex "d" |> add_weight 4 "a" "b" |> add_weight 1 "a" "c"
+                     |> add_weight 2 "c" "b" |> add_weight (-2) "b" "d")
+
+      let r  = P.dijkstra g "a"          (* Error (Negative_edge ("b", "d")) *)
+      let t  = Result.get_ok (P.bellman_ford g "a")
+      let p  = P.path t "d"              (* Some ["a"; "c"; "b"; "d"] *)
+      let d  = P.distance t "d"          (* Some 1 *)
+    ]}
+
+    {1 What they give}
+
+    Both give the same {!S.tree}, from which {!S.path} reads a shortest walk to
+    any vertex, from the start, and {!S.distance} its cost. A vertex that no
+    walk from the start reaches has neither: its distance is infinite. The
+    start has the walk [[s]], of cost [zero], even if it is not a vertex of
+    the graph. An edge with no weight ([weight_of] gives [None]) is left out.
+    In an undirected graph, each edge can be taken either way.
+
+    Each fails in its own way, as an [Error]:
+
+    - {b Dijkstra's algorithm} needs every weight to be at least [zero]. If
+      one is not, it gives such an edge, as {!S.Negative_edge}, and nothing
+      else.
+    - {b Bellman-Ford} takes any weights. If a closed walk of negative cost
+      can be reached from the start, going round it again and again makes
+      walks as cheap as you like, and no walk is shortest. Then it gives such
+      a closed walk, as {!S.Negative_cycle}: its vertices, the first one again
+      at the end. In an undirected graph, an edge of negative weight is one,
+      there and back.
+
+    {1 Which walk}
+
+    Among the shortest walks to a vertex, the one given has the fewest
+    edges. So it never goes round a closed walk of cost [zero]. Where two such
+    walks are left, which one depends on the order of the edges.
+
+    {1 Weights}
+
+    The weights are any type that can be added and compared, {!Weight}, such
+    as [Int] or [Float]. Infinity is not a weight: a vertex that is not
+    reached has no distance, [None].
+
+    {1 Choosing the structures}
+
+    Dijkstra's algorithm keeps the vertices it may settle next in a heap.
+    {!Make} uses the verified {!Fibheap}, and a [Set] and a [Map] of vertices.
+    {!Make_with} takes a heap of your own: [Shortest.Make_with (G) (Int)
+    (Fibheap.Make)] is {!Make}. A vertex that comes nearer is put in the heap
+    again, and what is left of it behind is dropped when it comes out: the
+    heap needs no [decrease].
+
+    {1 What is proved}
+
+    The algorithms are extracted from Rocq ([src/theory/algo/path/]). For
+    every graph whose {!View.Weighted} keeps its laws, every heap that keeps
+    its, and weights whose order is total and whose sums keep it, strictly
+    ([x + z <= y + z] only if [x <= y]):
+
+    - {b A path is a shortest walk.} {!S.path} gives a walk of the graph from
+      the start, and no walk to the same vertex costs less.
+    - {b Every vertex reached has a path}, and no other.
+    - {b The distance is the cost of the path.}
+    - {b Dijkstra's algorithm fails exactly when an edge weighs less than
+      [zero]}, and the edge it gives does.
+    - {b Bellman-Ford fails exactly when the start reaches a closed walk of
+      negative cost}, and the list it gives is such a walk, from a vertex
+      that the start reaches. It is checked before it is given, and if the
+      check failed, the list would be empty; that it never does is not
+      proved, and the tests have never seen it.
+    - {b Both give the same distances} where both give a tree.
+
+    How: each algorithm only lowers a distance along an edge, so each
+    distance is the cost of a walk, read back along the predecessors. When
+    no edge leads anywhere more cheaply, every walk costs at least the
+    distance at its end, by induction along it. Dijkstra's algorithm is
+    there when its heap is empty, as each vertex it settles is as near as it
+    will get; Bellman-Ford when a round over the edges changes nothing, which
+    happens within as many rounds as there are vertices, unless there is a
+    closed walk of negative cost.
+
+    [Int] keeps the laws of the weights as long as no cost overflows. [Float]
+    does not, as its sums round: then the proofs are about what is computed.
+
+    {1 Compared with [Graph]}
+
+    {!Graph} has [dijkstra], [bellmanford] and [astar], over its own graphs,
+    with [Axiom] adding infinities to the weights. It gives one walk, to one
+    target, as each vertex with its distance, and [[]] if the target can't
+    be reached; its [bellmanford] gives instead the edges of a closed walk
+    of negative cost, if the start reaches one. They are not proved, but
+    [test/graph/shortest_tests.ml] checks them against this module on every
+    pair of vertices. Tests found them wrong before: [dijkstra] gave a walk
+    of infinite distances to a vertex it could not reach, [bellmanford]
+    raised [Failure] both there and for a closed walk of negative cost,
+    [astar] added the guess twice, and the nearest vertex was found by a
+    scan of every vertex.
+
+    {1 Cost}
+
+    Dijkstra's algorithm takes time [O((n + m) log m)] for [n] vertices and
+    [m] edges with {!Fibheap}, as each edge puts at most one pair in the heap.
+    Bellman-Ford takes [O(n m log n)]: at most [n] rounds over the edges,
+    each looking up a [Map]. An undirected graph lists each edge twice, once
+    from each end. *)
+
+(** {1 Weights} *)
+
+(** What the algorithms need of the weights: a sum, and a total order that
+    sums keep. OCaml's [Int] and [Float] are such modules as they are. *)
+module type Weight = Span.Weight
+
+(** A persistent heap, least first, as {!Fibheap.Make} gives: see
+    {!Span.Heap}. *)
+module type Heap = Span.Heap
+
+(** {1 The algorithms} *)
+
+(** What {!Make} and {!Make_with} give. *)
+module type S = sig
+    (** The vertices. *)
+    type elt
+
+    (** The weights. *)
+    type weight
+
+    (** The graphs, with weights of type ['w]. *)
+    type 'w graph
+
+    (** The shortest walks from a start: for each vertex reached, its distance
+        and the vertex before it. *)
+    type tree
+
+    (** Why there is no tree. *)
+    type error =
+        | Negative_edge of elt * elt
+            (** [(u, v)]: an edge [u -> v] of weight below [zero], which
+                Dijkstra's algorithm can't take. *)
+        | Negative_cycle of elt list
+            (** A closed walk of negative cost that the start reaches, as its
+                vertices, the first one again at the end. *)
+
+    (** [dijkstra g s]: the shortest walks from [s] in [g], by Dijkstra's
+        algorithm; [Error (Negative_edge (u, v))] if the edge [u -> v] weighs
+        less than [zero]. *)
+    val dijkstra : weight graph -> elt -> (tree, error) result
+
+    (** [bellman_ford g s]: the shortest walks from [s] in [g], by
+        Bellman-Ford; [Error (Negative_cycle c)] if [s] reaches a closed walk
+        [c] of negative cost. *)
+    val bellman_ford : weight graph -> elt -> (tree, error) result
+
+    (** The start. *)
+    val source : tree -> elt
+
+    (** [path r t]: a shortest walk from the start to [t], as its vertices,
+        the start first and [t] last; [None] if no walk reaches [t]. *)
+    val path : tree -> elt -> elt list option
+
+    (** [distance r t]: the cost of a shortest walk from the start to [t];
+        [None] if no walk reaches [t]. *)
+    val distance : tree -> elt -> weight option
+
+    (** Every vertex reached, with its distance, in the order of the
+        vertices. *)
+    val distances : tree -> (elt * weight) list
+end
+
+(** {1 Making them} *)
+
+(** The algorithms over the graphs of [G], with weights [W], and heaps made
+    by [H], which is given the pairs of a distance and a vertex. *)
+module Make_with (G : View.Weighted) (W : Weight) (H : Heap)
+    : S with type elt = G.elt and type weight = W.t and type 'w graph = 'w G.graph
+
+(** The algorithms over the graphs of [G], with weights [W], and {!Fibheap}. *)
+module Make (G : View.Weighted) (W : Weight)
+    : S with type elt = G.elt and type weight = W.t and type 'w graph = 'w G.graph
+
+(** {1 Between every two vertices} *)
+
+(** Shortest paths between every two vertices: Floyd-Warshall and Johnson's
+    algorithm.
+
+    {[
+      module A = Shortest.All.Make (Roads) (Int)
+
+      let tb = Result.get_ok (A.johnson g)   (* g as above *)
+      let p  = A.path tb "c" "d"              (* Some ["c"; "b"; "d"] *)
+      let d  = A.distance tb "c" "d"          (* Some 0 *)
+      let n  = A.distance tb "d" "a"          (* None *)
+    ]}
+
+    Both give the same {!All.S.table}: for each vertex [s], the tree of its
+    shortest walks, as {!Shortest.S.tree} has for one start. {!All.S.path} and
+    {!All.S.distance} read it as {!Shortest.S.path} and {!Shortest.S.distance}
+    do, with the start as one more argument. The same holds of them, for
+    each start: a vertex that [s] does not reach has neither, [s] itself
+    has [[s]] at [zero], the walk given has the fewest edges among the
+    shortest.
+
+    Both fail the same way, with {!All.S.Negative_cycle}: a closed walk of
+    negative cost, anywhere in the graph, as its vertices, the first one
+    again at the end. Then the shortest walks from the vertices that reach
+    it are not defined.
+
+    {1 Which one}
+
+    - {b Floyd-Warshall} takes time [O(n{^ 3} log n)] for [n] vertices, the
+      [log n] for the [Map] of each row, whatever the number of edges: for
+      graphs with many edges.
+    - {b Johnson's algorithm} takes time [O(n m log m)] for [m] edges: it
+      runs Bellman-Ford once, from a vertex it adds, with an edge of weight
+      [zero] to every other, to give each vertex [v] a weight [h v]. Then
+      each edge [u -> v] of weight [w] weighs [w + h u - h v], which is at
+      least [zero], and Dijkstra's algorithm runs from every vertex. For
+      graphs with few edges.
+
+    {1 Weights}
+
+    Johnson's algorithm subtracts weights: {!All.Weight} is {!Shortest.Weight}
+    with [sub], which [Int] and [Float] have.
+
+    {1 What is proved}
+
+    As for {!Shortest}, from Rocq ([src/theory/algo/path/Floyd.v],
+    [Johnson.v], [All.v]), with the laws there, and with [sub] undoing [add]
+    ([sub x y + y = x]), which [Int] keeps even when a sum overflows:
+
+    - {b A path is a shortest walk}, from every start.
+    - {b There is a path from [s] to [t] exactly when a walk from [s] reaches
+      [t].}
+    - {b The distance is the cost of the path.}
+    - {b Each fails exactly when some closed walk costs less than [zero]},
+      and the list it gives is one. It is checked before it is given, and
+      if the check failed, the list would be empty; that it never does is
+      not proved, and the tests have never seen it.
+    - {b Both give the same distances}, and the same as
+      {!Shortest.S.bellman_ford} from each vertex.
+
+    How: Floyd-Warshall lets each vertex [x] in turn be a pivot, and every
+    row that reaches [x] then takes the walks through [x] that are cheaper.
+    Once the pivots [K] are done, each row has every vertex at most as far
+    as every walk to it whose vertices in between are in [K], and that
+    repeats no vertex. With no closed walk of negative cost, every walk can
+    be cut down to one that repeats no vertex and costs no more, so in the
+    end each row is a shortest-path tree; and a closed walk of negative cost
+    has one in it that repeats no vertex, so in the end a vertex reaches
+    itself at less than [zero], which the algorithm checks for. Johnson's
+    algorithm: along a walk from [s] to [t] the new weights add up to its
+    cost plus [h s - h t], the same for every walk from [s] to [t], so the
+    trees of Dijkstra's algorithm, with [h t - h s] added to each distance,
+    are shortest-path trees for the weights as they were.
+
+    {1 Compared with [Graph]}
+
+    {!Graph} has [floydwarshall], with [Axiom]'s infinities, over arrays:
+    faster, but not proved; [test/graph/shortest_tests.ml] checks it against
+    this module. Its [johnsons] only gives the new weights, not the
+    distances. *)
+module All : sig
+    (** {!Shortest.Weight}, with [sub x y], [x - y]. *)
+    module type Weight = sig
+        include Weight
+
+        val sub : t -> t -> t
+    end
+
+    (** What {!Make} and {!Make_with} give. *)
+    module type S = sig
+        (** The vertices. *)
+        type elt
+
+        (** The weights. *)
+        type weight
+
+        (** The graphs, with weights of type ['w]. *)
+        type 'w graph
+
+        (** The shortest walks from every vertex: for each, the tree of its
+            shortest walks. *)
+        type table
+
+        (** Why there is no table. *)
+        type error =
+            | Negative_cycle of elt list
+                (** A closed walk of negative cost, as its vertices, the first
+                    one again at the end. *)
+
+        (** [floyd_warshall g]: the shortest walks between every two vertices
+            of [g], by Floyd-Warshall; [Error (Negative_cycle c)] if [c] is
+            a closed walk of negative cost. *)
+        val floyd_warshall : weight graph -> (table, error) result
+
+        (** [johnson g]: the same, by Johnson's algorithm. *)
+        val johnson : weight graph -> (table, error) result
+
+        (** [path tb s t]: a shortest walk from [s] to [t], as its vertices,
+            [s] first and [t] last; [None] if no walk from [s] reaches
+            [t]. *)
+        val path : table -> elt -> elt -> elt list option
+
+        (** [distance tb s t]: the cost of a shortest walk from [s] to [t];
+            [None] if no walk from [s] reaches [t]. *)
+        val distance : table -> elt -> elt -> weight option
+
+        (** [distances tb s]: every vertex that [s] reaches, with its
+            distance, in the order of the vertices. *)
+        val distances : table -> elt -> (elt * weight) list
+    end
+
+    (** The algorithms over the graphs of [G], with weights [W], and heaps
+        made by [H], for Johnson's algorithm. *)
+    module Make_with (G : View.Weighted) (W : Weight) (H : Heap)
+        : S with type elt = G.elt and type weight = W.t and type 'w graph = 'w G.graph
+
+    (** The algorithms over the graphs of [G], with weights [W], and
+        {!Fibheap}. *)
+    module Make (G : View.Weighted) (W : Weight)
+        : S with type elt = G.elt and type weight = W.t and type 'w graph = 'w G.graph
+end

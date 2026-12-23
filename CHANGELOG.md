@@ -313,6 +313,73 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   against every walk, that a trail or circuit is found when there is one.
   It also checks the legacy `Graph.Path.hierholzer` in the same way, which
   found the bugs below (see Fixed). The `euler/` benchmarks compare the two.
+- **`Shortest`: shortest paths from a vertex, verified**
+  (`src/theory/algo/path/`, `src/applic/algorithms/shortest/`). Dijkstra's
+  algorithm and Bellman-Ford, after `Graph.Path.dijkstra` and `bellmanford`,
+  over a `View` with weights, directed or undirected: `Shortest.Make (G) (W)`
+  gives `dijkstra` and `bellman_ford`, each returning a `tree` or an
+  `error` (`Negative_edge (u, v)`, `Negative_cycle c`), and `path`,
+  `distance` and `distances` to read the tree. An unreached vertex has no
+  distance: no `Axiom` infinities. It is extracted from
+  `Single.SingleSource`, a functor over the weights, an equality on the
+  vertices, a set and a map of them, the pairs of a distance and a vertex
+  (`Relax.QOrder`) with a heap of them, and the view; `Make_with` takes a
+  heap of your own. Dijkstra's puts a vertex in the heap again when it comes
+  nearer, so the heap needs no `decrease`. `Walks.v` defines walks, their
+  costs, shortest walks and closed walks of negative cost, for any edge
+  weights, and proves that every walk can be cut down to one with fewer
+  edges than there are vertices (`short_walk`). `Relax.v` proves, for both
+  algorithms, that once no edge leads anywhere more cheaply, the walks read
+  back along the predecessors are shortest (`ok_path`), reach every vertex
+  that can be reached (`ok_path_some`), and that no closed walk of negative
+  cost can be reached (`ok_no_neg`). Distances are compared by weight, then
+  by number of edges, so the walk back always ends, even over edges of
+  weight zero. `Dijkstra.v` proves that its loop ends there when no weight is
+  below zero, and that otherwise it gives such an edge; `BellmanFord.v` that
+  its rounds end there exactly when no closed walk of negative cost can be
+  reached, and that otherwise it gives one, checked. `Single.v` puts it
+  together over the view, and proves that both give the same distances.
+  The weights are `LawfulPathWeightSig`: those of `Span`, with sums that
+  keep the order strictly. `ListImpl.v` instantiates it over the integers
+  (`ZWeight`, `ZDist`, `ZDistHeap`, `ZPaths`, `ZUndirectedPaths`), and
+  `Examples.v` runs both on a graph with an edge below zero, and with a
+  closed walk of negative cost. `test/graph/shortest_tests.ml` checks on
+  random graphs, against every simple path and every simple closed walk,
+  that the paths are shortest with the fewest edges, and that each fails
+  exactly when it must. It also checks the legacy `Graph.Path.dijkstra` and
+  `bellmanford` against them, to the vertices that can be reached. The
+  `shortest/` benchmarks compare the two.
+- **`Shortest.All`: shortest paths between every two vertices, verified.**
+  Floyd-Warshall and Johnson's algorithm, after `Graph.Path.floydwarshall`
+  and `johnsons`: `Shortest.All.Make (G) (W)` gives `floyd_warshall` and
+  `johnson`, each returning a `table` or `Negative_cycle c`, and `path`,
+  `distance` and `distances`, which take the start too. The table has, for
+  each vertex, the tree of its shortest walks, as `Shortest` gives from one;
+  the weights need `sub` too (`All.Weight`). It is extracted from
+  `All.AllPairs`. `Floyd.v` proves Floyd-Warshall: once the pivots `K` are
+  done, each row has every vertex at most as far as every walk to it whose
+  vertices in between are in `K`, and that repeats no vertex
+  (`inside_step`), each row stays a tree that reads back (`pivot_good`), and
+  in the end every row is a shortest-path tree (`fw_ok`); a closed walk of
+  negative cost has one in it that repeats no vertex (`neg_simple`,
+  `Walks.v`), so a vertex then reaches itself below zero, which it checks
+  for (`fw_no_neg`, `fw_neg_iff`). `Johnson.v` proves Johnson's algorithm:
+  the potentials from Bellman-Ford, run from a vertex added with an edge of
+  weight zero to every other (over `option` vertices, `OptEq`, `OptMap`),
+  keep every new weight at least zero (`potential_feasible`); along a walk
+  the new weights add up to its cost plus a constant (`walk_unrw`); so the
+  trees of Dijkstra's algorithm, shifted back, are shortest-path trees
+  (`back_ok`, `jo_ok`). It fails exactly when some closed walk costs less
+  than zero (`jo_neg_iff`). `All.v` proves that both give shortest paths,
+  that they agree, and agree with Bellman-Ford from each vertex. The weights
+  are `LawfulPathGroupSig`: `LawfulPathWeightSig` with `sub`, and
+  `sub x y + y = x`. `ListImpl.v` adds `sub` to `ZWeight` and instantiates
+  it (`ZAllPaths`); `Examples.v` runs both on the graph of the
+  single-source examples, from every vertex, and on the one with a closed
+  walk of negative cost. `shortest_tests.ml` checks both on random graphs,
+  directed and undirected, against every simple path, and against
+  Bellman-Ford. The `shortest/all-*` benchmarks compare them with the legacy
+  `floydwarshall`, which keeps arrays and is faster at these sizes.
 - **`Span`: minimum spanning trees, verified** (`src/theory/algo/span/`,
   `src/applic/algorithms/span/`). Kruskal's and Prim's algorithms, after
   those of `Graph.Span`, now over the supporting structures: Kruskal's keeps
@@ -542,6 +609,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The shortest paths of `Graph.Path` (legacy) agree with the verified
+  `Shortest` and `Shortest.All`, on every pair of vertices.**
+  - `dijkstra` gave a walk of infinite distances to a vertex it could not
+    reach. It now gives `[]`. It found the nearest vertex by a scan of every
+    vertex, so took time `O(n m)`; its queue is now a balanced set.
+  - `astar` added the guess of the distance left twice, so could prefer a
+    dearer walk. It now orders by the distance from the start plus the guess,
+    and gives the distances from the start. A vertex that comes nearer is
+    looked at again, so a guess need not be consistent, only never too much.
+  - `bellmanford` raised `Failure "cycle in resolution"` both for a vertex it
+    could not reach and for a closed walk of negative cost. Now it gives
+    `[]` for the first. For the second it gives `[]` with the edges of such
+    a walk, where it used to give the edges that still relaxed. It stops at
+    the first sweep that changes nothing.
+  - `floydwarshall` put a vertex at infinity from itself, or at the cost of
+    a walk back to it. Now it puts it at zero, unless a loop weighs less.
+    With `~negcycles:true` it marked only some of the pairs a closed walk of
+    negative cost spoils, and `floydwresolve` then raised `Not_found`. Now
+    it marks every pair whose walk can go round one, and `floydwresolve`
+    gives `None` for those and for a vertex it can't reach.
+  - `johnsons` replaced a vertex of the graph that had the name of its
+    temporary vertex, and left that vertex in the graph it gave. Now it
+    raises `Invalid_argument` for such a name, leaves the vertex out, and
+    raises `Failure` for a closed walk of negative cost.
+
+  Found by `test/graph/shortest_tests.ml`, which checks each of them
+  against the verified code.
 - **`Graph.Path.hierholzer`, `Graph.direulpath` and `Graph.undeulpath`
   (legacy) find an Eulerian trail when there is one, and only then.**
   `hierholzer` did not check that every edge was taken, so on two separate

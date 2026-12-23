@@ -263,6 +263,40 @@ finds is a trail, and that if it finds none, there is none:
 undirected ones. It is fixed now (pass `~undirected:true` for an undirected
 graph), and `euler.mli` says what it got wrong.
 
+`Shortest` finds the shortest walks from a vertex to every other, by
+Dijkstra's algorithm, with the verified `Fibheap`, or by Bellman-Ford, which
+takes weights below zero. Both are extracted from Rocq, with a proof that each
+path is a shortest walk, that every vertex reached has one, and that each
+fails exactly when it must: Dijkstra's on an edge below zero, Bellman-Ford on
+a closed walk of negative cost, which it gives:
+
+```ocaml
+    module Net_paths = Shortest.Make(Net)(Float);;
+
+    let t = Result.get_ok (Net_paths.dijkstra g "A");;
+    Net_paths.path t "B";;                             (* Some ["A"; "B"] *)
+    Net_paths.distance t "B";;                         (* Some 2. *)
+    Net_paths.bellman_ford (Net.add_weight (-3.) "B" "A" g) "A";;
+                                         (* Error (Negative_cycle ["A"; "B"; "A"]) *)
+```
+
+`Shortest.All` finds them between every two vertices, by Floyd-Warshall or
+by Johnson's algorithm, which runs Bellman-Ford once and then Dijkstra's
+from every vertex. Both give the same table, one tree for each start, read
+the same way:
+
+```ocaml
+    module Net_all = Shortest.All.Make(Net)(Float);;
+
+    let tb = Result.get_ok (Net_all.johnson g);;
+    Net_all.path tb "A" "B";;                          (* Some ["A"; "B"] *)
+    Net_all.distance tb "B" "A";;                      (* None *)
+```
+
+The legacy `Graph.Path` (`dijkstra`, `astar`, `bellmanford`, `floydwarshall`,
+`johnsons`) is not proved, but the tests check it against these on every pair
+of vertices.
+
 `Traverse` visits what can be reached from some vertices, breadth-first
 (`Traverse.Bfs`) or depth-first (`Traverse.Dfs`). Both are one traversal,
 extracted from Rocq, over a frontier that holds what is still to visit: a queue

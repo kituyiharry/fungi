@@ -28,7 +28,9 @@
    ../../extract/graphserde.mli
    ../../extract/fibheap.mli
    ../../extract/disjoint.mli
-   ../../extract/spanning.mli))
+   ../../extract/spanning.mli
+   ../../extract/singlesource.mli
+   ../../extract/allpairs.mli))
  (action
   (with-stdout-to sigs.raw
    (run ../../../scripts/extract_docs.exe -collect %{mli}))))

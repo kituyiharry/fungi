@@ -155,8 +155,8 @@ let floyd_shortest _cx =
 
 let johnsons_smoke _cx =
     let (reweighted, _restore) = P.johnsons "__tmp__" path_graph in
-    check int "johnsons keeps all nodes (plus the temp source)"
-        (G.cardinal path_graph + 1) (G.cardinal reweighted)
+    check int "johnsons keeps all nodes, without the temp source"
+        (G.cardinal path_graph) (G.cardinal reweighted)
 ;;
 
 (* ---------------------------------------------------------------------- *)

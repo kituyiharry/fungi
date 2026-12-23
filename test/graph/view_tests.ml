@@ -73,8 +73,7 @@ let msccs (s: M.Scc.solution) =
 let cliques cs = List.sort compare (List.map G.AdjSet.to_list cs)
 
 (* a result, or the exception raised: the representations must agree on
-   both. dijkstra and bellmanford raise on some graphs whose target is
-   unreachable, the same way for every representation. *)
+   both *)
 let outcome f = match f () with
     | v                 -> Ok v
     | exception Failure e -> Error e
