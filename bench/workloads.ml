@@ -5,8 +5,9 @@
    legacy Heap.MakeFibHeap. The union-find workloads, in the same way, run
    Disjoint and the legacy Unionfind.MakeDisjointSet, the spanning tree
    workloads Span and the legacy Graph.Span, the toposort ones Toposort
-   and the legacy Graph.toposort, and the clique ones Clique and the legacy
-   Graph.Cluster, each with and without its pivot.
+   and the legacy Graph.toposort, the clique ones Clique and the legacy
+   Graph.Cluster, each with and without its pivot, and the Euler ones Euler
+   and the legacy Graph.Path.hierholzer.
 
    Each workload builds its input once, in [prepare], outside what is measured,
    and returns the function to measure. The graphs are random but fixed: the
@@ -28,6 +29,8 @@ module Cycle  = Acyclic.Make (Adj)
 module Ucycle = Acyclic.Make (Uadj)
 module Topo   = Toposort.Make (Adj)
 module Groups = Clique.Make (Uadj)
+module Walk   = Euler.Make (Adj)
+module Uwalk  = Euler.Make (Uadj)
 module Bfs    = Traverse.Bfs (Adj)
 module Dfs    = Traverse.Dfs (Adj)
 module Qbfs   = Traverse.Make (Traverse.Queue) (Adj)
@@ -127,6 +130,21 @@ let uold n es = build Old.add (fun u v g -> Old.add_edge v u (Old.add_edge u v g
 
 let clique_sizes = [ 1_000; 10_000 ]
 let dense_sizes  = [ 30; 50 ]
+
+(* a graph with an Eulerian circuit: the vertices in a random order, each
+   joined to the four after it, round the end. Directed, one edge leaves each
+   vertex and one arrives for each of the four; undirected, each vertex has
+   eight neighbours. 4n edges, all different when n > 8. *)
+let euler_edges n =
+    let st = Random.State.make [| n; 13 |] in
+    let p = Array.init n Fun.id in
+    for i = n - 1 downto 1 do
+        let j = Random.State.int st (i + 1) in
+        let t = p.(i) in p.(i) <- p.(j); p.(j) <- t
+    done;
+    List.concat_map (fun s -> List.init n (fun j -> (p.(j), p.((j + s) mod n)))) [ 1; 2; 3; 4 ]
+
+let euler_sizes = [ 1_000; 10_000 ]
 
 (* n random priorities, some of them the same *)
 let random_ints n =
@@ -320,6 +338,24 @@ let all = [
     { name = "clique/dense-legacy-pivot"; doc = "legacy Graph.Cluster.bronkerbosch2, the smallest vertex as pivot";
       sizes = dense_sizes; profile = 60;
       prepare = (fun n -> let g = uold n (dense_edges n) in fun () -> ignore (Old.Cluster.bronkerbosch2 g)) };
+
+    { name = "euler/directed-verified"; doc = "Euler.circuit on a directed graph with a circuit, 4n edges";
+      sizes = euler_sizes; profile = 50_000;
+      prepare = (fun n -> let g = adj n (euler_edges n) in fun () -> ignore (Walk.circuit g)) };
+
+    { name = "euler/directed-legacy"; doc = "legacy Graph.Path.hierholzer on the same graph";
+      sizes = euler_sizes; profile = 50_000;
+      prepare = (fun n ->
+          let g = build Old.add Old.add_edge Old.empty n (euler_edges n) in
+          fun () -> ignore (Old.Path.hierholzer g)) };
+
+    { name = "euler/undirected-verified"; doc = "Euler.circuit on the same edges, undirected";
+      sizes = euler_sizes; profile = 50_000;
+      prepare = (fun n -> let g = uadj n (euler_edges n) in fun () -> ignore (Uwalk.circuit g)) };
+
+    { name = "euler/undirected-legacy"; doc = "legacy Graph.Path.hierholzer ~undirected:true on the same graph, both ways";
+      sizes = euler_sizes; profile = 50_000;
+      prepare = (fun n -> let g = uold n (euler_edges n) in fun () -> ignore (Old.Path.hierholzer ~undirected:true g)) };
 
     { name = "traverse/bfs"; doc = "Traverse.Bfs from every vertex, as a forest";
       sizes = [ 1_000; 10_000 ]; profile = 50_000;

@@ -24,6 +24,7 @@ From Fungi.algo.acyclic Require Import Cycle.
 From Fungi.algo.traverse Require Import Traversal.
 From Fungi.algo.toposort Require Import TopoSort.
 From Fungi.algo.clique Require Import Clique.
+From Fungi.algo.euler Require Import Euler.
 From Fungi.model Require Import FibHeap.
 From Fungi.model Require Import UnionFind.
 From Fungi.algo.span Require Import Forest.
@@ -611,6 +612,49 @@ Section MaximalCliques.
   Example diamond_cliques : NatCliqueSearch.cliques adj_diamond = [[1]; [2]; [3]; [4]].
   Proof. vm_compute. reflexivity. Qed.
 End MaximalCliques.
+
+(** ** Eulerian trails
+
+    [NatTrailSearch] (algo/euler/Euler.v) finds a trail that goes along every
+    edge once, or a circuit, which ends where it starts: [TwoWay] for an
+    undirected graph, [OneWay] for a directed one. *)
+
+Section EulerianTrails.
+  (** The undirected diamond: each vertex has two neighbours, so it has a
+      circuit. *)
+  Definition udiamond : Adj := ugc_run diamond.
+
+  Example diamond_circuit :
+    NatTrailSearch.run_circuit TwoWay (vertices udiamond) (succs udiamond) = Some [3; 4; 2; 1; 3].
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** With the edge [2 - 3] across it, [2] and [3] have three: a trail must
+      start at one and end at the other. *)
+  Example chorded_trail :
+    NatTrailSearch.run TwoWay (vertices chorded) (succs chorded) = Some [2; 3; 4; 2; 1; 3].
+  Proof. vm_compute. reflexivity. Qed.
+
+  Example chorded_no_circuit :
+    NatTrailSearch.run_circuit TwoWay (vertices chorded) (succs chorded) = None.
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** So it is a trail, and there is no circuit. *)
+  Example chorded_is_trail : trail TwoWay chorded [2; 3; 4; 2; 1; 3].
+  Proof.
+    apply (NatTrailSearch.trail_sound TwoWay chorded (wf_ugc_run _) (fun _ => undirected_ugc_run _)).
+    exact chorded_trail.
+  Qed.
+
+  Example chorded_none : ~ exists w, circuit TwoWay chorded w.
+  Proof.
+    apply (NatTrailSearch.circuit_complete TwoWay chorded (wf_ugc_run _) (fun _ => undirected_ugc_run _)).
+    exact chorded_no_circuit.
+  Qed.
+
+  (** In the directed diamond, two edges leave [1] and none arrive: no trail. *)
+  Example diamond_no_trail : NatTrailSearch.run OneWay (vertices adj_diamond) (succs adj_diamond) = None.
+  Proof. vm_compute. reflexivity. Qed.
+End EulerianTrails.
 
 (** ** Traversals
 

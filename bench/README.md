@@ -4,7 +4,8 @@ For the OCaml code extracted from the Rocq theory: the graphs
 (`src/applic/internals`), the algorithms (`src/applic/algorithms`), through
 the modules that wrap them, the Fibonacci heap (`src/applic/support`),
 against other heaps, the union-find, against the legacy one, and the minimum
-spanning trees and the maximal cliques, against the legacy ones. The older benchmarks of `Graph` and the heap are in
+spanning trees, the maximal cliques and the Eulerian circuits, against the
+legacy ones. The older benchmarks of `Graph` and the heap are in
 `test/bench`.
 
 Run everything from the repository, with dune on the `PATH` (`opam exec --` if
@@ -91,6 +92,26 @@ is the faster, with or without it.
 
 ```sh
 dune exec bench/bench.exe -- -only clique/
+```
+
+The `euler/` workloads find an Eulerian circuit: `verified`, `Euler.Make (Adj)`
+and `Euler.Make (Uadj)`, and `legacy`, `Graph.Path.hierholzer` (with
+`~undirected:true` for the undirected one). The graph has its n vertices in
+a random order, each joined to the four after it, round the end: 4n edges,
+with a circuit. On one run (`-quota 1s`):
+
+| workload | directed, verified | directed, legacy | undirected, verified | undirected, legacy |
+|---|---|---|---|---|
+| 1000 vertices | 3.3 ms | 0.53 ms | 4.6 ms | 4.5 ms |
+| 10000 vertices | 62 ms | 8.1 ms | 75 ms | 58 ms |
+
+Since its fix (see the CHANGELOG), the legacy walk keeps the edges left in a
+mutable hash table: directed, it is about seven times faster than the
+verified one, which keeps them in persistent maps; undirected, where both
+keep a set of the edges taken, it is about a fifth faster.
+
+```sh
+dune exec bench/bench.exe -- -only euler/
 ```
 
 The `span/` workloads find minimum spanning trees two ways: `verified`,

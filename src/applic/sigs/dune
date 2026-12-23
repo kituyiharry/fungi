@@ -22,6 +22,7 @@
    ../../extract/findcycle.mli
    ../../extract/topological.mli
    ../../extract/bronkerbosch.mli
+   ../../extract/hierholzer.mli
    ../../extract/traversal.mli
    ../../extract/graphlaplacian.mli
    ../../extract/graphserde.mli

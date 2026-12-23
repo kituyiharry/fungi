@@ -20,6 +20,7 @@
 (copy_files# (files ../../../src/applic/algorithms/span/*.{ml,mli}) (only_sources))
 (copy_files# (files ../../../src/applic/algorithms/toposort/*.{ml,mli}) (only_sources))
 (copy_files# (files ../../../src/applic/algorithms/clique/*.{ml,mli}) (only_sources))
+(copy_files# (files ../../../src/applic/algorithms/euler/*.{ml,mli}) (only_sources))
 
 (library
  (name fungi_landmarks)

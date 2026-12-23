@@ -35,6 +35,9 @@
     [NatCliqueSearch] lists the maximal cliques of any graph, and
     [NatCliques] and [NatUndirectedCliques] those of the directed and
     undirected adjacency-set graphs (algo/clique/Clique.v).
+    [NatTrailSearch] finds an Eulerian trail or circuit of any graph, and
+    [NatTrails] and [NatUndirectedTrails] those of the directed and undirected
+    adjacency-set graphs (algo/euler/Euler.v).
     [NatBfs] and [NatDfs] traverse the adjacency-set graph, breadth-first and
     depth-first (algo/traverse/Traversal.v), and [NatBfsSearch] and
     [NatDfsSearch] traverse any graph.
@@ -83,6 +86,7 @@ From Fungi.transform Require    AdjArc GraphMatrix UndirectedMatrix.
 From Fungi.algo.acyclic Require FindCycle.
 From Fungi.algo.toposort Require TopoSort.
 From Fungi.algo.clique Require Clique.
+From Fungi.algo.euler Require Euler.
 From Fungi.algo.traverse Require Frontier Traversal.
 From Fungi.algo.laplacian Require GraphLaplacian.
 From Fungi.algo.serde Require GraphSerde.
@@ -392,6 +396,12 @@ Module NatArcTopo    := TopoSort.TopoSortLaws NatSet NatArcView.
 Module NatCliqueSearch      := Clique.BronKerboschLaws NatSet NatMap.
 Module NatCliques           := Clique.CliquesLaws NatSet NatMap NatView.
 Module NatUndirectedCliques := Clique.CliquesLaws NatSet NatMap NatUndirectedView.
+
+(** Eulerian trails and circuits: of any representation with vertices in
+    [nat], and of the directed and undirected adjacency-set graphs above. *)
+Module NatTrailSearch      := Euler.HierholzerLaws NatSet NatMap.
+Module NatTrails           := Euler.TrailsLaws NatSet NatMap NatView.
+Module NatUndirectedTrails := Euler.TrailsLaws NatSet NatMap NatUndirectedView.
 
 (** Traversals, with a queue and with a stack: in any representation with
     vertices in [nat], and in the adjacency-set graph. *)

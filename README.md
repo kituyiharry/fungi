@@ -246,6 +246,23 @@ skips most of the search on dense graphs, and the same proof covers it:
 They find the same cliques as `Graph.Cluster.bronkerbosch` and
 `bronkerbosch2`.
 
+`Euler` finds an Eulerian trail, which goes along every edge once, or a
+circuit, which ends where it starts, in a directed graph or an undirected one.
+It is Hierholzer's algorithm, extracted from Rocq, with a proof that what it
+finds is a trail, and that if it finds none, there is none:
+
+```ocaml
+    module Net_walk = Euler.Make(Net);;
+
+    Net_walk.trail g;;                                 (* Some ["A"; "B"] *)
+    Net_walk.circuit g;;                               (* None *)
+    Net_walk.circuit (Net.add_edge "B" "A" g);;        (* Some ["A"; "B"; "A"] *)
+```
+
+`Graph.Path.hierholzer` used to be wrong on some directed graphs, and on most
+undirected ones. It is fixed now (pass `~undirected:true` for an undirected
+graph), and `euler.mli` says what it got wrong.
+
 `Traverse` visits what can be reached from some vertices, breadth-first
 (`Traverse.Bfs`) or depth-first (`Traverse.Dfs`). Both are one traversal,
 extracted from Rocq, over a frontier that holds what is still to visit: a queue

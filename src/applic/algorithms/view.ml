@@ -184,7 +184,8 @@ module Vertices (G : S) : Set.S with type elt = G.elt =
     Set.Make (struct type t = G.elt let compare = G.compare end)
 
 (** Maps from the vertices of [G], in its order. Maximal cliques
-    ({!Clique}) keep the neighbours of each vertex in one:
+    ({!Clique}) keep the neighbours of each vertex in one, and Eulerian
+    trails ({!Euler}) the edges not taken yet:
 
     {[
       module Seen = View.Vmap (Net)

@@ -11,7 +11,8 @@
 ; the code extracted for it, the rule that generates it, and the module to use
 ; from OCaml: acyclic/ has findcycle, extracted, and Acyclic; toposort/ has
 ; topological, extracted, and Toposort; clique/ has bronkerbosch, extracted, and
-; Clique: maximal cliques; traverse/ has traversal, extracted, and
+; Clique: maximal cliques; euler/ has hierholzer, extracted, and Euler: Eulerian
+; trails and circuits; traverse/ has traversal, extracted, and
 ; Traverse. They read a graph through View
 ; (algorithms/view.ml). laplacian/ has graphlaplacian, extracted, and Laplacian,
 ; which read a Matrix instead. serde/ has graphserde, extracted, Dot, the DOT
@@ -39,7 +40,7 @@
   (name fungi)
   (public_name fungi)
   (modules sigs treeset graph adjgraph arcgraph ugraph adjarc graphmatrix findcycle
-   topological toposort bronkerbosch clique traversal graphlaplacian graphserde view ordgraph matrix convert acyclic traverse
+   topological toposort bronkerbosch clique hierholzer euler traversal graphlaplacian graphserde view ordgraph matrix convert acyclic traverse
    laplacian dot serde fibheap binheap parray disjoint spanning span heap axiom
    unionfind)
   (instrumentation (backend bisect_ppx)))

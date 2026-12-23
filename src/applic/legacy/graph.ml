@@ -270,7 +270,7 @@ module type PathBase = sig
 
     val mkpath: elt -> elt -> 'a -> 'a pathelt
 
-    val hierholzer: ?endpoints:(graph -> (elt * elt * int) option) -> graph -> (elt list) option
+    val hierholzer: ?undirected:bool -> ?endpoints:(graph -> (elt * elt * int) option) -> graph -> (elt list) option
     val naivedfs:   graph -> (path ctx -> bool) -> elt -> path
     val naivebfs:   graph -> (path ctx -> bool) -> elt -> path
 end
@@ -1175,78 +1175,69 @@ module MakeGraph(Unique: GraphElt): Graph with type elt := Unique.t and type edg
             (b, List.map (fst) adjs)
         ;;
 
-        (** undirected eulerian path for undirected graph return start and end points *)
+        (* the first vertex in fold order with an edge, or the first one if
+           none has: where a trail starts when no vertex is unbalanced *)
+        let first_with_edge has graph =
+            match G.fold_vertices (fun k acc -> match acc with
+                | None when has k -> Some k
+                | s               -> s) graph None with
+            | Some k -> k
+            | None   -> first graph
+        ;;
+
+        (* the neighbours of k other than itself, in an undirected graph: its
+           successors and predecessors, so that an edge stored one way counts as
+           well as one stored both ways *)
+        let neighbours k graph =
+            AdjSet.remove k (AdjSet.union (G.succset k graph) (G.predset k graph))
+        ;;
+
+        (** undirected eulerian path for undirected graph return start and end points.
+            The degree of a vertex counts each neighbour once; an edge from a
+            vertex to itself adds 2, so does not change whether it is even.
+            Either every degree is even, and the trail is a circuit, from the
+            first vertex with an edge; or exactly two are odd, and the trail goes
+            from one to the other. [None] otherwise, and for an empty graph. *)
         let undeulpath graph =
-            let (even, odd, sz, pnts) = G.fold_vertices (
-                fun  k (even, odd, sz', (l, r)) ->
-                let deg = (AdjSet.cardinal (G.succset k graph) + AdjSet.cardinal (G.predset k graph)) in
-                if deg mod 2 == 0  then
-                    (even + 1, odd, sz' + 1, (l, r))
-                else
-                if odd = 0 then
-                    (even, odd + 1, sz' + 1, (l, Some k))
-                else
-                    (even, odd + 1, sz' + 1, (Some k, l))
-            ) graph (0, 0, 0, (None, None)) in
-            (* either all vertices are even or exactly 2 have odd degree *)
-            if even = sz then
-                (* all vertices are even - pick any 2 nodes - or a circuit *)
-                let  k = first graph in
-                Some (k, k, sz)
-            else if odd = 2 then
-                match pnts with
-                | Some l, Some r -> Some (l, r, sz)
-                (* ideally unreachable when odd = 2 *)
-                | _  -> None
-            else
-                None
+            let (odd, sz) = G.fold_vertices (fun k (odd, sz) ->
+                let deg = AdjSet.cardinal (neighbours k graph) in
+                ((if deg mod 2 = 1 then k :: odd else odd), sz + 1)
+            ) graph ([], 0) in
+            if sz = 0 then None
+            else match List.rev odd with
+                | [] ->
+                    let has k = not (AdjSet.is_empty (G.succset k graph))
+                                || not (AdjSet.is_empty (G.predset k graph)) in
+                    let k = first_with_edge has graph in
+                    Some (k, k, sz)
+                | [ l; r ] -> Some (l, r, sz)
+                | _ -> None
         ;;
 
         (** directed eulerian path for directed graph return start and end points
-            any circuit is an eulerian path
-        *)
+            any circuit is an eulerian path.
+            Either every vertex has as many edges in as out, and the trail is a
+            circuit, from the first vertex with an edge out; or one has one more
+            out than in, where the trail starts, one has one more in than out,
+            where it ends, and the rest are balanced. [None] otherwise, and for
+            an empty graph. *)
         let direulpath graph =
-            (* in = 1,  out = 1, eq, count *)
-            let (din, dou, deq, sze, pnts) = G.fold_vertices
-                (fun  k (din, dout, deq, cn, (start, fin)) ->
+            let (start, fin, bad, sz) = G.fold_vertices
+                (fun k (start, fin, bad, sz) ->
                     let indeg = AdjSet.cardinal (G.predset k graph) in
                     let oudeg = AdjSet.cardinal (G.succset k graph) in
-                    let io = ((indeg - oudeg) = 1)  in
-                    let ou = ((oudeg - indeg) = 1)  in
-                    let eq = ((indeg = oudeg)) in
-                    (
-                        din  +  (Bool.to_int io),
-                        dout +  (Bool.to_int ou),
-                        deq  +  (Bool.to_int eq),
-                        cn   +  1,
-                        (
-                            (* articulate the start and end *)
-                            (if ou then Some k else start),
-                            (if io then Some k else fin  )
-                        )
-                    )
-                ) graph (0, 0, 0, 0, (None, None)) in
-
-            (* degree check for euler path *)
-            let check =
-                (* all vertices have equal in and out degree *)
-                (deq = sze)
-                ||
-                (* at most 1 has each of "greater by 1" degree *)
-                (din = 1) && (dou = 1) && (deq = sze - 2)
-            in
-
-            match (check, pnts) with
-            | (false, _) ->
-                None
-            (* Even case: The circuit is the euler path *)
-            | (true, (None, None)) ->
-                let  k' = first graph in
-                Some (k', k', sze)
-            (* Odd case: Verify there must be at least 2 points for start and end *)
-            | (_, (Some x, Some y)) -> Some (x, y, sze)
-            (* Ideally this case shouldn't be reached but it should mean no path *)
-            | _ -> None
+                    if oudeg - indeg = 1 then (k :: start, fin, bad, sz + 1)
+                    else if indeg - oudeg = 1 then (start, k :: fin, bad, sz + 1)
+                    else if indeg = oudeg then (start, fin, bad, sz + 1)
+                    else (start, fin, bad + 1, sz + 1)
+                ) graph ([], [], 0, 0) in
+            if sz = 0 || bad > 0 then None
+            else match start, fin with
+                | [], [] ->
+                    let k = first_with_edge (fun k -> not (AdjSet.is_empty (G.succset k graph))) graph in
+                    Some (k, k, sz)
+                | [ x ], [ y ] -> Some (x, y, sz)
+                | _ -> None
         ;;
 
         (** toposort (happens-before) - assumes the graph is acyclic (DAG) otherwise the
@@ -2071,25 +2062,60 @@ module MakeGraph(Unique: GraphElt): Graph with type elt := Unique.t and type edg
 
             end
 
-            (** construct an eulerian path *)
-            let hierholzer ?(endpoints=direulpath) graph =
-                let* start, fin, size = endpoints graph in
-                let tbl = Hashtbl.create size in
-                let _   = degtable tbl graph in
-                let rec iter node vis path =
-                    let (ileft, oleft) = Hashtbl.find tbl node in
-                    if  oleft = 0 then
-                        (vis, path)
-                    else
-                        let out  = G.succset node graph in
-                        let _    = Hashtbl.replace tbl node (ileft, oleft - 1) in
-                        let (vis', path') = AdjSet.fold (fun elt (vis', path') ->
-                            if EdgeSet.mem (node, elt) vis then
-                                (vis', path')
-                            else
-                                iter elt (EdgeSet.add (node, elt) vis') path'
-                        ) out (vis, path) in (vis', node :: path')
-                in Some (snd @@ iter start EdgeSet.empty [fin])
+            (** construct an eulerian path: the vertices of a walk that takes every
+                edge once, from its start; [None] if there is none, and [Some []]
+                for a graph with no edges. [endpoints] says where it starts
+                ([direulpath] by default). With [~undirected:true], or with
+                [~endpoints:undeulpath], the graph is undirected: an edge stored
+                one way or both is taken once, either way. Hierholzer's
+                algorithm, with a stack: from the start, take edges not taken yet
+                until stuck, and splice in a circuit at each vertex left with
+                edges, on the way back. If edges are left at the end, they can't be
+                reached from the start: [None]. *)
+            let hierholzer ?(undirected=false) ?endpoints graph =
+                let undirected = undirected
+                    || (match endpoints with Some f -> f == undeulpath | None -> false) in
+                let endpoints = match endpoints with
+                    | Some f -> f
+                    | None   -> if undirected then undeulpath else direulpath in
+                (* the edges out of each vertex, in order: undirected, each
+                   neighbour, and the vertex itself if it has a loop *)
+                let outs k =
+                    let n = if undirected then AdjSet.union (G.succset k graph) (G.predset k graph)
+                            else G.succset k graph in
+                    AdjSet.elements n in
+                let tbl = Hashtbl.create 64 in
+                let total = G.fold_vertices (fun k total ->
+                    let o = outs k in
+                    Hashtbl.replace tbl k o;
+                    if undirected then
+                        (* each edge counted from both ends, a loop from its one *)
+                        total + List.fold_left (fun n v -> n + if equal v k then 2 else 1) 0 o
+                    else total + List.length o
+                ) graph 0 in
+                let total = if undirected then total / 2 else total in
+                if total = 0 then Some []
+                else
+                let* start, _, _ = endpoints graph in
+                (* undirected, the edges taken, both ways *)
+                let used = ref EdgeSet.empty in
+                let rec next u = match Hashtbl.find tbl u with
+                    | [] -> None
+                    | v :: rest ->
+                        Hashtbl.replace tbl u rest;
+                        if undirected && EdgeSet.mem (u, v) !used then next u
+                        else begin
+                            if undirected then used := EdgeSet.add (u, v) (EdgeSet.add (v, u) !used);
+                            Some v
+                        end in
+                let rec walk stack trail = match stack with
+                    | [] -> trail
+                    | u :: rest -> match next u with
+                        | Some v -> walk (v :: stack) trail
+                        | None   -> walk rest (u :: trail) in
+                let trail = walk [ start ] [] in
+                (* a trail of every edge has one more vertex than there are edges *)
+                if List.length trail = total + 1 then Some trail else None
             ;;
 
             (** single source depth first walk until (f ctx -> bool) is true or all nodes

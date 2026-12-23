@@ -295,6 +295,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   once, with and without the pivot, and that the cliques are those of
   `Graph.Cluster.bronkerbosch` and `bronkerbosch2`. The `clique/` benchmarks
   compare both with them.
+- **`Euler`: Eulerian trails and circuits, verified** (`src/theory/algo/euler/`,
+  `src/applic/algorithms/euler/`). Hierholzer's algorithm, after
+  `Graph.Path.hierholzer`, over a `View`, directed or undirected:
+  `Euler.Make (G)` gives `trail` and `circuit`. It is extracted from
+  `Euler.Trails`, a functor over a set of vertices, a map from them and the
+  view. `Euler.v` defines trails for any graph (`steps`, `arcs_of`, `trail`,
+  `circuit`, `eulerian`: in an undirected graph, each step stands for its
+  edge both ways), and proves that what is found is a trail (`trail_sound`,
+  `circuit_sound`) and that if none is found there is none
+  (`trail_complete`, `circuit_complete`): the edges left are balanced but at
+  the walk and its end (`balanced`, `visit_right`), and those left at the end
+  can't be reached from it (`stranded`). `ListImpl.v` instantiates it
+  (`NatTrailSearch`, `NatTrails`, `NatUndirectedTrails`), `Examples.v` finds
+  the circuit of the undirected diamond and the trail of the diamond with an
+  edge across it, and `test/graph/euler_tests.ml` checks on random graphs,
+  against every walk, that a trail or circuit is found when there is one.
+  It also checks the legacy `Graph.Path.hierholzer` in the same way, which
+  found the bugs below (see Fixed). The `euler/` benchmarks compare the two.
 - **`Span`: minimum spanning trees, verified** (`src/theory/algo/span/`,
   `src/applic/algorithms/span/`). Kruskal's and Prim's algorithms, after
   those of `Graph.Span`, now over the supporting structures: Kruskal's keeps
@@ -524,6 +542,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`Graph.Path.hierholzer`, `Graph.direulpath` and `Graph.undeulpath`
+  (legacy) find an Eulerian trail when there is one, and only then.**
+  `hierholzer` did not check that every edge was taken, so on two separate
+  cycles it gave one of them. When no vertex was unbalanced, `direulpath`
+  and `undeulpath` started at the first vertex, even with no edges.
+  `undeulpath` counted each neighbour twice in a graph stored both ways, so
+  found every degree even, and of two odd vertices it kept only one; it now
+  counts each neighbour once, whichever way the edge is stored. The walk
+  marked an undirected edge as taken one way only, so took it twice. It is
+  now Hierholzer's algorithm with a stack, not recursion. It takes
+  `~undirected:true` for an undirected graph, which `~endpoints:undeulpath`
+  also implies, and gives `Some []` for a graph with no edges. Found by
+  `test/graph/euler_tests.ml`, which now checks it against every walk.
 - **`Graph.Span.prim` (legacy) visits each vertex once.** It used to visit a
   vertex again each time it took out of its heap an edge to a visited one,
   pushing that vertex's edges again: on graphs with many cycles its heap

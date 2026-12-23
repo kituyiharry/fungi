@@ -11,7 +11,7 @@
       [Fungi.Traversal], toposort/dune for [Fungi.Topological],
       laplacian/dune for [Fungi.Graphlaplacian], serde/dune
       for [Fungi.Graphserde], span/dune for [Fungi.Spanning], clique/dune
-      for [Fungi.Bronkerbosch];
+      for [Fungi.Bronkerbosch], euler/dune for [Fungi.Hierholzer];
     - src/applic/support/dune has the one for the supporting data structures:
       [Fungi.Fibheap].
 
@@ -47,6 +47,9 @@
     - [Clique.Cliques] -> [bronkerbosch.ml]: the maximal cliques of a graph,
       as a functor over a set of vertices, a map from them and the view of a
       graph.
+    - [Euler.Trails] -> [hierholzer.ml]: the Eulerian trails and circuits of a
+      graph, directed or undirected, as a functor over a set of vertices, a
+      map from them and the view of a graph.
     - [Traversal.Traverse], [Frontier.Fifo] and [Frontier.Lifo] ->
       [traversal.ml]: traversing a graph, as a functor over a set of vertices,
       a frontier and the view of a graph, and the two frontiers made of lists,
@@ -101,11 +104,15 @@ Extract Inlined Constant Init.Nat.ltb => "(<)".
 (* ExtrOcamlNatInt maps [plus], [Init.Nat.add], with [Extract Constant]: each
    output that adds would get a definition [let rec add = (+)] of its own. *)
 Extract Inlined Constant Init.Nat.add => "(+)".
+(* [Init.Nat.even] would be extracted as a recursion on the predecessors, two
+   at a time. *)
+Extract Inlined Constant Init.Nat.even => "(fun n -> n land 1 = 0)".
 From Fungi.model Require Sigs AdjGraph ArcGraph UGraph Matrix View.
 From Fungi.transform Require AdjArc GraphMatrix UndirectedMatrix.
 From Fungi.algo.acyclic Require FindCycle.
 From Fungi.algo.toposort Require TopoSort.
 From Fungi.algo.clique Require Clique.
+From Fungi.algo.euler Require Euler.
 From Fungi.algo.traverse Require Frontier Traversal.
 From Fungi.algo.laplacian Require GraphLaplacian.
 From Fungi.algo.serde Require GraphSerde.
@@ -164,6 +171,7 @@ Extraction "graphmatrix.ml"
 Extraction "findcycle.ml" FindCycle.Cycles.
 Extraction "topological.ml" TopoSort.TopoSort.
 Extraction "bronkerbosch.ml" Clique.Cliques.
+Extraction "hierholzer.ml" Euler.Trails.
 Extraction "traversal.ml" Frontier.Fifo Frontier.Lifo Traversal.Traverse.
 Extraction "fibheap.ml" support.FibHeap.Make.
 Extraction "disjoint.ml" support.UnionFind.Make.
