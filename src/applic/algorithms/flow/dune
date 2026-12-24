@@ -1,4 +1,4 @@
-; Maximum flows: Edmonds-Karp and Ford-Fulkerson, by augmenting paths.
+; Maximum flows: Edmonds-Karp, Ford-Fulkerson and Dinitz, by augmenting paths.
 ; maxflow.ml(i) is extracted from the Rocq theory in
 ; ../../../theory/algo/flow, and Flow (flow.ml) is the handwritten wrapper to
 ; use from OCaml.

@@ -69,8 +69,9 @@
     a sink, a left and a right copy of each vertex, and pairs of capacity
     [1]: from the source to the left copy of each vertex of [ls], from the
     left copy of [l] to the right copy of [r] for each edge [l -> r], and
-    from the right copy of each vertex to the sink. The pairs [(l, r)]
-    whose copies the flow joins are the matching.
+    from the right copy of each vertex to the sink, by Dinitz's algorithm
+    ({!Flow.S.dinitz}). The pairs [(l, r)] whose copies the flow joins are
+    the matching.
 
     {1 Stable matchings}
 
@@ -136,8 +137,8 @@
       matching with its left vertices in [ls] has more pairs. It has one
       pair for each vertex of [ls] exactly when Hall's condition holds.
       This is [src/theory/algo/flow/FlowMatching.v], over the maximum flows
-      of [src/theory/algo/flow], with a number of rounds that is proved
-      enough.
+      of [src/theory/algo/flow], by Dinitz's algorithm, with a number of
+      phases that is proved enough.
     - {b [stable] gives a stable matching}, for weights in a total order:
       each pair is a proposer and an acceptor that rate each other, no
       vertex is twice on either side, and no pair blocks it.

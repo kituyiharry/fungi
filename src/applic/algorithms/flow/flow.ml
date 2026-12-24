@@ -26,6 +26,8 @@ module type S = sig
         ?initial:flow -> ?max_rounds:int -> weight graph -> source:elt -> sink:elt -> (maximum, error) result
     val ford_fulkerson :
         ?initial:flow -> ?max_rounds:int -> weight graph -> source:elt -> sink:elt -> (maximum, error) result
+    val dinitz :
+        ?initial:flow -> ?max_rounds:int -> weight graph -> source:elt -> sink:elt -> (maximum, error) result
 end
 
 module Make (G : View.Weighted) (W : Weight) = struct
@@ -100,4 +102,9 @@ module Make (G : View.Weighted) (W : Weight) = struct
 
     let ford_fulkerson ?initial ?max_rounds g ~source ~sink =
         run F.ford_fulkerson (fun _ -> max_int) g source sink initial max_rounds
+
+    (* As many phases as Dinitz's algorithm needs: [V], the bound of
+       [dinitz_total] (src/theory/algo/flow/Flow.v). *)
+    let dinitz ?initial ?max_rounds g ~source ~sink =
+        run F.dinitz (fun g -> List.length (G.vertices_of g)) g source sink initial max_rounds
 end

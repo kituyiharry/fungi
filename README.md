@@ -361,7 +361,9 @@ are both extracted from Rocq, one augmenting path at a time, found by a
 breadth-first or a depth-first search of the residual graph, with a proof that
 the flow is one, and worth as much as the cut, so that neither can be
 improved; and that Edmonds-Karp, taking shortest paths, needs at most
-`V * (2E + 1)` of them. Both can start from a flow, such as the one in a network now:
+`V * (2E + 1)` of them. Dinitz's algorithm, also extracted and proved, takes
+all the shortest paths in phases, at most `V` of them, and is much faster on
+networks like those of matchings. All can start from a flow, such as the one in a network now:
 
 ```ocaml
     module Net_flow = Flow.Make(Net)(Int);;

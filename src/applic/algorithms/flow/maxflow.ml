@@ -7,9 +7,9 @@
     HallFlow.v reads a matching off any flow of the unit network
     ([flow_matching]), and a maximum one off a maximum flow
     ([max_flow_matching]). This runs it: [max_matching vs succs ls] builds
-    the unit network, finds a maximum flow by Edmonds-Karp (EdmondsKarp.v),
-    with as many rounds as are proved enough, and gives the pairs [(l, r)]
-    with a unit of flow along [Lft l -> Rgt r].
+    the unit network, finds a maximum flow by Dinitz's algorithm
+    (Dinitz.v), with as many phases as are proved enough, and gives the
+    pairs [(l, r)] with a unit of flow along [Lft l -> Rgt r].
 
     - [max_matching_spec]: what it gives is a matching of [g], its pairs
       from [ls], and no other matching with its pairs from [ls] has more.
@@ -283,6 +283,135 @@ module Augmenting =
       | Cut c -> Maximum (f, c))
       fuel
 
+  (** val level_step : int M.t -> item -> int M.t **)
+
+  (** [level_step lv (p, v)]: [lv], with the level of [v]: [0] if it has
+      no parent, one more than its parent's if it has one. *)
+  let level_step lv = function
+  | (p, v) ->
+    (match p with
+     | Some u ->
+       (match M.find_opt u lv with
+        | Some l -> M.add v (Stdlib.Int.succ l) lv
+        | None -> lv)
+     | None -> M.add v 0 lv)
+
+  (** val levels : item list -> int M.t **)
+
+  (** [levels vis]: the level of each vertex visited, from the visits of
+      a breadth-first search, each after its parent. *)
+  let levels vis =
+    (fun f l a -> List.fold_left  f a l) level_step vis M.empty
+
+  (** val next_level : int M.t -> S.elt -> S.elt -> bool **)
+
+  (** [v] is on the level after [u]'s. *)
+  let next_level lv u v =
+    match M.find_opt u lv with
+    | Some a ->
+      (match M.find_opt v lv with
+       | Some b -> (=) b (Stdlib.Int.succ a)
+       | None -> false)
+    | None -> false
+
+  (** val usable :
+      int M.t -> (S.elt -> S.elt -> W.t option) -> flow -> S.elt -> S.elt ->
+      bool **)
+
+  (** [u -> v] is an edge of the level graph, if [v] is a neighbour of
+      [u]. *)
+  let usable lv wt f u v =
+    (&&) (next_level lv u v) (pos (residual wt f u v))
+
+  (** val current :
+      S.elt list M.t -> S.elt list M.t -> S.elt -> S.elt list **)
+
+  (** The neighbours of [u] that may still lead to the sink: all of them
+      at first, fewer as the search finds that some do not. *)
+  let current rest nb u =
+    match M.find_opt u rest with
+    | Some cs -> cs
+    | None -> list_at nb u
+
+  (** val scan :
+      (S.elt -> S.elt list M.t -> S.elt list M.t * S.elt list option) ->
+      (S.elt -> bool) -> S.elt -> S.elt list -> S.elt list M.t -> S.elt list
+      M.t * S.elt list option **)
+
+  (** [scan go ok u cs rest]: try the neighbours [cs] of [u], in turn, that
+      [ok] allows, with [go], which searches on from each. The first to find
+      a path stays first in what [rest] keeps for [u], so that the next
+      search tries it again; those before it are dropped, and all of them
+      if none finds one. *)
+  let rec scan go0 ok u cs rest =
+    match cs with
+    | [] -> ((M.add u [] rest), None)
+    | v :: cs' ->
+      if ok v
+      then let (rest', o) = go0 v rest in
+           (match o with
+            | Some p -> ((M.add u cs rest'), (Some (u :: p)))
+            | None -> scan go0 ok u cs' rest')
+      else scan go0 ok u cs' rest
+
+  (** val dfs :
+      (S.elt -> S.elt -> W.t option) -> S.elt list M.t -> int M.t -> flow ->
+      S.elt -> int -> S.elt -> S.elt list M.t -> S.elt list M.t * S.elt list
+      option **)
+
+  (** [dfs wt nb lv f t fuel u rest]: a path from [u] to [t] in the level
+      graph, depth first, at most [fuel] edges long, and what [rest] keeps
+      then. *)
+  let rec dfs wt nb lv f t0 fuel u rest =
+    if same u t0
+    then (rest, (Some (t0 :: [])))
+    else ((fun fO fS n -> if n=0 then fO () else fS (n-1))
+            (fun _ -> (rest, None))
+            (fun n ->
+            scan (dfs wt nb lv f t0 n) (usable lv wt f u) u
+              (current rest nb u) rest)
+            fuel)
+
+  (** val block :
+      (S.elt -> S.elt -> W.t option) -> S.elt list M.t -> int M.t -> int ->
+      S.elt -> S.elt -> int -> flow -> S.elt list M.t -> flow * bool **)
+
+  (** [block wt nb lv depth s t fuel f rest]: augment [f] along the paths of
+      the level graph, at most [fuel] of them, until there is none: then
+      [(f', true)]; [(f', false)] if [fuel] runs out first. *)
+  let rec block wt nb lv depth s t0 fuel f rest =
+    (fun fO fS n -> if n=0 then fO () else fS (n-1))
+      (fun _ -> (f, false))
+      (fun n ->
+      let (rest', o) = dfs wt nb lv f t0 depth s rest in
+      (match o with
+       | Some p ->
+         let es = pairs p in
+         block wt nb lv depth s t0 n (augment f es (bottleneck wt f es)) rest'
+       | None -> (f, true)))
+      fuel
+
+  (** val phases :
+      (S.elt list -> (S.elt -> S.elt list) -> S.elt -> S.elt -> item list) ->
+      S.elt list -> (S.elt -> S.elt -> W.t option) -> S.elt list M.t -> int
+      -> S.elt -> S.elt -> int -> flow -> (flow, S.elt) outcome **)
+
+  (** [phases visits vs wt nb na s t fuel f]: at most [fuel] phases of
+      Dinitz's algorithm, each of at most [na + 1] paths. *)
+  let rec phases visits0 vs wt nb na s t0 fuel f =
+    (fun fO fS n -> if n=0 then fO () else fS (n-1))
+      (fun _ -> Stopped f)
+      (fun n ->
+      let vis = visits0 vs (rsuccs wt nb f) s t0 in
+      if List.exists (fun x -> same (snd x) t0) vis
+      then let (f', b) =
+             block wt nb (levels vis) (List.length vs) s t0 (Stdlib.Int.succ
+               na) f M.empty
+           in
+           if b then phases visits0 vs wt nb na s t0 n f' else Stopped f'
+      else Maximum (f, (List.map snd vis)))
+      fuel
+
   (** val feasibleb :
       S.elt list -> (S.elt -> S.elt list) -> S.elt list M.t -> (S.elt ->
       S.elt -> W.t option) -> S.elt -> S.elt -> flow -> bool **)
@@ -328,6 +457,26 @@ module Augmenting =
          (Bool.not (feasibleb vs succs pm wt s t0 f))
     then Rejected
     else rounds visits0 vs wt (neighbours vs succs pm) s t0 fuel f
+
+  (** val dinitz :
+      (S.elt list -> (S.elt -> S.elt list) -> S.elt -> S.elt -> item list) ->
+      S.elt list -> (S.elt -> S.elt list) -> (S.elt -> S.elt -> W.t option)
+      -> S.elt -> S.elt -> flow -> int -> (flow, S.elt) outcome **)
+
+  (** [dinitz visits vs succs wt s t f fuel]: the same, by Dinitz's
+      algorithm, at most [fuel] phases, with [visits] a breadth-first
+      search. *)
+  let dinitz visits0 vs succs wt s t0 f fuel =
+    let pm = transpose vs succs in
+    let vset = set_of vs in
+    let nb = neighbours vs succs pm in
+    if (||)
+         ((||) ((||) (same s t0) (Bool.not (S.mem s vset)))
+           (Bool.not (S.mem t0 vset)))
+         (Bool.not (feasibleb vs succs pm wt s t0 f))
+    then Rejected
+    else phases visits0 vs wt nb
+           (List.length (List.concat_map (list_at nb) vs)) s t0 fuel f
  end
 
 module Layers =
@@ -440,6 +589,17 @@ module Flow =
   let ford_fulkerson g s t0 f fuel =
     A.max_flow Dfs.visits (G.vertices_of g) (G.succs_of g) (G.weight_of g) s
       t0 f fuel
+
+  (** val dinitz :
+      W.t G.graph -> S.elt -> S.elt -> flow -> int -> (flow, S.elt) outcome **)
+
+  (** [dinitz g s t f fuel]: a maximum flow from [s] to [t], from [f], by
+      Dinitz's algorithm, in at most [fuel] phases. Each takes [O(V E)],
+      with maps and sets whose operations take [O(log V)] more; [V] are
+      always enough. *)
+  let dinitz g s t0 f fuel =
+    A.dinitz Bfs.visits (G.vertices_of g) (G.succs_of g) (G.weight_of g) s t0
+      f fuel
 
   (** val value : W.t G.graph -> flow -> S.elt -> W.t **)
 
@@ -749,20 +909,14 @@ module FlowMatching =
 
   (** [max_matching vs succs ls]: a matching with as many pairs from [ls]
       as any, read off a maximum flow of the unit network. [ls] should be
-      vertices, each once. It takes [V (2E + 1)] rounds at most, of
-      [O(V + E)] each, and [O(log V)] more for the sets and maps. *)
+      vertices, each once. It takes [V] phases of Dinitz's algorithm at
+      most, with [O(log V)] more for the sets and maps. *)
   let max_matching vs succs ls =
     let nodes = unit_nodes vs in
     let usuccs = unit_succs succs ls in
     let wt = unit_weight (set_of vs) (set_of ls) (adjacency vs succs) in
-    let fuel =
-      ( * ) (List.length nodes)
-        ((+)
-          (( * ) (Stdlib.Int.succ (Stdlib.Int.succ 0))
-            (List.length (List.concat_map usuccs nodes)))
-          (Stdlib.Int.succ 0))
-    in
-    (match A.max_flow Bfs.visits nodes usuccs wt Src Snk NM.empty fuel with
+    (match A.dinitz Bfs.visits nodes usuccs wt Src Snk NM.empty
+             (List.length nodes) with
      | Maximum (f, _) -> matched succs ls f
      | _ -> [])
  end

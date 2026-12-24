@@ -176,15 +176,19 @@ capacity 1), which needs n rounds; `heavy` is `random` with capacities up
 to 10000, where the rounds of Ford-Fulkerson grow with the capacities. On
 one run (`-quota 1s`):
 
-| workload | Edmonds-Karp, verified | Edmonds-Karp, legacy | Ford-Fulkerson, verified | Ford-Fulkerson, legacy |
-|---|---|---|---|---|
-| random, 1000 vertices | 2.2 ms | 3.8 ms | 2.0 ms | 3.8 ms |
-| random, 10000 vertices | 339 ms | 275 ms | 5.9 s | 2.3 s |
-| grid, 1000 vertices | 9.6 ms | 5.8 ms | - | - |
-| grid, 10000 vertices | 54 ms | 49 ms | - | - |
-| unit, 300 + 300 vertices | 81 ms | 44 ms | - | - |
-| unit, 1000 + 1000 vertices | 1.1 s | 613 ms | - | - |
-| heavy, 1000 vertices | 2.9 ms | - | 4.3 s | 1.2 s |
+| workload | Edmonds-Karp, verified | Edmonds-Karp, legacy | Ford-Fulkerson, verified | Ford-Fulkerson, legacy | Dinitz, verified |
+|---|---|---|---|---|---|
+| random, 1000 vertices | 2.2 ms | 3.8 ms | 2.0 ms | 3.8 ms | 2.4 ms |
+| random, 10000 vertices | 339 ms | 275 ms | 5.9 s | 2.3 s | 251 ms |
+| grid, 1000 vertices | 9.6 ms | 5.8 ms | - | - | 4.3 ms |
+| grid, 10000 vertices | 54 ms | 49 ms | - | - | 54 ms |
+| unit, 300 + 300 vertices | 81 ms | 44 ms | - | - | 7.9 ms |
+| unit, 1000 + 1000 vertices | 1.1 s | 613 ms | - | - | 44 ms |
+| heavy, 1000 vertices | 2.9 ms | - | 4.3 s | 1.2 s | 4.4 ms |
+
+The Dinitz column is from a later run, with the verified Edmonds-Karp run
+again beside it, in the same order: 2.2 ms, 384 ms, 10.3 ms, 61 ms, 86 ms,
+1.22 s and 3.1 ms.
 
 Both searches stop at the sink, as the legacy ones do; the verified
 Edmonds-Karp goes layer by layer, expands no vertex once the sink is seen,
@@ -192,17 +196,26 @@ and stops at the end of that layer. Stopping there cut `unit` by about 2.7
 times (3.0 s to 1.1 s at 1000), random Edmonds-Karp at 10000 by about 30%
 (482 ms to 339 ms) and Ford-Fulkerson by about 25%. What is left of the gap
 is mostly the persistent maps that the verified code looks each residual
-capacity up in, where the legacy code has a mutable table. Fewer rounds
-(Dinitz's blocking flows, capacity scaling) are what these workloads are
-for next. `heavy` shows why Edmonds-Karp is the default: a
-thousand times fewer rounds.
+capacity up in, where the legacy code has a mutable table. `heavy` shows why
+Ford-Fulkerson is not the default: Edmonds-Karp takes a thousand times
+fewer rounds.
+
+Dinitz's algorithm finds, in each phase, all the shortest augmenting paths
+at once, each by a depth-first search that drops what led nowhere; at most
+`V` phases are needed, and on unit networks about `2 sqrt V`. That is where
+it shows: `unit` takes 44 ms at 1000 + 1000, 27 times less than the verified
+Edmonds-Karp and 14 times less than the legacy one. On `grid` at 1000 it
+takes half as long, on `random` at 10000 a third less; where a few paths are
+enough (`random` and `heavy` at 1000), the phases cost a little more than
+the rounds they save.
 
 `unit-maximum-matching-verified` is `Matching.Bipartite.maximum` on the
 `matching/hall` graph itself: it builds the unit network, with sets and maps
-of its nodes made of those of the vertices, runs the same Edmonds-Karp, and
-reads the matching off. It took 71 ms at 300 + 300 and 1.0 s at 1000 + 1000,
-as much as the `unit` flow alone, built by hand: the network costs nothing
-that shows. `saturate`, by augmenting paths in the graph itself, takes 9.5 ms
+of its nodes made of those of the vertices, runs a maximum flow, and
+reads the matching off. With Edmonds-Karp, it took 71 ms at 300 + 300 and
+1.0 s at 1000 + 1000, as much as the `unit` flow alone, built by hand: the
+network costs nothing that shows. It now runs Dinitz's algorithm: 7.7 ms and
+42 ms. `saturate`, by augmenting paths in the graph itself, takes 9.5 ms
 at 1000 + 1000, but only finds a matching that saturates one side; `maximum`
 finds one as large as any, saturating or not.
 

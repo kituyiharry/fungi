@@ -481,7 +481,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   weights as capacities (`edmonds_karp_spec`, `ford_fulkerson_spec`,
   `is_flow_spec`, `value_spec`, and `edmonds_karp_total`: with that many
   rounds, Edmonds-Karp never stops short); `fuel` keeps Ford-Fulkerson
-  total. `HallFlow.v` relates flows to matchings: in the unit network of a
+  total. `Dinitz.v` proves Dinitz's algorithm (`dinitz`, in
+  `Augmenting.v`): each phase finds the levels of the residual graph by the
+  same breadth-first search (`levels_spec`), then augments along paths of
+  the level graph, found depth first, with what led nowhere dropped
+  (`scan_spec`, `dfs_spec`), until none is left: a blocking flow
+  (`block_spec`); augmenting only adds arcs that go back a level
+  (`back_arc`, `layered_back` in `EdmondsKarp.v`), so the next phase finds
+  the sink farther (`end_walk`, with `closer_ok_layers`: the search finds
+  every vertex closer than the sink), and `V` phases are enough
+  (`phases_total`, `dinitz_spec`, `dinitz_total`). `HallFlow.v` relates
+  flows to matchings: in the unit network of a
   graph (a source, the left and right copies of the vertices, a sink, every
   capacity one), no flow is worth more than the number of vertices to match
   (`flow_upper`), a matching that saturates them gives a flow worth that
@@ -496,14 +506,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `max_matching` builds the unit network, with sets and maps of its nodes
   made of those of the vertices (`NodeSet`, `NodeMap`) and capacities `one`
   in weights it takes (`UnitGroupSig`), finds a maximum flow by
-  Edmonds-Karp, with the rounds that are proved enough, and reads the
+  Dinitz's algorithm, with the phases that are proved enough, and reads the
   matching off; it is a matching, from the vertices to match, with as many
   pairs as any (`max_matching_spec`), which saturates them exactly when
   Hall's condition holds (`max_matching_hall`, `max_matching_saturates`).
   From OCaml it is `Matching.Bipartite.maximum`. From
-  OCaml, `Flow.Make (G) (W)` gives `edmonds_karp` and `ford_fulkerson`, with
-  `?initial`, a flow to start from, and `?max_rounds` (by default
-  `V * (2E + 1)` for Edmonds-Karp, proved to be enough), and a result with the flow, its value and a minimum
+  OCaml, `Flow.Make (G) (W)` gives `edmonds_karp`, `ford_fulkerson` and
+  `dinitz`, with `?initial`, a flow to start from, and `?max_rounds` (by
+  default `V * (2E + 1)` for Edmonds-Karp and `V` phases for Dinitz, proved
+  to be enough), and a result with the flow, its value and a minimum
   cut, or why there is none; and `empty`, `of_list`, `to_list`,
   `flow_on`, `is_flow` and `value`. Extracted to `maxflow.ml`. `ListImpl.v`
   instantiates them (`ZFlow`, `ZUndirectedFlow`, `NatHallFlow`,
@@ -515,11 +526,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   graph, the agreement with the legacy `Graph.Flow`, which found the bugs
   below (see Fixed), and, on random bipartite graphs, that a maximum flow of
   the unit network pairs every vertex exactly when `Matching.Bipartite.hall`
-  says so; `test/graph/matching_tests.ml` checks that `maximum` gives a
+  says so, and Dinitz against Edmonds-Karp, on larger networks too, with
+  its phases counted; `test/graph/matching_tests.ml` checks that `maximum` gives a
   matching as large as any, by brute force. `examples/flow/pipes.ml` sends
   water through pipes, and pairs students with mentors as a flow and by
   `maximum`, and the `flow/` benchmarks compare the verified code with the
   legacy, and `maximum` with the flow of the unit network built by hand.
+  Dinitz takes 44 ms on the unit network of 1000 + 1000 vertices, where
+  Edmonds-Karp takes 1.2 s and the legacy 613 ms, and `maximum` 42 ms.
 - **Clusters in `Serde`.** A document's statements can be subgraphs:
   `Group (name, attrs, stmts)`. `to_doc`, `to_dot` and `write` take
   `~clusters:(vertex -> int option)`, with `~cluster_name` (`cluster_%d` by

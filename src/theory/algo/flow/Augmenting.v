@@ -30,8 +30,14 @@
       vertices still reached; [Stopped f] when [fuel] runs out first; and
       [Rejected] when the source is the sink, one of them is not a vertex,
       or the given flow is not one.
+    - [dinitz] is Dinitz's algorithm, with the same checks and results: in
+      {e phases}, each a breadth-first search, which gives each vertex its
+      {e level}, how many edges it is from the source, then as many
+      augmenting paths as it can find depth first in the {e level graph},
+      the edges with residual capacity left from a level to the next, until
+      none is left there: a {e blocking flow}. [fuel] counts the phases.
 
-    [AugmentingLaws] proves it. *)
+    [AugmentingLaws] proves [max_flow], and Dinitz.v [dinitz]. *)
 
 From Stdlib Require Import List Bool Lia Permutation.
 Import ListNotations.
@@ -237,6 +243,107 @@ Module Augmenting (W : PathGroupSig) (S : SetSig) (M : MapSig with Definition ke
       end
     end.
 
+  (** ** Dinitz's algorithm *)
+
+  (** [level_step lv (p, v)]: [lv], with the level of [v]: [0] if it has
+      no parent, one more than its parent's if it has one. *)
+  Definition level_step (lv : M.t nat) (it : item) : M.t nat :=
+    let '(p, v) := it in
+    match p with
+    | None   => M.add v O lv
+    | Some u => match M.find_opt u lv with
+                | Some l => M.add v (Datatypes.S l) lv
+                | None   => lv
+                end
+    end.
+
+  (** [levels vis]: the level of each vertex visited, from the visits of
+      a breadth-first search, each after its parent. *)
+  Definition levels (vis : list item) : M.t nat := fold_left level_step vis M.empty.
+
+  (** [v] is on the level after [u]'s. *)
+  Definition next_level (lv : M.t nat) (u v : S.elt) : bool :=
+    match M.find_opt u lv, M.find_opt v lv with
+    | Some a, Some b => Init.Nat.eqb b (Datatypes.S a)
+    | _, _           => false
+    end.
+
+  (** [u -> v] is an edge of the level graph, if [v] is a neighbour of
+      [u]. *)
+  Definition usable (lv : M.t nat) wt (f : flow) (u v : S.elt) : bool :=
+    next_level lv u v && pos (residual wt f u v).
+
+  (** The neighbours of [u] that may still lead to the sink: all of them
+      at first, fewer as the search finds that some do not. *)
+  Definition current (rest : M.t (list S.elt)) (nb : M.t (list S.elt)) (u : S.elt) : list S.elt :=
+    match M.find_opt u rest with
+    | Some cs => cs
+    | None    => list_at nb u
+    end.
+
+  (** [scan go ok u cs rest]: try the neighbours [cs] of [u], in turn, that
+      [ok] allows, with [go], which searches on from each. The first to find
+      a path stays first in what [rest] keeps for [u], so that the next
+      search tries it again; those before it are dropped, and all of them
+      if none finds one. *)
+  Fixpoint scan (go : S.elt -> M.t (list S.elt) -> M.t (list S.elt) * option (list S.elt))
+      (ok : S.elt -> bool) (u : S.elt) (cs : list S.elt) (rest : M.t (list S.elt))
+      : M.t (list S.elt) * option (list S.elt) :=
+    match cs with
+    | []       => (M.add u [] rest, None)
+    | v :: cs' =>
+      if ok v then
+        match go v rest with
+        | (rest', Some p) => (M.add u cs rest', Some (u :: p))
+        | (rest', None)   => scan go ok u cs' rest'
+        end
+      else scan go ok u cs' rest
+    end.
+
+  (** [dfs wt nb lv f t fuel u rest]: a path from [u] to [t] in the level
+      graph, depth first, at most [fuel] edges long, and what [rest] keeps
+      then. *)
+  Fixpoint dfs wt (nb : M.t (list S.elt)) (lv : M.t nat) (f : flow) (t : S.elt) (fuel : nat) (u : S.elt)
+      (rest : M.t (list S.elt)) : M.t (list S.elt) * option (list S.elt) :=
+    if same u t then (rest, Some [t])
+    else match fuel with
+         | O             => (rest, None)
+         | Datatypes.S n => scan (dfs wt nb lv f t n) (usable lv wt f u) u (current rest nb u) rest
+         end.
+
+  (** [block wt nb lv depth s t fuel f rest]: augment [f] along the paths of
+      the level graph, at most [fuel] of them, until there is none: then
+      [(f', true)]; [(f', false)] if [fuel] runs out first. *)
+  Fixpoint block wt (nb : M.t (list S.elt)) (lv : M.t nat) (depth : nat) (s t : S.elt) (fuel : nat) (f : flow)
+      (rest : M.t (list S.elt)) : flow * bool :=
+    match fuel with
+    | O             => (f, false)
+    | Datatypes.S n =>
+      match dfs wt nb lv f t depth s rest with
+      | (_, None)       => (f, true)
+      | (rest', Some p) =>
+        let es := pairs p in
+        block wt nb lv depth s t n (augment f es (bottleneck wt f es)) rest'
+      end
+    end.
+
+  (** [phases visits vs wt nb na s t fuel f]: at most [fuel] phases of
+      Dinitz's algorithm, each of at most [na + 1] paths. *)
+  Fixpoint phases (visits : list S.elt -> (S.elt -> list S.elt) -> S.elt -> S.elt -> list item)
+      (vs : list S.elt) wt (nb : M.t (list S.elt)) (na : nat) (s t : S.elt) (fuel : nat) (f : flow)
+      : outcome flow S.elt :=
+    match fuel with
+    | O             => Stopped f
+    | Datatypes.S n =>
+      let vis := visits vs (rsuccs wt nb f) s t in
+      if existsb (fun x => same (snd x) t) vis then
+        match block wt nb (levels vis) (length vs) s t (Datatypes.S na) f M.empty with
+        | (f', true)  => phases visits vs wt nb na s t n f'
+        | (f', false) => Stopped f'
+        end
+      else Maximum f (map snd vis)
+    end.
+
   (** ** Checking a flow to start from *)
 
   (** Every flow in [f] is at least [zero] and at most its capacity, and at
@@ -264,6 +371,18 @@ Module Augmenting (W : PathGroupSig) (S : SetSig) (M : MapSig with Definition ke
     if same s t || negb (S.mem s vset) || negb (S.mem t vset) || negb (feasibleb vs succs pm wt s t f)
     then Rejected
     else rounds visits vs wt (neighbours vs succs pm) s t fuel f.
+
+  (** [dinitz visits vs succs wt s t f fuel]: the same, by Dinitz's
+      algorithm, at most [fuel] phases, with [visits] a breadth-first
+      search. *)
+  Definition dinitz visits (vs : list S.elt) (succs : S.elt -> list S.elt) wt (s t : S.elt)
+      (f : flow) (fuel : nat) : outcome flow S.elt :=
+    let pm := transpose vs succs in
+    let vset := set_of vs in
+    let nb := neighbours vs succs pm in
+    if same s t || negb (S.mem s vset) || negb (S.mem t vset) || negb (feasibleb vs succs pm wt s t f)
+    then Rejected
+    else phases visits vs wt nb (length (flat_map (list_at nb) vs)) s t fuel f.
 End Augmenting.
 
 (** ** It is right *)
@@ -873,11 +992,14 @@ Module AugmentingLaws (W : LawfulPathGroupSig) (S : SetSig) (M : MapSig with Def
     Lemma value_excess f : fvalue f = excess f s.
     Proof. reflexivity. Qed.
 
-    Lemma round_path f q : feasible f -> search visits vs wt nb f s t = Path q ->
+    (** Augmenting along any path from [s] to [t] with residual capacity
+        left on each edge. *)
+    Lemma augment_path f q : feasible f -> hd t q = s -> last q t = t -> NoDup q -> (forall x, In x q -> In x vs) ->
+      (forall a b, In (a, b) (pairs q) -> pos (residual wt f a b) = true) ->
       let d := bottleneck wt f (pairs q) in
       feasible (augment f (pairs q) d) /\ pos d = true /\ fvalue (augment f (pairs q) d) = W.add (fvalue f) d.
     Proof.
-      intros Hf Hq d. destruct (search_path f q Hq) as (H1 & H2 & H3 & H4 & H5).
+      intros Hf H1 H2 H3 H4 H5 d.
       assert (Hne : q <> []) by (intros ->; cbn in H1; congruence).
       assert (Hes : pairs q <> []).
       { destruct q as [| a [| b q]]; [contradiction | | discriminate]. cbn in H1, H2. congruence. }
@@ -902,6 +1024,14 @@ Module AugmentingLaws (W : LawfulPathGroupSig) (S : SetSig) (M : MapSig with Def
           rewrite E1, E2, W.add_0_r, N.sub_0_r. apply excess_zero. exact (N.feasible_kept _ _ _ _ _ Hf v Hv Hvs' Hvt).
       - rewrite !value_excess, Hex. unfold bump. rewrite same_refl.
         assert (E : same s t = false) by (apply same_false; exact Hst). rewrite E, N.sub_0_r. reflexivity.
+    Qed.
+
+    Lemma round_path f q : feasible f -> search visits vs wt nb f s t = Path q ->
+      let d := bottleneck wt f (pairs q) in
+      feasible (augment f (pairs q) d) /\ pos d = true /\ fvalue (augment f (pairs q) d) = W.add (fvalue f) d.
+    Proof.
+      intros Hf Hq. destruct (search_path f q Hq) as (H1 & H2 & H3 & H4 & H5).
+      exact (augment_path f q Hf H1 H2 H3 H4 H5).
     Qed.
 
     Lemma round_cut f cut : feasible f -> search visits vs wt nb f s t = Cut cut ->

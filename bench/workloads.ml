@@ -588,6 +588,10 @@ let all = [
       sizes = flow_sizes; profile = 10_000;
       prepare = (fun n -> flow_legacy (fun c -> Old_flow.fordfulkerson c) n (flow_edges 100 n) 0 (n - 1)) };
 
+    { name = "flow/random-dinitz-verified"; doc = "Flow.dinitz on the same network";
+      sizes = flow_sizes; profile = 10_000;
+      prepare = (fun n -> flow_verified (fun g s t -> Flows.dinitz g ~source:s ~sink:t) n (flow_edges 100 n) 0 (n - 1)) };
+
     { name = "flow/grid-edmonds-karp-verified";
       doc = "Flow.edmonds_karp across a sqrt n x sqrt n grid, edges right and down, capacities 1 to 10";
       sizes = flow_sizes; profile = 10_000;
@@ -598,6 +602,11 @@ let all = [
       sizes = flow_sizes; profile = 10_000;
       prepare = (fun n -> let es, m = grid_edges n in
                   flow_legacy (fun c -> Old_flow.edmondskarp c) m es 0 (m - 1)) };
+
+    { name = "flow/grid-dinitz-verified"; doc = "Flow.dinitz on the same grid";
+      sizes = flow_sizes; profile = 10_000;
+      prepare = (fun n -> let es, m = grid_edges n in
+                  flow_verified (fun g s t -> Flows.dinitz g ~source:s ~sink:t) m es 0 (m - 1)) };
 
     { name = "flow/unit-edmonds-karp-verified";
       doc = "Flow.edmonds_karp on the unit network of matching/hall: n + n vertices, a source and a sink";
@@ -616,10 +625,19 @@ let all = [
       sizes = flow_small_sizes; profile = 1_000;
       prepare = (fun n -> flow_legacy (fun c -> Old_flow.edmondskarp c) (2 * n + 2) (unit_flow_edges n) (2 * n) (2 * n + 1)) };
 
+    { name = "flow/unit-dinitz-verified"; doc = "Flow.dinitz on the same network";
+      sizes = flow_small_sizes; profile = 1_000;
+      prepare = (fun n -> flow_verified (fun g s t -> Flows.dinitz g ~source:s ~sink:t)
+                            (2 * n + 2) (unit_flow_edges n) (2 * n) (2 * n + 1)) };
+
     { name = "flow/heavy-edmonds-karp-verified";
       doc = "Flow.edmonds_karp, n vertices, 4n random edges, capacities 1 to 10000";
       sizes = [ 1_000 ]; profile = 1_000;
       prepare = (fun n -> flow_verified (fun g s t -> Flows.edmonds_karp g ~source:s ~sink:t) n (flow_edges 10_000 n) 0 (n - 1)) };
+
+    { name = "flow/heavy-dinitz-verified"; doc = "Flow.dinitz on the same network";
+      sizes = [ 1_000 ]; profile = 1_000;
+      prepare = (fun n -> flow_verified (fun g s t -> Flows.dinitz g ~source:s ~sink:t) n (flow_edges 10_000 n) 0 (n - 1)) };
 
     { name = "flow/heavy-ford-fulkerson-verified"; doc = "Flow.ford_fulkerson on the same network: rounds can grow with the capacities";
       sizes = [ 1_000 ]; profile = 1_000;

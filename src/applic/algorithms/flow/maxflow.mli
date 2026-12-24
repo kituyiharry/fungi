@@ -7,9 +7,9 @@
     HallFlow.v reads a matching off any flow of the unit network
     ([flow_matching]), and a maximum one off a maximum flow
     ([max_flow_matching]). This runs it: [max_matching vs succs ls] builds
-    the unit network, finds a maximum flow by Edmonds-Karp (EdmondsKarp.v),
-    with as many rounds as are proved enough, and gives the pairs [(l, r)]
-    with a unit of flow along [Lft l -> Rgt r].
+    the unit network, finds a maximum flow by Dinitz's algorithm
+    (Dinitz.v), with as many phases as are proved enough, and gives the
+    pairs [(l, r)] with a unit of flow along [Lft l -> Rgt r].
 
     - [max_matching_spec]: what it gives is a matching of [g], its pairs
       from [ls], and no other matching with its pairs from [ls] has more.
@@ -186,6 +186,59 @@ module Augmenting :
     S.elt list -> (S.elt -> S.elt -> W.t option) -> S.elt list M.t -> S.elt
     -> S.elt -> int -> flow -> (flow, S.elt) outcome
 
+  (** [level_step lv (p, v)]: [lv], with the level of [v]: [0] if it has
+      no parent, one more than its parent's if it has one. *)
+  val level_step : int M.t -> item -> int M.t
+
+  (** [levels vis]: the level of each vertex visited, from the visits of
+      a breadth-first search, each after its parent. *)
+  val levels : item list -> int M.t
+
+  (** [v] is on the level after [u]'s. *)
+  val next_level : int M.t -> S.elt -> S.elt -> bool
+
+  (** [u -> v] is an edge of the level graph, if [v] is a neighbour of
+      [u]. *)
+  val usable :
+    int M.t -> (S.elt -> S.elt -> W.t option) -> flow -> S.elt -> S.elt ->
+    bool
+
+  (** The neighbours of [u] that may still lead to the sink: all of them
+      at first, fewer as the search finds that some do not. *)
+  val current : S.elt list M.t -> S.elt list M.t -> S.elt -> S.elt list
+
+  (** [scan go ok u cs rest]: try the neighbours [cs] of [u], in turn, that
+      [ok] allows, with [go], which searches on from each. The first to find
+      a path stays first in what [rest] keeps for [u], so that the next
+      search tries it again; those before it are dropped, and all of them
+      if none finds one. *)
+  val scan :
+    (S.elt -> S.elt list M.t -> S.elt list M.t * S.elt list option) -> (S.elt
+    -> bool) -> S.elt -> S.elt list -> S.elt list M.t -> S.elt list
+    M.t * S.elt list option
+
+  (** [dfs wt nb lv f t fuel u rest]: a path from [u] to [t] in the level
+      graph, depth first, at most [fuel] edges long, and what [rest] keeps
+      then. *)
+  val dfs :
+    (S.elt -> S.elt -> W.t option) -> S.elt list M.t -> int M.t -> flow ->
+    S.elt -> int -> S.elt -> S.elt list M.t -> S.elt list M.t * S.elt list
+    option
+
+  (** [block wt nb lv depth s t fuel f rest]: augment [f] along the paths of
+      the level graph, at most [fuel] of them, until there is none: then
+      [(f', true)]; [(f', false)] if [fuel] runs out first. *)
+  val block :
+    (S.elt -> S.elt -> W.t option) -> S.elt list M.t -> int M.t -> int ->
+    S.elt -> S.elt -> int -> flow -> S.elt list M.t -> flow * bool
+
+  (** [phases visits vs wt nb na s t fuel f]: at most [fuel] phases of
+      Dinitz's algorithm, each of at most [na + 1] paths. *)
+  val phases :
+    (S.elt list -> (S.elt -> S.elt list) -> S.elt -> S.elt -> item list) ->
+    S.elt list -> (S.elt -> S.elt -> W.t option) -> S.elt list M.t -> int ->
+    S.elt -> S.elt -> int -> flow -> (flow, S.elt) outcome
+
   (** Every flow in [f] is at least [zero] and at most its capacity, and at
       every vertex but [s] and [t] what comes in goes out. *)
   val feasibleb :
@@ -199,6 +252,14 @@ module Augmenting :
       [t], from the flow [f], by at most [fuel] augmenting paths that
       [visits] finds. *)
   val max_flow :
+    (S.elt list -> (S.elt -> S.elt list) -> S.elt -> S.elt -> item list) ->
+    S.elt list -> (S.elt -> S.elt list) -> (S.elt -> S.elt -> W.t option) ->
+    S.elt -> S.elt -> flow -> int -> (flow, S.elt) outcome
+
+  (** [dinitz visits vs succs wt s t f fuel]: the same, by Dinitz's
+      algorithm, at most [fuel] phases, with [visits] a breadth-first
+      search. *)
+  val dinitz :
     (S.elt list -> (S.elt -> S.elt list) -> S.elt -> S.elt -> item list) ->
     S.elt list -> (S.elt -> S.elt list) -> (S.elt -> S.elt -> W.t option) ->
     S.elt -> S.elt -> flow -> int -> (flow, S.elt) outcome
@@ -296,6 +357,37 @@ module Flow :
       S.elt list -> (S.elt -> S.elt -> W.t option) -> S.elt list M.t -> S.elt
       -> S.elt -> int -> flow -> (flow, S.elt) outcome
 
+    val level_step : int M.t -> item -> int M.t
+
+    val levels : item list -> int M.t
+
+    val next_level : int M.t -> S.elt -> S.elt -> bool
+
+    val usable :
+      int M.t -> (S.elt -> S.elt -> W.t option) -> flow -> S.elt -> S.elt ->
+      bool
+
+    val current : S.elt list M.t -> S.elt list M.t -> S.elt -> S.elt list
+
+    val scan :
+      (S.elt -> S.elt list M.t -> S.elt list M.t * S.elt list option) ->
+      (S.elt -> bool) -> S.elt -> S.elt list -> S.elt list M.t -> S.elt list
+      M.t * S.elt list option
+
+    val dfs :
+      (S.elt -> S.elt -> W.t option) -> S.elt list M.t -> int M.t -> flow ->
+      S.elt -> int -> S.elt -> S.elt list M.t -> S.elt list M.t * S.elt list
+      option
+
+    val block :
+      (S.elt -> S.elt -> W.t option) -> S.elt list M.t -> int M.t -> int ->
+      S.elt -> S.elt -> int -> flow -> S.elt list M.t -> flow * bool
+
+    val phases :
+      (S.elt list -> (S.elt -> S.elt list) -> S.elt -> S.elt -> item list) ->
+      S.elt list -> (S.elt -> S.elt -> W.t option) -> S.elt list M.t -> int
+      -> S.elt -> S.elt -> int -> flow -> (flow, S.elt) outcome
+
     val feasibleb :
       S.elt list -> (S.elt -> S.elt list) -> S.elt list M.t -> (S.elt ->
       S.elt -> W.t option) -> S.elt -> S.elt -> flow -> bool
@@ -304,6 +396,11 @@ module Flow :
       (S.elt -> S.elt list) -> S.elt list M.t -> flow -> S.elt -> W.t
 
     val max_flow :
+      (S.elt list -> (S.elt -> S.elt list) -> S.elt -> S.elt -> item list) ->
+      S.elt list -> (S.elt -> S.elt list) -> (S.elt -> S.elt -> W.t option)
+      -> S.elt -> S.elt -> flow -> int -> (flow, S.elt) outcome
+
+    val dinitz :
       (S.elt list -> (S.elt -> S.elt list) -> S.elt -> S.elt -> item list) ->
       S.elt list -> (S.elt -> S.elt list) -> (S.elt -> S.elt -> W.t option)
       -> S.elt -> S.elt -> flow -> int -> (flow, S.elt) outcome
@@ -383,6 +480,13 @@ module Flow :
   (** [ford_fulkerson g s t f fuel]: the same, the paths found depth
       first. *)
   val ford_fulkerson :
+    W.t G.graph -> S.elt -> S.elt -> flow -> int -> (flow, S.elt) outcome
+
+  (** [dinitz g s t f fuel]: a maximum flow from [s] to [t], from [f], by
+      Dinitz's algorithm, in at most [fuel] phases. Each takes [O(V E)],
+      with maps and sets whose operations take [O(log V)] more; [V] are
+      always enough. *)
+  val dinitz :
     W.t G.graph -> S.elt -> S.elt -> flow -> int -> (flow, S.elt) outcome
 
   (** [value g f s]: what leaves [s] in [f], less what comes back to it. *)
@@ -611,6 +715,38 @@ module FlowMatching :
       list) -> NS.elt list -> (NS.elt -> NS.elt -> W.t option) -> NS.elt list
       NM.t -> NS.elt -> NS.elt -> int -> flow -> (flow, NS.elt) outcome
 
+    val level_step : int NM.t -> item -> int NM.t
+
+    val levels : item list -> int NM.t
+
+    val next_level : int NM.t -> NS.elt -> NS.elt -> bool
+
+    val usable :
+      int NM.t -> (NS.elt -> NS.elt -> W.t option) -> flow -> NS.elt ->
+      NS.elt -> bool
+
+    val current :
+      NS.elt list NM.t -> NS.elt list NM.t -> NS.elt -> NS.elt list
+
+    val scan :
+      (NS.elt -> NS.elt list NM.t -> NS.elt list NM.t * NS.elt list option)
+      -> (NS.elt -> bool) -> NS.elt -> NS.elt list -> NS.elt list NM.t ->
+      NS.elt list NM.t * NS.elt list option
+
+    val dfs :
+      (NS.elt -> NS.elt -> W.t option) -> NS.elt list NM.t -> int NM.t ->
+      flow -> NS.elt -> int -> NS.elt -> NS.elt list NM.t -> NS.elt list
+      NM.t * NS.elt list option
+
+    val block :
+      (NS.elt -> NS.elt -> W.t option) -> NS.elt list NM.t -> int NM.t -> int
+      -> NS.elt -> NS.elt -> int -> flow -> NS.elt list NM.t -> flow * bool
+
+    val phases :
+      (NS.elt list -> (NS.elt -> NS.elt list) -> NS.elt -> NS.elt -> item
+      list) -> NS.elt list -> (NS.elt -> NS.elt -> W.t option) -> NS.elt list
+      NM.t -> int -> NS.elt -> NS.elt -> int -> flow -> (flow, NS.elt) outcome
+
     val feasibleb :
       NS.elt list -> (NS.elt -> NS.elt list) -> NS.elt list NM.t -> (NS.elt
       -> NS.elt -> W.t option) -> NS.elt -> NS.elt -> flow -> bool
@@ -619,6 +755,11 @@ module FlowMatching :
       (NS.elt -> NS.elt list) -> NS.elt list NM.t -> flow -> NS.elt -> W.t
 
     val max_flow :
+      (NS.elt list -> (NS.elt -> NS.elt list) -> NS.elt -> NS.elt -> item
+      list) -> NS.elt list -> (NS.elt -> NS.elt list) -> (NS.elt -> NS.elt ->
+      W.t option) -> NS.elt -> NS.elt -> flow -> int -> (flow, NS.elt) outcome
+
+    val dinitz :
       (NS.elt list -> (NS.elt -> NS.elt list) -> NS.elt -> NS.elt -> item
       list) -> NS.elt list -> (NS.elt -> NS.elt list) -> (NS.elt -> NS.elt ->
       W.t option) -> NS.elt -> NS.elt -> flow -> int -> (flow, NS.elt) outcome
@@ -663,8 +804,8 @@ module FlowMatching :
 
   (** [max_matching vs succs ls]: a matching with as many pairs from [ls]
       as any, read off a maximum flow of the unit network. [ls] should be
-      vertices, each once. It takes [V (2E + 1)] rounds at most, of
-      [O(V + E)] each, and [O(log V)] more for the sets and maps. *)
+      vertices, each once. It takes [V] phases of Dinitz's algorithm at
+      most, with [O(log V)] more for the sets and maps. *)
   val max_matching :
     S.elt list -> (S.elt -> S.elt list) -> S.elt list -> (S.elt * S.elt) list
  end

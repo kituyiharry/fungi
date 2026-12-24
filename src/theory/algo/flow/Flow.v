@@ -20,6 +20,10 @@
     gives [Stopped]. Ford-Fulkerson takes the first path a depth-first
     search finds, and may need as many as the value of the flow: [fuel]
     keeps it total. Both searches stop once they reach [t].
+    [dinitz g s t f fuel] does the same by Dinitz's algorithm (Dinitz.v),
+    in at most [fuel] phases: each a breadth-first search, then as many
+    paths of the levels it found as there are, each found in [O(V)] on
+    average. It never needs more than [V] phases ([dinitz_total]).
 
     - [Flow] is the code, extracted to OCaml.
     - [FlowLaws] proves it, for every graph [g] of the view, with [cap] the
@@ -27,8 +31,9 @@
       [max_flow_spec] says (Augmenting.v): a [Maximum] is a flow
       ([N.feasible], Network.v) worth as much as any other, and its [cut]
       one that no cut is smaller than, its capacity the flow's value;
-      [value_spec]: [value] is the flow's value; [edmonds_karp_total]: the
-      bound on the rounds of Edmonds-Karp. *)
+      [dinitz_spec] the same of [dinitz]; [value_spec]: [value] is the
+      flow's value; [edmonds_karp_total] and [dinitz_total]: the bounds on
+      the rounds of Edmonds-Karp and the phases of Dinitz. *)
 
 From Stdlib Require Import List Bool.
 Import ListNotations.
@@ -37,7 +42,7 @@ From Fungi.model Require Import Sigs View.
 From Fungi.algo.path Require Import Walks Johnson.
 From Fungi.algo.traverse Require Import Frontier Traversal.
 From Fungi.algo.flow Require Export Augmenting.
-From Fungi.algo.flow Require Import Layers EdmondsKarp.
+From Fungi.algo.flow Require Import Layers EdmondsKarp Dinitz.
 
 (* no induction principles: they would be extracted *)
 #[local] Unset Elimination Schemes.
@@ -82,6 +87,13 @@ Module Flow (W : PathGroupSig) (S : SetSig) (M : MapSig with Definition key := S
   Definition ford_fulkerson (g : G.graph W.t) (s t : S.elt) (f : flow) (fuel : nat) : outcome flow S.elt :=
     A.max_flow Dfs.visits (G.vertices_of g) (G.succs_of g) (G.weight_of g) s t f fuel.
 
+  (** [dinitz g s t f fuel]: a maximum flow from [s] to [t], from [f], by
+      Dinitz's algorithm, in at most [fuel] phases. Each takes [O(V E)],
+      with maps and sets whose operations take [O(log V)] more; [V] are
+      always enough. *)
+  Definition dinitz (g : G.graph W.t) (s t : S.elt) (f : flow) (fuel : nat) : outcome flow S.elt :=
+    A.dinitz Bfs.visits (G.vertices_of g) (G.succs_of g) (G.weight_of g) s t f fuel.
+
   (** [value g f s]: what leaves [s] in [f], less what comes back to it. *)
   Definition value (g : G.graph W.t) (f : flow) (s : S.elt) : W.t :=
     A.value (G.succs_of g) (A.transpose (G.vertices_of g) (G.succs_of g)) f s.
@@ -98,11 +110,12 @@ End Flow.
 Module FlowLaws (W : LawfulPathGroupSig) (S : SetSig) (M : MapSig with Definition key := S.elt)
     (G : LawfulWeightedViewSig with Definition elt := S.elt).
   Include Flow W S M G.
-  Module AL := AugmentingLaws W S M.
+  Module DZ := DinitzLaws W S M.
+  Module EK := DZ.EK.
+  Module AL := EK.AL.
   Module N := AL.N.
   Module VB := LayersLaws S.
   Module VD := VisitsLaws S Frontier.LifoLaws.
-  Module EK := EdmondsKarpLaws W S M.
 
   Local Notation "x <=w y" := (W.leb x y = true) (at level 70, no associativity).
 
@@ -111,6 +124,9 @@ Module FlowLaws (W : LawfulPathGroupSig) (S : SetSig) (M : MapSig with Definitio
 
   Lemma bfs_levels : levels_ok Bfs.visits.
   Proof. exact VB.levels_ok_layers. Qed.
+
+  Lemma bfs_closer : closer_ok Bfs.visits.
+  Proof. exact VB.closer_ok_layers. Qed.
 
   Lemma dfs_ok : visits_ok Dfs.visits.
   Proof. exact VD.visits_ok_reach. Qed.
@@ -166,6 +182,16 @@ Module FlowLaws (W : LawfulPathGroupSig) (S : SetSig) (M : MapSig with Definitio
       length vs * (2 * length (flat_map succs vs) + 1) <= fuel ->
       match edmonds_karp g s t f fuel with Stopped _ => False | _ => True end.
     Proof. exact (EK.max_flow_total vs succs wt Hvs Hsnd Hcl Hwt Bfs.visits s t f fuel bfs_ok bfs_levels). Qed.
+
+    Theorem dinitz_spec s t f fuel : run_ok s t f (dinitz g s t f fuel).
+    Proof. exact (DZ.dinitz_spec vs succs wt Hvs Hsnd Hcl Hwt Bfs.visits s t f fuel bfs_ok bfs_levels bfs_closer). Qed.
+
+    (** With [V] phases, for [V] vertices, Dinitz's algorithm finds a
+        maximum flow (or rejects its arguments): it never gives
+        [Stopped]. *)
+    Theorem dinitz_total s t f fuel : length vs <= fuel ->
+      match dinitz g s t f fuel with Stopped _ => False | _ => True end.
+    Proof. exact (DZ.dinitz_total vs succs wt Hvs Hsnd Hcl Hwt Bfs.visits s t f fuel bfs_ok bfs_levels bfs_closer). Qed.
 
     (** [is_flow] decides whether [f] is a flow. *)
     Theorem is_flow_spec s t f : is_flow g s t f = true <-> feasible s t f.

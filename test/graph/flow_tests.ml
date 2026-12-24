@@ -3,8 +3,9 @@
    maximum flow is the least capacity of a cut (the max-flow min-cut
    theorem), and the flow each gives must be one: within the capacities, and
    kept at every vertex but the source and the sink. They check the two
-   against each other, and a maximum flow of the unit network of a bipartite
-   graph against Hall's condition, as Matching decides it. *)
+   against each other, Dinitz against Edmonds-Karp on larger networks, and a
+   maximum flow of the unit network of a bipartite graph against Hall's
+   condition, as Matching decides it. *)
 
 open Fungi
 open Alcotest
@@ -180,7 +181,9 @@ let cut_capacity nw cut =
 let algos = [ ("edmonds_karp", fun ?initial ?max_rounds g ~source ~sink ->
                   F.edmonds_karp ?initial ?max_rounds g ~source ~sink);
               ("ford_fulkerson", fun ?initial ?max_rounds g ~source ~sink ->
-                  F.ford_fulkerson ?initial ?max_rounds g ~source ~sink) ]
+                  F.ford_fulkerson ?initial ?max_rounds g ~source ~sink);
+              ("dinitz", fun ?initial ?max_rounds g ~source ~sink ->
+                  F.dinitz ?initial ?max_rounds g ~source ~sink) ]
 
 let ok name = function Ok r -> r | Error _ -> fail (name ^ ": an error")
 
@@ -199,13 +202,20 @@ let verified_examples () =
     let g = Net.(empty |> add_vertex "s" |> add_vertex "a" |> add_vertex "b" |> add_vertex "t"
                  |> add_weight 3 "s" "a" |> add_weight 2 "a" "t"
                  |> add_weight 2 "s" "b" |> add_weight 3 "b" "t") in
-    match FS.edmonds_karp g ~source:"s" ~sink:"t" with
+    begin match FS.edmonds_karp g ~source:"s" ~sink:"t" with
     | Ok r ->
         check int "flow.mli: the value" 4 r.FS.value;
         check (list string) "flow.mli: the cut" [ "s"; "a" ] r.FS.cut;
         check (list (triple string string int)) "flow.mli: the flow"
             [ ("a", "t", 2); ("b", "t", 2); ("s", "a", 2); ("s", "b", 2) ] (FS.to_list r.FS.flow)
     | Error _ -> fail "flow.mli: an error"
+    end;
+    begin match FS.dinitz g ~source:"s" ~sink:"t" with
+    | Ok r ->
+        check int "flow.mli, dinitz: the value" 4 r.FS.value;
+        check (list string) "flow.mli, dinitz: the cut" [ "s"; "a" ] r.FS.cut
+    | Error _ -> fail "flow.mli, dinitz: an error"
+    end
 
 (* the example in README.md *)
 let readme () =
@@ -233,12 +243,37 @@ let verified_errors () =
             (run ?initial:(Some (F.of_list [ (0, 1, 2); (1, 3, 2) ])) ?max_rounds:None g ~source:0 ~sink:3);
         err "not kept" `Not_flow (run ?initial:(Some (F.of_list [ (0, 1, 1) ])) ?max_rounds:None g ~source:0 ~sink:3);
         err "on no edge" `Not_flow (run ?initial:(Some (F.of_list [ (0, 3, 1) ])) ?max_rounds:None g ~source:0 ~sink:3);
+        (* Dinitz counts phases: see [dinitz_phases] *)
+        if name <> "dinitz" then begin
         err "no rounds" (`Rounds 0) (run ?initial:None ?max_rounds:(Some 0) g ~source:0 ~sink:3);
         err "one round" (`Rounds 1) (run ?initial:None ?max_rounds:(Some 1) g ~source:0 ~sink:3);
         (* the round that finds no path counts too *)
         err "two rounds" (`Rounds 2) (run ?initial:None ?max_rounds:(Some 2) g ~source:0 ~sink:3);
-        check int (name ^ ": three rounds") 2 (ok name (run ?initial:None ?max_rounds:(Some 3) g ~source:0 ~sink:3)).F.value)
+        check int (name ^ ": three rounds") 2 (ok name (run ?initial:None ?max_rounds:(Some 3) g ~source:0 ~sink:3)).F.value
+        end)
         algos
+
+(* Dinitz's [?max_rounds] counts phases: in the diamond, the first finds
+   both paths, the second that there is none left; a path longer than the
+   shortest takes a phase of its own *)
+let dinitz_phases () =
+    let rounds what x r = match r with
+        | Ok r -> check int what x r.F.value
+        | Error _ -> fail what in
+    let stopped what g x r = match r with
+        | Error (F.Out_of_rounds f) -> check int what x (F.value g f 0)
+        | _ -> fail what in
+    let g = graph diamond in
+    stopped "the diamond, no phases" g 0 (F.dinitz ~max_rounds:0 g ~source:0 ~sink:3);
+    stopped "the diamond, one phase" g 2 (F.dinitz ~max_rounds:1 g ~source:0 ~sink:3);
+    rounds "the diamond, two phases" 2 (F.dinitz ~max_rounds:2 g ~source:0 ~sink:3);
+    (* s = 0, a = 1, b = 2, c = 3, t = 4: s - a - t, then s - b - c - t *)
+    let nw = { n = 5; s = 0; t = 4; es = [ (0, 1, 1); (1, 4, 1); (0, 2, 1); (2, 3, 1); (3, 4, 1) ] } in
+    let g = graph nw in
+    stopped "a longer path, one phase" g 1 (F.dinitz ~max_rounds:1 g ~source:0 ~sink:4);
+    stopped "a longer path, two phases" g 2 (F.dinitz ~max_rounds:2 g ~source:0 ~sink:4);
+    rounds "a longer path, three phases" 2 (F.dinitz ~max_rounds:3 g ~source:0 ~sink:4);
+    rounds "a longer path, by default" 2 (F.dinitz g ~source:0 ~sink:4)
 
 (* a flow to start from, given one way and sent back: Edmonds-Karp then
    takes back what goes along 1 -> 2 *)
@@ -260,8 +295,11 @@ let verified_undirected () =
     (match FU.edmonds_karp g ~source:0 ~sink:3 with
      | Ok r -> check int "0 to 3" 3 r.FU.value
      | Error _ -> fail "an error");
-    match FU.ford_fulkerson g ~source:3 ~sink:0 with
-    | Ok r -> check int "3 to 0" 3 r.FU.value
+    (match FU.ford_fulkerson g ~source:3 ~sink:0 with
+     | Ok r -> check int "3 to 0" 3 r.FU.value
+     | Error _ -> fail "an error");
+    match FU.dinitz g ~source:3 ~sink:0 with
+    | Ok r -> check int "dinitz: 3 to 0" 3 r.FU.value
     | Error _ -> fail "an error"
 
 let verified_max nw =
@@ -302,6 +340,28 @@ let verified_resume nw =
             algos
     end
 
+(* larger networks, a few hundred edges: Dinitz gives a maximum flow worth
+   as much as Edmonds-Karp's, and a cut as large *)
+let big_network =
+    let open QCheck.Gen in
+    let gen =
+        int_range 2 40 >>= fun n ->
+        list_size (int_bound (6 * n)) (triple (int_bound (n - 1)) (int_bound (n - 1)) (int_range 1 20)) >>= fun raw ->
+        let tbl = Hashtbl.create 64 in
+        let es = List.filter (fun (u, v, _) ->
+            u <> v && not (Hashtbl.mem tbl (u, v)) && (Hashtbl.add tbl (u, v) (); true)) raw in
+        return { n; es; s = 0; t = n - 1 } in
+    QCheck.make ~print:print_network gen
+
+let dinitz_big nw =
+    let g = graph nw in
+    match F.dinitz g ~source:nw.s ~sink:nw.t, F.edmonds_karp g ~source:nw.s ~sink:nw.t with
+    | Ok d, Ok e ->
+        d.F.value = e.F.value
+        && F.is_flow g ~source:nw.s ~sink:nw.t d.F.flow
+        && cut_capacity nw d.F.cut = d.F.value
+    | _ -> false
+
 (* ** Matchings as flows *)
 
 (* the left side 0 .. k - 1, the right side k .. 2k - 1, edges from left to
@@ -332,6 +392,7 @@ let flow_hall (k, es) =
     match F.edmonds_karp net ~source:src ~sink:snk with
     | Error _ -> false
     | Ok r ->
+        (match F.dinitz net ~source:src ~sink:snk with Ok d -> d.F.value = r.F.value | Error _ -> false) &&
         let pairs = List.filter (fun (u, v, _) -> u < k && v >= k && v < 2 * k) (F.to_list r.F.flow) in
         let ls = List.map (fun (u, _, _) -> u) pairs and rs = List.map (fun (_, v, _) -> v) pairs in
         (r.F.value = k) = B.hall g (List.init k Fun.id)
@@ -355,11 +416,14 @@ let () =
             test_case "errors" `Quick verified_errors;
             test_case "a flow to start from" `Quick verified_initial;
             test_case "an undirected graph" `Quick verified_undirected;
+            test_case "Dinitz: its phases" `Quick dinitz_phases;
         ];
         "verified properties", [
             prop "a maximum flow and a minimum cut" verified_max;
             prop "the same value as the legacy" verified_legacy;
             prop "from a flow, after a round" verified_resume;
+            QCheck_alcotest.to_alcotest
+              (QCheck.Test.make ~count:200 ~name:"Dinitz: as Edmonds-Karp, on larger networks" big_network dinitz_big);
             QCheck_alcotest.to_alcotest
               (QCheck.Test.make ~count:1000 ~name:"matchings: Hall's condition" bipartite flow_hall);
         ];

@@ -8,10 +8,12 @@
     such arcs, so there are fewer than [V * (2E + 1)] augmenting paths.
 
     - [Shorter]: the walks of a graph [R'] whose arcs are those of [R] and
-      the reverses of the arcs of a shortest path [q] of [R], from [s]:
+      arcs that go back in [R] ([back_arc]), such as the reverses of the
+      arcs of a shortest path of [R] from [s] ([layered_back]):
       [dist_grows], [s] is no closer to [t] in [R'] than in [R];
       [short_kept], an arc on a shortest walk of [R'] from [s] to [t] is on
-      one of [R], when the distance is the same.
+      one of [R], when the distance is the same. Dinitz.v uses them for
+      many paths at once.
     - [EdmondsKarpLaws.max_flow_total]: with a traversal such as
       [Layers.visits], that gives shortest paths ([levels_ok], Layers.v),
       and at least [V * (2E + 1)] rounds, [max_flow] (Augmenting.v) never
@@ -33,17 +35,21 @@ Definition on_short {V : Type} (G : V -> list V) (s t : V) (k : nat) (e : V * V)
 
 (** ** After augmenting along a shortest path *)
 
-Section Shorter.
+(** An arc [x -> y] that goes back: [y] is [i] edges from [s], and [x]
+    no fewer than [i + 1]. *)
+Definition back_arc {V : Type} (R : V -> list V) (s x y : V) : Prop :=
+  exists i, rwalk R s y i /\ forall m, rwalk R s x m -> S i <= m.
+
+Section Back.
   Context {V : Type}.
-  Variables (R R' : V -> list V) (s t : V) (q : list V).
+  Variables (R R' : V -> list V) (s : V) (q : list V).
   (** [q] is a shortest path of [R] from [s]: its [i]th vertex is [i] edges
       from [s]. *)
   Hypothesis Hq : forall q1 x q2, q = q1 ++ x :: q2 -> at_dist R s x (length q1).
   (** An arc of [R'] is one of [R], or the reverse of one of [q]. *)
   Hypothesis HR' : forall x y, In y (R' x) -> In y (R x) \/ exists q1 q2, q = q1 ++ y :: x :: q2.
 
-  Lemma back_arc x y : (exists q1 q2, q = q1 ++ y :: x :: q2) ->
-    exists i, rwalk R s y i /\ forall m, rwalk R s x m -> S i <= m.
+  Lemma rev_back x y : (exists q1 q2, q = q1 ++ y :: x :: q2) -> back_arc R s x y.
   Proof.
     intros (q1 & q2 & E). exists (length q1). split; [exact (proj1 (Hq q1 y (x :: q2) E)) |].
     intros m Hm.
@@ -52,6 +58,21 @@ Section Shorter.
     destruct (Nat.lt_ge_cases m (length q1 + 1)) as [L | L]; [exfalso; exact (M m L Hm) | lia].
   Qed.
 
+  (** So each arc of [R'] is one of [R] or goes back. *)
+  Lemma layered_back x y : In y (R' x) -> In y (R x) \/ back_arc R s x y.
+  Proof. intro H. destruct (HR' x y H) as [H' | H']; [left; exact H' | right; exact (rev_back x y H')]. Qed.
+End Back.
+
+Section Shorter.
+  Context {V : Type}.
+  Variables (R R' : V -> list V) (s t : V).
+  (** An arc of [R'] is one of [R], or one that goes back in [R]: after
+      augmenting along shortest paths, the reverses of their arcs. *)
+  Hypothesis HR' : forall x y, In y (R' x) -> In y (R x) \/ back_arc R s x y.
+
+  Lemma back_arc_ok x y : back_arc R s x y -> exists i, rwalk R s y i /\ forall m, rwalk R s x m -> S i <= m.
+  Proof. exact (fun H => H). Qed.
+
   (** A walk of [R'] is no shorter than one of [R]. *)
   Lemma shorter : forall x y b, rwalk R' x y b -> forall a, rwalk R s x a -> exists m, m <= a + b /\ rwalk R s y m.
   Proof.
@@ -59,7 +80,7 @@ Section Shorter.
     - exists a. split; [lia | exact Ha].
     - destruct (HR' x z Hz) as [Hz' | Hback].
       + destruct (IH (S a) (rwalk_snoc R _ _ _ _ Ha Hz')) as (m & Lm & Hm). exists m. split; [lia | exact Hm].
-      + destruct (back_arc x z Hback) as (i & Hi & Mi). specialize (Mi a Ha).
+      + destruct (back_arc_ok x z Hback) as (i & Hi & Mi). specialize (Mi a Ha).
         destruct (IH i Hi) as (m & Lm & Hm). exists m. split; [lia | exact Hm].
   Qed.
 
@@ -71,7 +92,7 @@ Section Shorter.
     destruct (HR' x z Hz) as [Hz' | Hback].
     - apply (rw_cons R x z y b Hz'). apply (IH (S a) (rwalk_snoc R _ _ _ _ Ha Hz')).
       intros m Hm. specialize (Ht m Hm). lia.
-    - exfalso. destruct (back_arc x z Hback) as (i & Hi & Mi). specialize (Mi a Ha).
+    - exfalso. destruct (back_arc_ok x z Hback) as (i & Hi & Mi). specialize (Mi a Ha).
       destruct (shorter z y b Hw i Hi) as (m & Lm & Hm). specialize (Ht m Hm). lia.
   Qed.
 
@@ -421,21 +442,21 @@ Module EdmondsKarpLaws (W : LawfulPathGroupSig) (S : SetSig) (M : MapSig with De
       assert (Hd : W.zero <=w bottleneck wt f (pairs q)).
       { apply pos_nonneg, bottleneck_pos; [exact Hne |]. intros [x y] He. exact (Hpos x y He). }
       assert (HR' : forall x y, In y (R (augment f (pairs q) (bottleneck wt f (pairs q))) x) ->
-                      In y (R f x) \/ exists q1 q2, q = q1 ++ y :: x :: q2).
-      { intros x y H. exact (new_arcs f q _ x y Hnd Hd H). }
+                      In y (R f x) \/ back_arc (R f) s x y).
+      { intros x y H. exact (layered_back (R f) _ s q Hlay (fun x y H => new_arcs f q _ x y Hnd Hd H) x y H). }
       pose proof (at_dist_lt (R f) vs (R_ok f) s t k Hs Hk) as Lk.
       split.
       - assert (1 * Datatypes.S na <= (length vs - k) * Datatypes.S na) by (apply Nat.mul_le_mono_r; lia). lia.
       - intros q' Hq'. destruct (path_facts _ q' Hq') as (Ht' & _).
         revert Ht'. generalize (length q' - 1). intros k' Ht'.
         pose proof (at_dist_lt _ vs (R_ok _) s t k' Hs Ht') as Lk'.
-        assert (Le : k <= k') by exact (dist_grows (R f) _ s t q Hlay HR' k k' Hk (proj1 Ht')).
+        assert (Le : k <= k') by exact (dist_grows (R f) _ s t HR' k k' Hk (proj1 Ht')).
         destruct (Nat.eq_dec k k') as [Eq | Ne].
         + subst k'. exists k, (remove pair_dec (a, b) l). split; [exact Ht' |].
           split; [apply nodup_remove; exact Hl |]. split.
           * intros e He. apply in_in_remove.
             -- intros ->. destruct He as (i & j & _ & Hb' & _). exact (Hgone Hb').
-            -- apply Hcov. exact (short_kept (R f) _ s t q Hlay HR' k e Hk He).
+            -- apply Hcov. exact (short_kept (R f) _ s t HR' k e Hk He).
           * assert (Lr : length (remove pair_dec (a, b) l) < length l).
             { apply remove_length_lt. apply Hcov. rewrite Ek. exact (Hshort a b Hab). }
             lia.

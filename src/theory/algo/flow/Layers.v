@@ -14,9 +14,13 @@
       [at_dist r s v k]: [k] is the fewest edges of a walk from [s] to [v].
     - [levels_ok visits]: from [s], each parent is one edge closer to [s]
       than its child.
+    - [closer_ok visits]: from [s], it visits every vertex that is closer
+      to [s] than [t] is, even when it stops at [t]. Dinitz's algorithm
+      needs that (Dinitz.v).
     - [LayersLaws] proves that [Layers.visits] does what [max_flow] needs of
-      a traversal ([visits_ok_layers], [visits_ok] in Augmenting.v), and
-      gives shortest paths ([levels_ok_layers]). *)
+      a traversal ([visits_ok_layers], [visits_ok] in Augmenting.v), gives
+      shortest paths ([levels_ok_layers]), and visits what is closer than
+      [t] ([closer_ok_layers]). *)
 
 From Stdlib Require Import List Bool Arith Lia.
 Import ListNotations.
@@ -143,6 +147,13 @@ Definition levels_ok {V : Type} (visits : list V -> (V -> list V) -> V -> V -> l
       | None   => v = s
       | Some u => exists j, at_dist r s u j /\ at_dist r s v (S j)
       end.
+
+(** What Dinitz's algorithm needs of a traversal, besides [visits_ok] and
+    [levels_ok]: from [s], it visits each vertex that is fewer edges from
+    [s] than any walk to [t] has. *)
+Definition closer_ok {V : Type} (visits : list V -> (V -> list V) -> V -> V -> list (option V * V)) : Prop :=
+  forall vs r s t, NoDup vs -> rgraph_ok vs r -> In s vs ->
+    forall x i, at_dist r s x i -> (forall j, rwalk r s t j -> i < j) -> In x (map snd (visits vs r s t)).
 
 (** ** The code *)
 
@@ -307,7 +318,9 @@ Module LayersLaws (S : SetSig).
       okr (grow r t fuel fr seen acc) /\
       (forall x, In x (map snd (grow r t fuel fr seen acc)) -> rreach r s x) /\
       (~ In t (map snd (grow r t fuel fr seen acc)) ->
-         forall x, rreach r s x -> In x (map snd (grow r t fuel fr seen acc))).
+         forall x, rreach r s x -> In x (map snd (grow r t fuel fr seen acc))) /\
+      (forall x i, at_dist r s x i -> (forall j, rwalk r s t j -> i < j) ->
+         In x (map snd (grow r t fuel fr seen acc))).
     Proof.
       induction fuel as [| fuel IH]; intros k fr seen acc Hk Hfr Hseen Hacc Hfr' Hok.
       - exfalso. destruct fr as [| x fr]; [contradiction |].
@@ -325,7 +338,13 @@ Module LayersLaws (S : SetSig).
           - apply Hacc in Hx as (j & _ & Hj). exists j. exact Hj. }
         destruct nxt as [| it nxt'].
         + (* no next layer: [acc] is closed, unless [t] was seen *)
-          split; [exact Hok |]. split; [exact Hsound |]. intros Htn x Hx.
+          assert (Hcomp : ~ In t (map snd acc) -> forall x, rreach r s x -> In x (map snd acc)).
+          2: { split; [exact Hok |]. split; [exact Hsound |]. split; [exact Hcomp |].
+               intros x i Hx Ht. destruct (in_dec SF.eq_dec t (map snd acc)) as [Hin | Hn].
+               - apply Hacc in Hin as (j & Lj & Hj). specialize (Ht j Hj). apply Hacc.
+                 exists i. split; [lia | exact (proj1 Hx)].
+               - apply (Hcomp Hn). apply rreach_rwalk. exists i. exact (proj1 Hx). }
+          intros Htn x Hx.
           induction Hx as [| u v Hu IHu Hv].
           * apply Hacc. exists 0. split; [lia | constructor].
           * destruct (in_dec SF.eq_dec v (map snd acc)) as [Hin | Hn]; [exact Hin |].
@@ -340,7 +359,11 @@ Module LayersLaws (S : SetSig).
             exact (H4 Htn u v (proj2 (Hfr' u) Hdu) Hv).
         + destruct (S.mem t seen') eqn:Et.
           * (* [t] is seen: stop *)
-            split; [exact H2 |]. split; [exact Hsound |]. intro Hn. exfalso. exact (Hn (proj1 (H1 t) Et)).
+            split; [exact H2 |]. split; [exact Hsound |]. split; [intro Hn; exfalso; exact (Hn (proj1 (H1 t) Et)) |].
+            intros x i Hx Ht. apply H1 in Et. rewrite map_app, in_app_iff in Et |- *. right. apply Hacc.
+            exists i. split; [| exact (proj1 Hx)]. destruct Et as [Et | Et].
+            -- specialize (Ht _ (proj1 (H3 t Et))). lia.
+            -- apply Hacc in Et as (j & Lj & Hj). specialize (Ht j Hj). lia.
           * assert (Htn : ~ In t (map snd ((it :: nxt') ++ acc))) by (intro Hin; apply H1 in Hin; congruence).
             assert (Hnext : forall x, In x (map snd (it :: nxt')) <-> at_dist r s x (Datatypes.S k)).
             { intro x. split; [exact (H3 x) |]. intros Hx.
@@ -371,10 +394,11 @@ Module LayersLaws (S : SetSig).
 
     Lemma visits_spec : okr (rev (visits vs r s t)) /\
       (forall x, In x (map snd (visits vs r s t)) -> rreach r s x) /\
-      (~ In t (map snd (visits vs r s t)) -> forall x, rreach r s x -> In x (map snd (visits vs r s t))).
+      (~ In t (map snd (visits vs r s t)) -> forall x, rreach r s x -> In x (map snd (visits vs r s t))) /\
+      (forall x i, at_dist r s x i -> (forall j, rwalk r s t j -> i < j) -> In x (map snd (visits vs r s t))).
     Proof.
       unfold visits. rewrite rev_involutive.
-      destruct (grow_spec (length vs) 0 [s] (S.add s S.empty) [(None, s)]) as (H1 & H2 & H3).
+      destruct (grow_spec (length vs) 0 [s] (S.add s S.empty) [(None, s)]) as (H1 & H2 & H3 & H4).
       - reflexivity.
       - discriminate.
       - intro x. rewrite SF.mem_single. cbn. split; [intros ->; left; reflexivity | intros [-> | []]; reflexivity].
@@ -385,16 +409,17 @@ Module LayersLaws (S : SetSig).
         + intros [<- | []]. apply at_dist_zero.
         + intros [Hx _]. apply rwalk_zero in Hx. left. exact Hx.
       - cbn. split; [exact I |]. split; [intros [] | reflexivity].
-      - split; [exact H1 |]. split.
+      - split; [exact H1 |]. split; [| split].
         + intros x Hx. rewrite map_rev, <- in_rev in Hx. exact (H2 x Hx).
         + intros Hn x Hx. rewrite map_rev, <- in_rev in Hn |- *. exact (H3 Hn x Hx).
+        + intros x i Hx Ht. rewrite map_rev, <- in_rev. exact (H4 x i Hx Ht).
     Qed.
   End Laws.
 
   (** [visits] does what [max_flow] needs of a traversal. *)
   Theorem visits_ok_layers : visits_ok visits.
   Proof.
-    intros vs r s t _ Hr Hs. destruct (visits_spec vs r s t Hr Hs) as (Hok & Hsound & Hcomp).
+    intros vs r s t _ Hr Hs. destruct (visits_spec vs r s t Hr Hs) as (Hok & Hsound & Hcomp & _).
     split; [| split; [| split; [exact Hsound | exact Hcomp]]].
     - rewrite <- (rev_involutive (visits vs r s t)), map_rev. apply NoDup_rev, okr_nodup with r s. exact Hok.
     - intros l1 p v l2 E.
@@ -414,4 +439,8 @@ Module LayersLaws (S : SetSig).
     assert (Hok' : okr r s (A ++ (p, v) :: B)) by (rewrite <- E; exact Hok).
     apply okr_mid in Hok'. clear Hok. rename Hok' into Hok. destruct p as [u |]; [| exact Hok]. exact (proj2 (proj2 Hok)).
   Qed.
+
+  (** And it visits every vertex closer to the start than [t]. *)
+  Theorem closer_ok_layers : closer_ok visits.
+  Proof. intros vs r s t _ Hr Hs. exact (proj2 (proj2 (proj2 (visits_spec vs r s t Hr Hs)))). Qed.
 End LayersLaws.

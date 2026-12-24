@@ -89,8 +89,9 @@
     directed and undirected (algo/path/Single.v); [ZAllPaths] between every
     two vertices, by Floyd-Warshall and Johnson's algorithm, in the
     directed ones (algo/path/All.v). [ZFlow] and [ZUndirectedFlow] find
-    maximum flows and minimum cuts, by Edmonds-Karp and Ford-Fulkerson, in
-    the same graphs, the weights as capacities (algo/flow/Flow.v), and
+    maximum flows and minimum cuts, by Edmonds-Karp, Ford-Fulkerson and
+    Dinitz, in the same graphs, the weights as capacities (algo/flow/Flow.v),
+    and
     [NatHallFlow] has Hall's condition as a maximum flow
     (algo/flow/HallFlow.v), and [NatFlowMatching] maximum matchings by
     maximum flows (algo/flow/FlowMatching.v).
@@ -736,9 +737,9 @@ Module ZUndirectedPaths := Single.SingleSourceLaws ZWeight NatEq NatSet NatMap Z
     Johnson's algorithm, over the directed graphs (algo/path/All.v). *)
 Module ZAllPaths := All.AllPairsLaws ZWeight NatEq NatSet NatMap ZDist ZDistHeap NatView.
 
-(** Maximum flows and minimum cuts, by Edmonds-Karp and Ford-Fulkerson, with
-    integer capacities, over the directed graphs and the undirected ones
-    (algo/flow/Flow.v); Hall's condition as a maximum flow
+(** Maximum flows and minimum cuts, by Edmonds-Karp, Ford-Fulkerson and
+    Dinitz, with integer capacities, over the directed graphs and the
+    undirected ones (algo/flow/Flow.v); Hall's condition as a maximum flow
     (algo/flow/HallFlow.v); and maximum matchings by maximum flows
     (algo/flow/FlowMatching.v). *)
 Module ZFlow           := Flow.FlowLaws ZWeight NatSet NatMap NatView.

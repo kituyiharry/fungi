@@ -98,7 +98,7 @@
       proofs also need it transitive). [Matching] (algorithms/matching/matching.ml) applies them to
       OCaml's sets and maps.
     - [Flow.Flow] -> [maxflow.ml]: maximum flows and minimum cuts, by
-      Edmonds-Karp and Ford-Fulkerson, as a functor over the weights, which
+      Edmonds-Karp, Ford-Fulkerson and Dinitz, as a functor over the weights, which
       can be subtracted ([PathGroupSig]), a set of vertices, a map from them
       and the view of a graph with its weights, the capacities; and
       [FlowMatching.FlowMatching], maximum matchings by maximum flows, as a

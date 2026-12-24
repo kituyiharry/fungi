@@ -43,6 +43,11 @@
     may need as many rounds as the value of the flow: with integer
     capacities it ends; with [Float] ones it may not, so give it
     [?max_rounds].
+    {!S.dinitz} works in {e phases}: a breadth-first search gives each
+    vertex its distance from the source, then it augments along shortest
+    paths only, found depth first, until there is none left. Each phase
+    makes the sink farther from the source, so at most [V] phases are
+    needed; this is proved.
 
     The flows of [u -> v] and [v -> u] are kept apart, so a graph may have an
     edge each way. On an undirected graph, the edge [u - v] is one each
@@ -87,7 +92,8 @@
     and the sink are so, and [Error (Out_of_rounds _)] only with a flow
     within the capacities, worth at least as much as [?initial]. And that
     {!S.edmonds_karp}, with at least [V * (2E + 1)] rounds, its default,
-    never gives [Error (Out_of_rounds _)].
+    and {!S.dinitz}, with at least [V] phases, its default, never give
+    [Error (Out_of_rounds _)].
 
     {1 Compared with [Graph]}
 
@@ -98,7 +104,10 @@
     {1 Cost}
 
     Each round takes [O((V + E) log V)]: a search of the residual graph,
-    which stops once it reaches the sink, and the path. Edmonds-Karp then takes [O(V E (V + E) log V)] at most. *)
+    which stops once it reaches the sink, and the path. Edmonds-Karp then takes [O(V E (V + E) log V)] at most.
+    A phase of Dinitz's algorithm takes [O(V E log V)] at most, and much
+    less in practice; on unit networks, such as those of matchings, few
+    phases are needed. [bench/README.md] compares them. *)
 
 (** What the algorithms need of the weights: {!Shortest.All.Weight}, a sum,
     its inverse [sub] and a total order that sums keep. OCaml's [Int] and
@@ -152,8 +161,8 @@ module type S = sig
         | Not_a_vertex of elt  (** The source, or the sink, is not a vertex. *)
         | Not_a_flow           (** [?initial] is not a flow. *)
         | Out_of_rounds of flow
-            (** [?max_rounds] augmenting paths were not enough; the flow
-                they gave. *)
+            (** [?max_rounds] augmenting paths (phases, for {!dinitz}) were
+                not enough; the flow they gave. *)
 
     (** [edmonds_karp g ~source ~sink]: a maximum flow, by shortest
         augmenting paths. [?initial] is the flow to start from, by default
@@ -167,6 +176,13 @@ module type S = sig
         that a depth-first search finds. [?max_rounds] is [max_int] by
         default. *)
     val ford_fulkerson :
+        ?initial:flow -> ?max_rounds:int -> weight graph -> source:elt -> sink:elt -> (maximum, error) result
+
+    (** [dinitz g ~source ~sink]: the same, by Dinitz's algorithm.
+        [?max_rounds] is how many phases to take at most, by default [V],
+        which is proved to be enough: without [?max_rounds], it never gives
+        [Out_of_rounds]. *)
+    val dinitz :
         ?initial:flow -> ?max_rounds:int -> weight graph -> source:elt -> sink:elt -> (maximum, error) result
 end
 

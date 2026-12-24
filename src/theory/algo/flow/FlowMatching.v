@@ -3,9 +3,9 @@
     HallFlow.v reads a matching off any flow of the unit network
     ([flow_matching]), and a maximum one off a maximum flow
     ([max_flow_matching]). This runs it: [max_matching vs succs ls] builds
-    the unit network, finds a maximum flow by Edmonds-Karp (EdmondsKarp.v),
-    with as many rounds as are proved enough, and gives the pairs [(l, r)]
-    with a unit of flow along [Lft l -> Rgt r].
+    the unit network, finds a maximum flow by Dinitz's algorithm
+    (Dinitz.v), with as many phases as are proved enough, and gives the
+    pairs [(l, r)] with a unit of flow along [Lft l -> Rgt r].
 
     - [max_matching_spec]: what it gives is a matching of [g], its pairs
       from [ls], and no other matching with its pairs from [ls] has more.
@@ -28,7 +28,7 @@ From Fungi.spec Require Import Graph.
 From Fungi.model Require Import Sigs.
 From Fungi.algo.matching Require Import Bipartite.
 From Fungi.algo.path Require Import Johnson.
-From Fungi.algo.flow Require Import Network Augmenting Layers EdmondsKarp.
+From Fungi.algo.flow Require Import Network Augmenting Layers EdmondsKarp Dinitz.
 From Fungi.algo.flow Require HallFlow.
 Import HallFlow (node, Src, Snk, Lft, Rgt).
 
@@ -311,14 +311,13 @@ Module FlowMatching (W : UnitGroupSig) (S : SetSig) (M : MapSig with Definition 
 
   (** [max_matching vs succs ls]: a matching with as many pairs from [ls]
       as any, read off a maximum flow of the unit network. [ls] should be
-      vertices, each once. It takes [V (2E + 1)] rounds at most, of
-      [O(V + E)] each, and [O(log V)] more for the sets and maps. *)
+      vertices, each once. It takes [V] phases of Dinitz's algorithm at
+      most, with [O(log V)] more for the sets and maps. *)
   Definition max_matching (vs : list S.elt) (succs : S.elt -> list S.elt) (ls : list S.elt) : list (S.elt * S.elt) :=
     let nodes := unit_nodes vs in
     let usuccs := unit_succs succs ls in
     let wt := unit_weight (set_of vs) (set_of ls) (adjacency vs succs) in
-    let fuel := length nodes * (2 * length (flat_map usuccs nodes) + 1) in
-    match A.max_flow Bfs.visits nodes usuccs wt Src Snk NM.empty fuel with
+    match A.dinitz Bfs.visits nodes usuccs wt Src Snk NM.empty (length nodes) with
     | Maximum f _ => matched succs ls f
     | _           => []
     end.
@@ -328,8 +327,8 @@ End FlowMatching.
 
 Module FlowMatchingLaws (S : SetSig) (M : MapSig with Definition key := S.elt).
   Include FlowMatching ZUnit S M.
-  Module AL := AugmentingLaws ZUnit NS NM.
-  Module EK := EdmondsKarpLaws ZUnit NS NM.
+  Module DZ := DinitzLaws ZUnit NS NM.
+  Module AL := DZ.EK.AL.
   Module VB := LayersLaws NS.
   Module HF := HallFlow.HallFlow S M.
 
@@ -459,15 +458,14 @@ Module FlowMatchingLaws (S : SetSig) (M : MapSig with Definition key := S.elt).
       max_matching vs (succs g) ls = HallFlow.fms g ls F.
     Proof.
       unfold max_matching. cbv zeta.
-      set (fuel := length nodes * (2 * length (flat_map usuccs nodes) + 1)).
-      pose proof (AL.max_flow_spec nodes usuccs wt Hvs Hsnd Hcl Hwt Bfs.visits Src Snk NM.empty fuel
-                    VB.visits_ok_layers) as Hspec.
-      pose proof (EK.max_flow_total nodes usuccs wt Hvs Hsnd Hcl Hwt Bfs.visits Src Snk NM.empty fuel
-                    VB.visits_ok_layers VB.levels_ok_layers (le_n _)) as Htot.
-      change (match AL.max_flow Bfs.visits nodes usuccs wt Src Snk NM.empty fuel with
+      pose proof (DZ.dinitz_spec nodes usuccs wt Hvs Hsnd Hcl Hwt Bfs.visits Src Snk NM.empty (length nodes)
+                    VB.visits_ok_layers VB.levels_ok_layers VB.closer_ok_layers) as Hspec.
+      pose proof (DZ.dinitz_total nodes usuccs wt Hvs Hsnd Hcl Hwt Bfs.visits Src Snk NM.empty (length nodes)
+                    VB.visits_ok_layers VB.levels_ok_layers VB.closer_ok_layers (le_n _)) as Htot.
+      change (match AL.dinitz Bfs.visits nodes usuccs wt Src Snk NM.empty (length nodes) with
               | Stopped _ => False | _ => True end) in Htot.
-      change (A.max_flow Bfs.visits) with (AL.max_flow Bfs.visits).
-      destruct (AL.max_flow _ _ _ _ _ _ _ _) as [f cut | f |].
+      change (A.dinitz Bfs.visits) with (AL.dinitz Bfs.visits).
+      destruct (AL.dinitz _ _ _ _ _ _ _ _) as [f cut | f |].
       - destruct Hspec as (Hf & _ & _ & _ & Hmax & _). exists (AL.fget f). split; [| split].
         + apply feasible_iff, Hf.
         + intros F' HF'. apply Z.leb_le. apply Hmax. apply feasible_iff, HF'.
