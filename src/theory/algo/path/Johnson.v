@@ -344,7 +344,7 @@ Module JohnsonLaws (W : LawfulPathGroupSig) (V : EqSig) (S : SetSig with Definit
     (** [adj u] lists the edges from [u]. *)
     Hypothesis Hadj : forall u v w, In (v, w) (adj u) <-> wt u v = Some w.
     (** The ends of every edge are vertices. *)
-    Hypothesis Hwv : forall u v w, wt u v = Some w -> In u vs /\ In v vs.
+    Hypothesis Hwv : weights_within vs wt.
 
     Lemma wcost_ok x acc l : D.wcost adj x acc l = cost_from wt x acc l.
     Proof. exact (DL.wcost_spec adj wt Hadj x acc l). Qed.

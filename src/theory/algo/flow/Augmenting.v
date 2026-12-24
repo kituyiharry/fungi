@@ -67,6 +67,27 @@ Arguments Maximum {F V}.
 Arguments Stopped {F V}.
 Arguments Rejected {F V}.
 
+(** Whether [max_flow] or [dinitz] finished: it found a maximum flow, or
+    rejected its arguments, rather than run out of [fuel]. *)
+Definition finished {F V : Type} (r : outcome F V) : Prop :=
+  match r with Stopped _ => False | _ => True end.
+
+(** ** A network *)
+
+(** What the proofs need of the vertices [vs], their successors [succs] and
+    the weights [wt] of the edges: each vertex once; the successors of a
+    vertex each once, and each a vertex; and a weight only on an edge. The
+    view of a graph gives all four ([FlowLaws.Hnet], Flow.v). *)
+Record net_ok {V W : Type} (vs : list V) (succs : V -> list V) (wt : V -> V -> option W) : Prop := {
+  net_nodup : NoDup vs;
+  net_succs_nodup : forall u, In u vs -> NoDup (succs u);
+  net_closed : forall u v, In u vs -> In v (succs u) -> In v vs;
+  net_weights : forall u v w, wt u v = Some w -> In u vs /\ In v (succs u) }.
+Arguments net_nodup {V W vs succs wt}.
+Arguments net_succs_nodup {V W vs succs wt}.
+Arguments net_closed {V W vs succs wt}.
+Arguments net_weights {V W vs succs wt}.
+
 (** ** What a traversal must give *)
 
 (** A graph by its successors: each once, among the vertices [vs]. *)
@@ -671,11 +692,12 @@ Module AugmentingLaws (W : LawfulPathGroupSig) (S : SetSig) (M : MapSig with Def
 
   Section Net.
     Variables (vs : list S.elt) (succs : S.elt -> list S.elt) (wt : S.elt -> S.elt -> option W.t).
-    Hypotheses
-      (Hvs  : NoDup vs)
-      (Hsnd : forall u, In u vs -> NoDup (succs u))
-      (Hcl  : forall u v, In u vs -> In v (succs u) -> In v vs)
-      (Hwt  : forall u v w, wt u v = Some w -> In u vs /\ In v (succs u)).
+    Hypothesis Hnet : net_ok vs succs wt.
+    (* its four parts, by the names the proofs use *)
+    Let Hvs  := net_nodup Hnet.
+    Let Hsnd := net_succs_nodup Hnet.
+    Let Hcl  := net_closed Hnet.
+    Let Hwt  := net_weights Hnet.
 
     Local Notation c := (cap wt).
     Local Notation pm := (transpose vs succs).
@@ -1211,9 +1233,9 @@ Module AugmentingLaws (W : LawfulPathGroupSig) (S : SetSig) (M : MapSig with Def
       (forall x, pos x = true -> one <=w x) ->
       (s <> t -> In s vs -> forall g, N.feasible vs c s t g ->
          W.add (N.value vs s (fget f)) (times fuel one) <=w N.value vs s g -> False) ->
-      match max_flow visits vs succs wt s t f fuel with Stopped _ => False | _ => True end.
+      finished (max_flow visits vs succs wt s t f fuel).
     Proof.
-      intros Hv Hone Hb. unfold max_flow.
+      intros Hv Hone Hb. unfold finished, max_flow.
       destruct (same s t) eqn:Est; cbn [orb]; [exact I |].
       destruct (S.mem s (set_of vs)) eqn:Es; cbn [negb orb]; [| exact I].
       destruct (S.mem t (set_of vs)) eqn:Et; cbn [negb orb]; [| exact I].
@@ -1232,7 +1254,7 @@ Module AugmentingLaws (W : LawfulPathGroupSig) (S : SetSig) (M : MapSig with Def
     Theorem max_flow_total_cut visits s t f fuel one : visits_ok visits ->
       (forall x, pos x = true -> one <=w x) ->
       W.leb (W.add (N.value vs s (fget f)) (times fuel one)) (N.cut_cap vs c (in_cut [s])) = false ->
-      match max_flow visits vs succs wt s t f fuel with Stopped _ => False | _ => True end.
+      finished (max_flow visits vs succs wt s t f fuel).
     Proof.
       intros Hv Hone Hlt. apply (max_flow_bounded visits s t f fuel one Hv Hone).
       intros Hst Hs g Hg Hle.

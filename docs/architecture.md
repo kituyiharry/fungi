@@ -1,0 +1,92 @@
+# How fungi is put together
+
+This is the one list of what the library has and where each part lives. The
+dune files and `src/extract/Extract.v` point here instead of keeping lists of
+their own.
+
+## The layout
+
+| directory | what it has |
+|---|---|
+| `src/theory/spec` | the specification: what a graph is (`GraphOps`, `GraphLaws`, ...), its walks and the laws of each operation, as Rocq classes |
+| `src/theory/model` | the models that meet it (`AdjGraph`, `ArcGraph`, `UGraph`, `Matrix`), the view the algorithms read (`View.v`) and the signatures they share (`Sigs.v`) |
+| `src/theory/transform` | conversions between the models, proved to keep every vertex, edge and weight |
+| `src/theory/support` | the verified Fibonacci heap and union-find |
+| `src/theory/algo/*` | the algorithms, one directory each, with their proofs |
+| `src/theory/impl`, `src/theory/examples` | the interfaces implemented over lists, and worked examples and counterexamples |
+| `src/theory/Summary.v` | what each algorithm is proved to do: its few headline theorems, stated again over the instances of `impl/ListImpl.v`, each proved by the theorem it restates |
+| `src/extract` | `Extract.v`, which extracts the modules in the table below |
+| `src/applic` | the OCaml library `fungi`: the extracted files, copied in with their doc comments, and the handwritten wrappers over them |
+| `src/legacy` | `fungi.legacy`: the older `Graph` and its structures, not verified |
+| `src/sexp` | `fungi.sexp`: labels from sexplib, for `Serde` |
+| `test/graph`, `test/structures`, `test/rocq` | Alcotest and QCheck tests, and QuickChick properties of the theory |
+| `bench`, `examples`, `scripts` | benchmarks and profiles, small programs whose output `dune test` checks, and the tools (`extract_docs`, `theory_stats.py`, `profile.py`, `coverage.sh`) |
+
+## The extracted modules
+
+Each row is one module that `Extract.v` writes. The wrapper is what to use
+from OCaml. It applies the extracted functor to OCaml's sets and maps and
+gives the results as OCaml values.
+
+| wrapper | extracted (in `src/applic/...`) | from the Rocq theory | tests | example |
+|---|---|---|---|---|
+| `Ordgraph` | `internals/adjgraph` | `model/AdjGraph.v` | `ordgraph_tests` | `examples/ordgraph` |
+| `Arcgraph` (used as it is) | `internals/arcgraph` | `model/ArcGraph.v` | `convert_tests` | |
+| `Ordgraph.Make_undirected` | `internals/ugraph` | `model/UGraph.v` | `ugraph_tests` | |
+| `Convert` | `internals/adjarc` | `transform/AdjArc.v` | `convert_tests` | |
+| `Matrix`, `Convert.Make_matrix` | `internals/graphmatrix` | `transform/GraphMatrix.v`, `UndirectedMatrix.v` | `matrix_tests` | `examples/matrix` |
+| `Fibheap` (used as it is) | `support/fibheap` | `support/FibHeap.v` | `fibheap_tests` | |
+| `Disjoint` (used as it is) | `support/disjoint` | `support/UnionFind.v` | `disjoint_tests` | |
+| `Acyclic` | `algorithms/acyclic/findcycle` | `algo/acyclic/FindCycle.v` | `acyclic_tests` | |
+| `Traverse` | `algorithms/traverse/traversal` | `algo/traverse/Frontier.v`, `Traversal.v` | `traverse_tests` | |
+| `Toposort` | `algorithms/toposort/topological` | `algo/toposort/TopoSort.v` | `toposort_tests` | |
+| `Clique` | `algorithms/clique/bronkerbosch` | `algo/clique/Clique.v` | `clique_tests` | |
+| `Euler` | `algorithms/euler/hierholzer` | `algo/euler/Euler.v` | `euler_tests` | |
+| `Scc` | `algorithms/scc/components` | `algo/scc/Scc.v` (Tarjan, Kosaraju) | `scc_tests` | `examples/scc` |
+| `Laplacian` | `algorithms/laplacian/graphlaplacian` | `algo/laplacian/GraphLaplacian.v` | `laplacian_tests` | |
+| `Serde`, `Dot` | `algorithms/serde/graphserde` | `algo/serde/GraphSerde.v` | `serde_tests` | |
+| `Span` | `algorithms/span/spanning` | `algo/span/Edges.v`, `Kruskal.v`, `Prim.v` | `span_tests` | |
+| `Shortest` | `algorithms/shortest/singlesource` | `algo/path/Walks.v` ... `Single.v` (Dijkstra, Bellman-Ford) | `shortest_tests` | |
+| `Shortest.All` | `algorithms/shortest/allpairs` | `algo/path/Floyd.v`, `Johnson.v`, `All.v` | `shortest_tests` | `examples/matrix` |
+| `Matching` | `algorithms/matching/marriage` | `algo/matching/Augment.v`, `GaleShapley.v`, `Matching.v` | `matching_tests` | `examples/matching` |
+| `Flow` | `algorithms/flow/maxflow` | `algo/flow/Augmenting.v`, `Flow.v`, `FlowMatching.v` (Edmonds-Karp, Ford-Fulkerson, Dinitz) | `flow_tests` | `examples/flow` |
+
+`Sigs` (`src/applic/sigs`) holds the signatures that two or more of these
+share. `View` (`src/applic/algorithms/view.ml`) is the view of a graph that the
+wrappers take, and `Weight` the signatures of the weights.
+
+## From Rocq to OCaml
+
+1. `src/extract/Extract.v` extracts each module into the build directory of
+   `src/extract`. Its `rocq.extraction` stanza names them, in
+   `extracted_modules`.
+2. A rule next to the wrapper copies the file into the library and promotes
+   it, so the copy is committed. `scripts/extract_docs.exe -pair` writes the
+   `.ml` and the `.mli` in one go. It adds the doc comments of the Rocq
+   sources listed in the rule's `:src`, with the model last, since extraction
+   drops comments. It also replaces each signature that `Sigs` has with
+   `module type X = Sigs.X`, and with `-alias` it makes a module copied from
+   another extracted file the same module. The rule's `-from` names the
+   sources in the file's opening comment.
+3. `src/applic/sigs/dune` collects the shared signatures from every extracted
+   `.mli` (`extract_docs -collect`) into `sigs.ml`.
+4. The library takes every module under `src/applic`, so a new one needs no
+   list.
+
+## Adding an algorithm
+
+1. The theory: `src/theory/algo/NAME/`, with its spec and proofs. Add an
+   instance to `src/theory/impl/ListImpl.v` and an example to
+   `src/theory/examples/Examples.v` if it helps, and its headline theorems
+   to `src/theory/Summary.v`.
+2. Extraction: an `Extraction` command in `src/extract/Extract.v`, and the
+   module's name in `extracted_modules` in `src/extract/dune`.
+3. The copy: `src/applic/algorithms/NAME/dune`. Copy the rule of
+   `euler/dune` and change the module, the `:src` files and `-from`.
+4. The wrapper: `src/applic/algorithms/NAME/NAME.ml` and `.mli`, over `View`.
+5. Tests: `test/graph/NAME_tests.ml`, and its name in the `names` of
+   `test/graph/dune`.
+6. A row in the table above, a line in `CHANGELOG.md`, and benchmarks in
+   `bench/workloads.ml` if they are worth having.
+7. Check: `dune build @default @doc @runtest`, and
+   `scripts/theory_stats.py --check` for the proofs.

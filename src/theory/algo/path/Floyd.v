@@ -261,7 +261,7 @@ Module FloydLaws (W : LawfulPathWeightSig) (V : EqSig) (M : MapSig with Definiti
     (** [adj u] lists the edges from [u]. *)
     Hypothesis Hadj : forall u v w, In (v, w) (adj u) <-> wt u v = Some w.
     (** The ends of every edge are vertices. *)
-    Hypothesis Hwv : forall u v w, wt u v = Some w -> In u vs /\ In v vs.
+    Hypothesis Hwv : weights_within vs wt.
 
     (** A pivot keeps each row [good], if the pivot's row has the pivot at
         [zero] or more. *)

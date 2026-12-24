@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`src/theory/Summary.v`: what each algorithm is proved to do, in one
+  place.** The headline theorems of the cycles, topological sorting,
+  cliques, Eulerian trails, strongly connected components, traversals,
+  spanning trees, matchings, shortest paths and maximum flows, stated again
+  over the instances of `impl/ListImpl.v`, each with a line of plain
+  English, and each proved by the theorem it restates, so the file stops
+  building if one changes.
+- **`docs/architecture.md`: the one list of the library's parts.** The
+  layout, each extracted module with its wrapper, Rocq sources, tests and
+  example, how a module goes from Rocq to OCaml, and what adding an
+  algorithm takes. The dune files and `Extract.v` point to it instead of
+  keeping lists of their own.
 - **`Weight`: the signatures of the weights, written once.** `Weight.Ordered`
   (`compare`), `Weight.S` (`zero`, `add`, `compare`) and `Weight.Group` (with
   `sub`). `Span.Weight`, `Shortest.Weight` are `Weight.S`; `Shortest.All.Weight`
@@ -772,6 +784,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed (breaking)
 
+- **The flow proofs take one network hypothesis.** `net_ok vs succs wt`
+  (Augmenting.v) bundles the four facts about the vertices, successors and
+  weights that the sections of Augmenting.v, EdmondsKarp.v and Dinitz.v
+  assumed one by one (`Hvs`, `Hsnd`, `Hcl`, `Hwt`, which stay as names for
+  its parts). Their lemmas take `Hnet` in place of those four, so callers
+  pass one argument: `DZ.dinitz_spec vs succs wt Hnet ...`. `FlowLaws.Hnet`
+  and `FlowMatchingLaws.Hnet` prove it of their networks.
+- **`finished`**: the termination theorems (`max_flow_total`,
+  `dinitz_total`, `edmonds_karp_total`, `ford_fulkerson_total`,
+  `ZFlow_ford_fulkerson_total`) now say `finished (dinitz g s t f fuel)`
+  instead of `match ... with Stopped _ => False | _ => True end`.
+- **`weights_within vs wt`** (Walks.v) names the hypothesis that each
+  weighted edge joins two vertices, which Walks.v, Dijkstra.v,
+  BellmanFord.v, Floyd.v and Johnson.v each spelled out.
+- **The extraction rules are half as long.** `extract_docs -pair` writes an
+  extracted module's `.ml` and `.mli` in one call, with the opening comment
+  from `-from`, so each of the 20 rules that copy them into the library is
+  one `run` instead of two `with-stdout-to` blocks with their own headers.
+  The library no longer lists its modules (it takes every module under
+  `src/applic`), and `sigs/dune` reads every extracted interface by a glob.
+  The generated files differ only in their opening comments, and `sigs.ml`
+  in the order of its signatures.
 - **The legacy modules are a library of their own, `fungi.legacy`.** `Graph`,
   `Heap`, `Treeset`, `Unionfind` and `Axiom`, which are not verified, moved
   from `src/applic/legacy` to `src/legacy`, and from `Fungi` to

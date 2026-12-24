@@ -426,6 +426,10 @@ Module FlowMatchingLaws (S : SetSig) (M : MapSig with Definition key := S.elt).
         split; [apply rgt_node, Er | left; reflexivity].
     Qed.
 
+    (** The network of the matching is one ([net_ok], Augmenting.v). *)
+    Lemma Hnet : net_ok nodes usuccs wt.
+    Proof. split; [exact Hvs | exact Hsnd | exact Hcl | exact Hwt]. Qed.
+
     (** The capacities are those of HallFlow.v. *)
     Lemma cap_ucap u v : AL.cap wt u v = HallFlow.ucap g ls u v.
     Proof.
@@ -458,9 +462,9 @@ Module FlowMatchingLaws (S : SetSig) (M : MapSig with Definition key := S.elt).
       max_matching vs (succs g) ls = HallFlow.fms g ls F.
     Proof.
       unfold max_matching. cbv zeta.
-      pose proof (DZ.dinitz_spec nodes usuccs wt Hvs Hsnd Hcl Hwt Bfs.visits Src Snk NM.empty (length nodes)
+      pose proof (DZ.dinitz_spec nodes usuccs wt Hnet Bfs.visits Src Snk NM.empty (length nodes)
                     VB.visits_ok_layers VB.levels_ok_layers VB.closer_ok_layers) as Hspec.
-      pose proof (DZ.dinitz_total nodes usuccs wt Hvs Hsnd Hcl Hwt Bfs.visits Src Snk NM.empty (length nodes)
+      pose proof (DZ.dinitz_total nodes usuccs wt Hnet Bfs.visits Src Snk NM.empty (length nodes)
                     VB.visits_ok_layers VB.levels_ok_layers VB.closer_ok_layers (le_n _)) as Htot.
       change (match AL.dinitz Bfs.visits nodes usuccs wt Src Snk NM.empty (length nodes) with
               | Stopped _ => False | _ => True end) in Htot.

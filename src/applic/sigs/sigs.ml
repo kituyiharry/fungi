@@ -7,6 +7,55 @@
     Each is written here once, from the Rocq theory, and the modules that
     use it, such as {!Adjgraph} and {!Bronkerbosch}, name it as their own:
     [Adjgraph.SetSig] is [Sigs.SetSig]. *)
+(** A directed graph. [Adjgraph.Make], [Arcgraph.Make] and
+    [Ordgraph.Make_ord] all provide one. Its operations are specified by the
+    laws of the spec, which those graphs are proved to satisfy. *)
+module type DirectedSig =
+ sig
+  (** The vertices. *)
+  type elt
+
+  (** A graph with edge weights of the type it is given. *)
+  type 'x graph
+
+  (** Equality of vertices. *)
+  val eq_dec : elt -> elt -> bool
+
+  (** The graph with no vertices. *)
+  val empty : 'a1 graph
+
+  (** [add_vertex v g]: [g] with the vertex [v]. *)
+  val add_vertex : elt -> 'a1 graph -> 'a1 graph
+
+  (** [add_edge u v g]: [g] with the edge [u -> v], if both are vertices. *)
+  val add_edge : elt -> elt -> 'a1 graph -> 'a1 graph
+
+  (** [add_weight w u v g]: [g] with the edge [u -> v] of weight [w], if both
+      are vertices. *)
+  val add_weight : 'a1 -> elt -> elt -> 'a1 graph -> 'a1 graph
+
+  (** [remove_vertex v g]: [g] without [v] and its edges. *)
+  val remove_vertex : elt -> 'a1 graph -> 'a1 graph
+
+  (** [remove_edge u v g]: [g] without the edge [u -> v] and its weight. *)
+  val remove_edge : elt -> elt -> 'a1 graph -> 'a1 graph
+
+  (** [has_vertex g v]: whether [v] is a vertex. *)
+  val has_vertex : 'a1 graph -> elt -> bool
+
+  (** [has_edge g u v]: whether [u -> v] is an edge. *)
+  val has_edge : 'a1 graph -> elt -> elt -> bool
+
+  (** The vertices, each once. *)
+  val vertices_of : 'a1 graph -> elt list
+
+  (** [succs_of g u]: the successors of [u], each once. *)
+  val succs_of : 'a1 graph -> elt -> elt list
+
+  (** [weight_of g u v]: the weight of [u -> v], if it has one. *)
+  val weight_of : 'a1 graph -> elt -> elt -> 'a1 option
+ end
+
 (** Finite sets of [elt]. *)
 module type SetSig =
  sig
@@ -70,10 +119,27 @@ module type EqSig =
   val equal : t -> t -> bool
  end
 
-(** A directed graph. [Adjgraph.Make], [Arcgraph.Make] and
-    [Ordgraph.Make_ord] all provide one. Its operations are specified by the
-    laws of the spec, which those graphs are proved to satisfy. *)
-module type DirectedSig =
+(** Weights that can be added and compared: what a minimum spanning tree needs
+    of the weights of the edges (algo/span). A monoid, for the cost of a tree,
+    the sum of its weights, with [leb] (less or equal), to pick the lightest
+    edges. From OCaml's [compare], [leb x y] is [compare x y <= 0]. *)
+module type WeightSig =
+ sig
+  (** The values. *)
+  type t
+
+  (** The identity of [add]: the sum of nothing. *)
+  val zero : t
+
+  (** [add x y]: [x] and [y] combined. *)
+  val add : t -> t -> t
+
+  (** [leb x y]: whether [x] is less than or equal to [y]. *)
+  val leb : t -> t -> bool
+ end
+
+(** A view with the weights of the edges. From OCaml, use [View.Weighted]. *)
+module type WeightedViewSig =
  sig
   (** The vertices. *)
   type elt
@@ -81,42 +147,78 @@ module type DirectedSig =
   (** A graph with edge weights of the type it is given. *)
   type 'x graph
 
-  (** Equality of vertices. *)
-  val eq_dec : elt -> elt -> bool
-
-  (** The graph with no vertices. *)
-  val empty : 'a1 graph
-
-  (** [add_vertex v g]: [g] with the vertex [v]. *)
-  val add_vertex : elt -> 'a1 graph -> 'a1 graph
-
-  (** [add_edge u v g]: [g] with the edge [u -> v], if both are vertices. *)
-  val add_edge : elt -> elt -> 'a1 graph -> 'a1 graph
-
-  (** [add_weight w u v g]: [g] with the edge [u -> v] of weight [w], if both
-      are vertices. *)
-  val add_weight : 'a1 -> elt -> elt -> 'a1 graph -> 'a1 graph
-
-  (** [remove_vertex v g]: [g] without [v] and its edges. *)
-  val remove_vertex : elt -> 'a1 graph -> 'a1 graph
-
-  (** [remove_edge u v g]: [g] without the edge [u -> v] and its weight. *)
-  val remove_edge : elt -> elt -> 'a1 graph -> 'a1 graph
-
-  (** [has_vertex g v]: whether [v] is a vertex. *)
-  val has_vertex : 'a1 graph -> elt -> bool
-
-  (** [has_edge g u v]: whether [u -> v] is an edge. *)
-  val has_edge : 'a1 graph -> elt -> elt -> bool
+  (** Whether the graphs are directed or undirected. *)
+  val kind : View.kind
 
   (** The vertices, each once. *)
   val vertices_of : 'a1 graph -> elt list
 
-  (** [succs_of g u]: the successors of [u], each once. *)
+  (** [succs_of g u]: the vertices that [u] has an edge to, each once, and each
+      a vertex of [g]. In an undirected graph, they are the neighbours of
+      [u]. *)
   val succs_of : 'a1 graph -> elt -> elt list
 
-  (** [weight_of g u v]: the weight of [u -> v], if it has one. *)
+  (** [weight_of g u v]: the weight of the edge [u -> v]; [None] if it has no
+      weight, or if there is no such edge. *)
   val weight_of : 'a1 graph -> elt -> elt -> 'a1 option
+ end
+
+module type PathGroupSig =
+ sig
+  type t
+
+  val zero : t
+
+  val add : t -> t -> t
+
+  val leb : t -> t -> bool
+
+  val sub : t -> t -> t
+ end
+
+(** What an algorithm reads of a graph. From OCaml, use [View.S], which also
+    has an order on the vertices. *)
+module type ViewSig =
+ sig
+  (** The vertices. *)
+  type elt
+
+  (** A graph with edge weights of the type it is given. *)
+  type 'x graph
+
+  (** Whether the graphs are directed or undirected. *)
+  val kind : View.kind
+
+  (** The vertices, each once. *)
+  val vertices_of : 'a1 graph -> elt list
+
+  (** [succs_of g u]: the vertices that [u] has an edge to, each once, and each
+      a vertex of [g]. In an undirected graph, they are the neighbours of
+      [u]. *)
+  val succs_of : 'a1 graph -> elt -> elt list
+ end
+
+(** A vector: what [Make] needs to store a matrix. OCaml's [Array] provides it
+    as it is. It is never changed in place. *)
+module type VecSig =
+ sig
+  (** A vector of elements of the type it is given. *)
+  type 'x t
+
+  (** The number of elements. *)
+  val length : 'a1 t -> int
+
+  (** [get v i]: the element at [i], which must be in range. *)
+  val get : 'a1 t -> int -> 'a1
+
+  (** [init n f]: the vector [f 0], ..., [f (n - 1)]. *)
+  val init : int -> (int -> 'a1) -> 'a1 t
+
+  (** The vector of the elements of a list, in order. *)
+  val of_list : 'a1 list -> 'a1 t
+
+  (** The elements, in order. *)
+  val to_list : 'a1 t -> 'a1 list
  end
 
 (** An undirected graph: the operations, and laws that determine what each one
@@ -155,51 +257,6 @@ module type UndirectedSig =
   val wedges_of : 'a1 graph -> ((elt * elt) * 'a1) list
  end
 
-(** A vector: what [Make] needs to store a matrix. OCaml's [Array] provides it
-    as it is. It is never changed in place. *)
-module type VecSig =
- sig
-  (** A vector of elements of the type it is given. *)
-  type 'x t
-
-  (** The number of elements. *)
-  val length : 'a1 t -> int
-
-  (** [get v i]: the element at [i], which must be in range. *)
-  val get : 'a1 t -> int -> 'a1
-
-  (** [init n f]: the vector [f 0], ..., [f (n - 1)]. *)
-  val init : int -> (int -> 'a1) -> 'a1 t
-
-  (** The vector of the elements of a list, in order. *)
-  val of_list : 'a1 list -> 'a1 t
-
-  (** The elements, in order. *)
-  val to_list : 'a1 t -> 'a1 list
- end
-
-(** What an algorithm reads of a graph. From OCaml, use [View.S], which also
-    has an order on the vertices. *)
-module type ViewSig =
- sig
-  (** The vertices. *)
-  type elt
-
-  (** A graph with edge weights of the type it is given. *)
-  type 'x graph
-
-  (** Whether the graphs are directed or undirected. *)
-  val kind : View.kind
-
-  (** The vertices, each once. *)
-  val vertices_of : 'a1 graph -> elt list
-
-  (** [succs_of g u]: the vertices that [u] has an edge to, each once, and each
-      a vertex of [g]. In an undirected graph, they are the neighbours of
-      [u]. *)
-  val succs_of : 'a1 graph -> elt -> elt list
- end
-
 module type FrontierSig =
  sig
   (** A frontier of items of type [A]. *)
@@ -215,61 +272,4 @@ module type FrontierSig =
   (** [pop f]: an item of [f], and [f] without it; [None] if [f] has no items,
       and then [f] is left as it is. *)
   val pop : 'a1 t -> ('a1 * 'a1 t) option
- end
-
-(** A view with the weights of the edges. From OCaml, use [View.Weighted]. *)
-module type WeightedViewSig =
- sig
-  (** The vertices. *)
-  type elt
-
-  (** A graph with edge weights of the type it is given. *)
-  type 'x graph
-
-  (** Whether the graphs are directed or undirected. *)
-  val kind : View.kind
-
-  (** The vertices, each once. *)
-  val vertices_of : 'a1 graph -> elt list
-
-  (** [succs_of g u]: the vertices that [u] has an edge to, each once, and each
-      a vertex of [g]. In an undirected graph, they are the neighbours of
-      [u]. *)
-  val succs_of : 'a1 graph -> elt -> elt list
-
-  (** [weight_of g u v]: the weight of the edge [u -> v]; [None] if it has no
-      weight, or if there is no such edge. *)
-  val weight_of : 'a1 graph -> elt -> elt -> 'a1 option
- end
-
-(** Weights that can be added and compared: what a minimum spanning tree needs
-    of the weights of the edges (algo/span). A monoid, for the cost of a tree,
-    the sum of its weights, with [leb] (less or equal), to pick the lightest
-    edges. From OCaml's [compare], [leb x y] is [compare x y <= 0]. *)
-module type WeightSig =
- sig
-  (** The values. *)
-  type t
-
-  (** The identity of [add]: the sum of nothing. *)
-  val zero : t
-
-  (** [add x y]: [x] and [y] combined. *)
-  val add : t -> t -> t
-
-  (** [leb x y]: whether [x] is less than or equal to [y]. *)
-  val leb : t -> t -> bool
- end
-
-module type PathGroupSig =
- sig
-  type t
-
-  val zero : t
-
-  val add : t -> t -> t
-
-  val leb : t -> t -> bool
-
-  val sub : t -> t -> t
  end

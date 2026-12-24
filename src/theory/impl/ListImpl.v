@@ -761,7 +761,7 @@ Qed.
 Theorem ZFlow_ford_fulkerson_total g s t f fuel : NatView.inv g ->
   (ZFlow.N.cut_cap (NatView.vertices_of g) (ZFlow.cap g) (ZFlow.AL.in_cut [s])
      - ZFlow.N.value (NatView.vertices_of g) s (ZFlow.flow_of f) < Z.of_nat fuel)%Z ->
-  match ZFlow.ford_fulkerson g s t f fuel with Augmenting.Stopped _ => False | _ => True end.
+  Augmenting.finished (ZFlow.ford_fulkerson g s t f fuel).
 Proof.
   intros Hg Hlt. apply (ZFlow.ford_fulkerson_total g Hg s t f fuel 1%Z).
   - intros x Hx. change (Z.leb x 0 = false) in Hx. change (Z.leb 1 x = true).

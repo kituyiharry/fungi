@@ -13,27 +13,7 @@
 (rule
  (targets sigs.raw)
  (deps
-  (:mli
-   ../../extract/adjgraph.mli
-   ../../extract/arcgraph.mli
-   ../../extract/ugraph.mli
-   ../../extract/adjarc.mli
-   ../../extract/graphmatrix.mli
-   ../../extract/findcycle.mli
-   ../../extract/topological.mli
-   ../../extract/bronkerbosch.mli
-   ../../extract/hierholzer.mli
-   ../../extract/components.mli
-   ../../extract/traversal.mli
-   ../../extract/graphlaplacian.mli
-   ../../extract/graphserde.mli
-   ../../extract/fibheap.mli
-   ../../extract/disjoint.mli
-   ../../extract/spanning.mli
-   ../../extract/singlesource.mli
-   ../../extract/allpairs.mli
-   ../../extract/marriage.mli
-   ../../extract/maxflow.mli))
+  (:mli (glob_files ../../extract/*.mli)))
  (action
   (with-stdout-to sigs.raw
    (run ../../../scripts/extract_docs.exe -collect %{mli}))))

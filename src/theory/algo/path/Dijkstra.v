@@ -141,7 +141,7 @@ Module DijkstraLaws (W : LawfulPathWeightSig) (V : EqSig) (S : SetSig with Defin
     (** [adj u] lists the edges from [u]. *)
     Hypothesis Hadj : forall u v w, In (v, w) (adj u) <-> wt u v = Some w.
     (** The ends of an edge are vertices. *)
-    Hypothesis Hwv : forall u v w, wt u v = Some w -> In u vs /\ In v vs.
+    Hypothesis Hwv : weights_within vs wt.
 
     #[local] Notation good := (good wt s).
 

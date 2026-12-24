@@ -158,6 +158,10 @@ Module FlowLaws (W : LawfulPathGroupSig) (S : SetSig) (M : MapSig with Definitio
     Lemma Hwt u v w : wt u v = Some w -> In u vs /\ In v (succs u).
     Proof. intro E. exact (G.weight_edge g u v w Hg E). Qed.
 
+    (** The view of [g] is a network ([net_ok], Augmenting.v). *)
+    Lemma Hnet : net_ok vs succs wt.
+    Proof. split; [exact Hvs | exact Hsnd | exact Hcl | exact Hwt]. Qed.
+
     Local Notation feasible s t f := (N.feasible vs cap s t (flow_of f)).
     Local Notation fvalue s f := (N.value vs s (flow_of f)).
 
@@ -174,18 +178,18 @@ Module FlowLaws (W : LawfulPathGroupSig) (S : SetSig) (M : MapSig with Definitio
       end.
 
     Theorem edmonds_karp_spec s t f fuel : run_ok s t f (edmonds_karp g s t f fuel).
-    Proof. exact (AL.max_flow_spec vs succs wt Hvs Hsnd Hcl Hwt Bfs.visits s t f fuel bfs_ok). Qed.
+    Proof. exact (AL.max_flow_spec vs succs wt Hnet Bfs.visits s t f fuel bfs_ok). Qed.
 
     Theorem ford_fulkerson_spec s t f fuel : run_ok s t f (ford_fulkerson g s t f fuel).
-    Proof. exact (AL.max_flow_spec vs succs wt Hvs Hsnd Hcl Hwt Dfs.visits s t f fuel dfs_ok). Qed.
+    Proof. exact (AL.max_flow_spec vs succs wt Hnet Dfs.visits s t f fuel dfs_ok). Qed.
 
     (** With [V * (2E + 1)] rounds, for [V] vertices and [E] edges,
         Edmonds-Karp finds a maximum flow (or rejects its arguments): it
         never gives [Stopped]. *)
     Theorem edmonds_karp_total s t f fuel :
       length vs * (2 * length (flat_map succs vs) + 1) <= fuel ->
-      match edmonds_karp g s t f fuel with Stopped _ => False | _ => True end.
-    Proof. exact (EK.max_flow_total vs succs wt Hvs Hsnd Hcl Hwt Bfs.visits s t f fuel bfs_ok bfs_levels). Qed.
+      finished (edmonds_karp g s t f fuel).
+    Proof. exact (EK.max_flow_total vs succs wt Hnet Bfs.visits s t f fuel bfs_ok bfs_levels). Qed.
 
     (** Ford-Fulkerson ends when the capacities are integers, or multiples
         of some [one] (every weight above [zero] is at least [one]): it
@@ -198,31 +202,31 @@ Module FlowLaws (W : LawfulPathGroupSig) (S : SetSig) (M : MapSig with Definitio
     Theorem ford_fulkerson_total s t f fuel one :
       (forall x, W.leb x W.zero = false -> one <=w x) ->
       W.leb (W.add (fvalue s f) (AL.times fuel one)) (N.cut_cap vs cap (AL.in_cut [s])) = false ->
-      match ford_fulkerson g s t f fuel with Stopped _ => False | _ => True end.
+      finished (ford_fulkerson g s t f fuel).
     Proof.
       intros Hone Hlt.
-      apply (AL.max_flow_total_cut vs succs wt Hvs Hsnd Hcl Hwt Dfs.visits s t f fuel one dfs_ok); [| exact Hlt].
+      apply (AL.max_flow_total_cut vs succs wt Hnet Dfs.visits s t f fuel one dfs_ok); [| exact Hlt].
       intros x Hx. apply Hone. unfold AL.pos in Hx. destruct (W.leb x W.zero); [discriminate | reflexivity].
     Qed.
 
     Theorem dinitz_spec s t f fuel : run_ok s t f (dinitz g s t f fuel).
-    Proof. exact (DZ.dinitz_spec vs succs wt Hvs Hsnd Hcl Hwt Bfs.visits s t f fuel bfs_ok bfs_levels bfs_closer). Qed.
+    Proof. exact (DZ.dinitz_spec vs succs wt Hnet Bfs.visits s t f fuel bfs_ok bfs_levels bfs_closer). Qed.
 
     (** With [V] phases, for [V] vertices, Dinitz's algorithm finds a
         maximum flow (or rejects its arguments): it never gives
         [Stopped]. *)
     Theorem dinitz_total s t f fuel : length vs <= fuel ->
-      match dinitz g s t f fuel with Stopped _ => False | _ => True end.
-    Proof. exact (DZ.dinitz_total vs succs wt Hvs Hsnd Hcl Hwt Bfs.visits s t f fuel bfs_ok bfs_levels bfs_closer). Qed.
+      finished (dinitz g s t f fuel).
+    Proof. exact (DZ.dinitz_total vs succs wt Hnet Bfs.visits s t f fuel bfs_ok bfs_levels bfs_closer). Qed.
 
     (** [is_flow] decides whether [f] is a flow. *)
     Theorem is_flow_spec s t f : is_flow g s t f = true <-> feasible s t f.
-    Proof. exact (AL.feasibleb_spec vs succs wt Hvs Hsnd Hcl Hwt s t f). Qed.
+    Proof. exact (AL.feasibleb_spec vs succs wt Hnet s t f). Qed.
 
     (** [value] is the value of a flow. *)
     Theorem value_spec s t f : feasible s t f -> In s vs -> value g f s = fvalue s f.
     Proof.
-      intros Hf Hs. apply (AL.value_spec vs succs wt Hvs Hsnd Hcl Hwt f s); [| exact Hs].
+      intros Hf Hs. apply (AL.value_spec vs succs wt Hnet f s); [| exact Hs].
       eapply AL.within_feasible. exact Hf.
     Qed.
 

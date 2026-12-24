@@ -1,22 +1,9 @@
 (** * Extraction of verified code from the [Fungi] theory to OCaml
 
     Each [Extraction] command below writes one OCaml module, which a dune rule
-    copies into the main library, so that the modules in src/applic can use it
-    directly:
-    - src/applic/internals/dune has the rules for the graphs and their
-      conversions: [Fungi.Adjgraph], [Fungi.Arcgraph], [Fungi.Ugraph],
-      [Fungi.Adjarc] and [Fungi.Graphmatrix];
-    - src/applic/algorithms has those for the algorithms, each in a directory of
-      its own: acyclic/dune for [Fungi.Findcycle], traverse/dune for
-      [Fungi.Traversal], toposort/dune for [Fungi.Topological],
-      laplacian/dune for [Fungi.Graphlaplacian], serde/dune
-      for [Fungi.Graphserde], span/dune for [Fungi.Spanning], clique/dune
-      for [Fungi.Bronkerbosch], euler/dune for [Fungi.Hierholzer], scc/dune for
-      [Fungi.Components], shortest/dune
-      for [Fungi.Singlesource] and [Fungi.Allpairs], matching/dune for
-      [Fungi.Marriage], flow/dune for [Fungi.Maxflow];
-    - src/applic/support/dune has the one for the supporting data structures:
-      [Fungi.Fibheap].
+    next to its wrapper in src/applic copies into the main library, so that
+    the modules there can use it directly. docs/architecture.md lists the
+    modules, the wrapper of each and the rule that copies it.
 
     Each file is self-contained: the spec's types they share are copied into
     each that uses them. The signatures that two or more of them have are

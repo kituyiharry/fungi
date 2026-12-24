@@ -5,7 +5,9 @@ in which each is proved correct: traversals, cycles, topological sorting,
 maximal cliques, Eulerian trails, strongly connected components, minimum
 spanning trees, shortest paths, matchings and maximum flows, with the
 Fibonacci heap and the union-find they use. The theory is in `src/theory`, and
-the OCaml library, `fungi`, in `src/applic`.
+the OCaml library, `fungi`, in `src/applic`; `docs/architecture.md` says
+where each part lives, and `src/theory/Summary.v` states what each algorithm
+is proved to do, in one place.
 
 ### Usage
 

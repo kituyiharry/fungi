@@ -196,18 +196,19 @@ Module EdmondsKarpLaws (W : LawfulPathGroupSig) (S : SetSig) (M : MapSig with De
 
   Section EK.
     Variables (vs : list S.elt) (succs : S.elt -> list S.elt) (wt : S.elt -> S.elt -> option W.t).
-    Hypotheses
-      (Hvs  : NoDup vs)
-      (Hsnd : forall u, In u vs -> NoDup (succs u))
-      (Hcl  : forall u v, In u vs -> In v (succs u) -> In v vs)
-      (Hwt  : forall u v w, wt u v = Some w -> In u vs /\ In v (succs u)).
+    Hypothesis Hnet : net_ok vs succs wt.
+    (* its four parts, by the names the proofs use *)
+    Let Hvs  := net_nodup Hnet.
+    Let Hsnd := net_succs_nodup Hnet.
+    Let Hcl  := net_closed Hnet.
+    Let Hwt  := net_weights Hnet.
 
     Local Notation pm := (transpose vs succs).
     Local Notation nb := (neighbours vs succs pm).
     Local Notation R := (rsuccs wt nb).
 
     Lemma R_ok f : rgraph_ok vs (R f).
-    Proof. exact (rsuccs_ok vs succs wt Hvs Hsnd Hcl f). Qed.
+    Proof. exact (rsuccs_ok vs succs wt Hnet f). Qed.
 
     Lemma push_res_fwd f u v d : u <> v -> residual wt (push f (u, v) d) u v = W.sub (residual wt f u v) d.
     Proof. intro Huv. unfold residual. rewrite <- !sub_sub, push_net by exact Huv. apply sub_add_r. Qed.
@@ -305,7 +306,7 @@ Module EdmondsKarpLaws (W : LawfulPathGroupSig) (S : SetSig) (M : MapSig with De
       assert (G : forall l, NoDup l -> incl l vs -> NoDup (flat_map (fun u => map (fun v => (u, v)) (list_at nb u)) l)).
       { induction l as [| u l IH]; intros Hl Hinc; cbn; [constructor |].
         apply NoDup_cons_iff in Hl as [Hu Hl]. apply NoDup_app.
-        - assert (Hn : NoDup (list_at nb u)) by (apply (nb_nodup vs succs Hvs Hsnd u), Hinc; left; reflexivity).
+        - assert (Hn : NoDup (list_at nb u)) by (apply (nb_nodup vs succs wt Hnet u), Hinc; left; reflexivity).
           clear -Hn. induction Hn as [| v L Hv _ IHn]; cbn; constructor; [| exact IHn].
           intro H. apply in_map_iff in H as (w & E & Hw). injection E as Ew. subst w. exact (Hv Hw).
         - apply IH; [exact Hl |]. intros x Hx. apply Hinc. right. exact Hx.
@@ -390,7 +391,7 @@ Module EdmondsKarpLaws (W : LawfulPathGroupSig) (S : SetSig) (M : MapSig with De
     Lemma search_layered f q : search visits vs wt nb f s t = Path q ->
       hd t q = s /\ last q t = t /\ NoDup q /\ linked (R f) q /\ layered (R f) q.
     Proof.
-      intro Hq. destruct (search_path vs succs wt Hvs Hsnd Hcl visits Hvisits s t Hs f q Hq) as (H1 & H2 & H3 & _).
+      intro Hq. destruct (search_path vs succs wt Hnet visits Hvisits s t Hs f q Hq) as (H1 & H2 & H3 & _).
       split; [exact H1 |]. split; [exact H2 |]. split; [exact H3 |].
       unfold search in Hq. destruct (existsb _ _) eqn:E; [| discriminate]. injection Hq as <-.
       destruct (Hvisits vs (R f) s t Hvs (R_ok f) Hs) as (Hnd & Hpar & _).
@@ -409,7 +410,7 @@ Module EdmondsKarpLaws (W : LawfulPathGroupSig) (S : SetSig) (M : MapSig with De
       (forall a b, In (a, b) (pairs q) -> pos (residual wt f a b) = true).
     Proof.
       intro Hq. destruct (search_layered f q Hq) as (H1 & H2 & H3 & H4 & H5).
-      destruct (search_path vs succs wt Hvs Hsnd Hcl visits Hvisits s t Hs f q Hq) as (_ & _ & _ & _ & H6).
+      destruct (search_path vs succs wt Hnet visits Hvisits s t Hs f q Hq) as (_ & _ & _ & _ & H6).
       assert (Hne : q <> []) by (intros ->; cbn in H1; congruence).
       assert (Eq : q = removelast q ++ [t]) by (rewrite <- H2 at 1; apply app_removelast_last; exact Hne).
       assert (Hlen : length q = length (removelast q) + 1) by (rewrite Eq at 1; rewrite length_app; reflexivity).
@@ -474,7 +475,7 @@ Module EdmondsKarpLaws (W : LawfulPathGroupSig) (S : SetSig) (M : MapSig with De
       pose proof (fun q E => round_budget f q n E Hb) as Hnext.
       destruct (search visits vs wt nb f s t) as [q | cut] eqn:E; [| exact I].
       apply IH.
-      - exact (proj1 (round_path vs succs wt Hvs Hsnd Hcl visits Hvisits s t Hs Hst f q Hf E)).
+      - exact (proj1 (round_path vs succs wt Hnet visits Hvisits s t Hs Hst f q Hf E)).
       - exact (Hnext q eq_refl).
     Qed.
 
@@ -508,14 +509,14 @@ Module EdmondsKarpLaws (W : LawfulPathGroupSig) (S : SetSig) (M : MapSig with De
         [V * (2E + 1)] rounds, never runs out of them. *)
     Theorem max_flow_total visits s t f fuel : visits_ok visits -> levels_ok visits ->
       length vs * (2 * length (flat_map succs vs) + 1) <= fuel ->
-      match max_flow visits vs succs wt s t f fuel with Stopped _ => False | _ => True end.
+      finished (max_flow visits vs succs wt s t f fuel).
     Proof.
-      intros Hv Hl Hfuel. unfold max_flow.
+      intros Hv Hl Hfuel. unfold finished, max_flow.
       destruct (same s t) eqn:Est; cbn [orb]; [exact I |].
       destruct (S.mem s (set_of vs)) eqn:Es; cbn [negb orb]; [| exact I].
       destruct (S.mem t (set_of vs)) eqn:Et; cbn [negb orb]; [| exact I].
       destruct (feasibleb vs succs pm wt s t f) eqn:Ef; cbn [negb]; [| exact I].
-      apply set_of_spec in Es. apply same_false in Est. apply (feasibleb_spec vs succs wt Hvs Hsnd Hcl Hwt) in Ef.
+      apply set_of_spec in Es. apply same_false in Est. apply (feasibleb_spec vs succs wt Hnet) in Ef.
       apply (rounds_enough visits Hv Hl s t Es Est f fuel Ef).
       pose proof cands_length.
       assert (M : length vs * Datatypes.S na <= length vs * (2 * length (flat_map succs vs) + 1))

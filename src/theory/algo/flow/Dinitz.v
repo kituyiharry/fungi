@@ -158,18 +158,19 @@ Module DinitzLaws (W : LawfulPathGroupSig) (S : SetSig) (M : MapSig with Definit
 
   Section Net.
     Variables (vs : list S.elt) (succs : S.elt -> list S.elt) (wt : S.elt -> S.elt -> option W.t).
-    Hypotheses
-      (Hvs  : NoDup vs)
-      (Hsnd : forall u, In u vs -> NoDup (succs u))
-      (Hcl  : forall u v, In u vs -> In v (succs u) -> In v vs)
-      (Hwt  : forall u v w, wt u v = Some w -> In u vs /\ In v (succs u)).
+    Hypothesis Hnet : net_ok vs succs wt.
+    (* its four parts, by the names the proofs use *)
+    Let Hvs  := net_nodup Hnet.
+    Let Hsnd := net_succs_nodup Hnet.
+    Let Hcl  := net_closed Hnet.
+    Let Hwt  := net_weights Hnet.
 
     Local Notation pm := (transpose vs succs).
     Local Notation nb := (neighbours vs succs pm).
     Local Notation R := (rsuccs wt nb).
 
     Lemma Rok f : rgraph_ok vs (R f).
-    Proof. exact (rsuccs_ok vs succs wt Hvs Hsnd Hcl f). Qed.
+    Proof. exact (rsuccs_ok vs succs wt Hnet f). Qed.
 
     Section Phase.
     Variables (s t : S.elt).
@@ -350,7 +351,7 @@ Module DinitzLaws (W : LawfulPathGroupSig) (S : SetSig) (M : MapSig with Definit
       assert (Hne : pairs p <> []).
       { subst p. destruct p' as [| y p']; [cbn in Hl; congruence | discriminate]. }
       assert (Hhd : hd t p = s) by (subst p; reflexivity).
-      destruct (augment_path vs wt Hvs s t Hst f p Hf Hhd Hl Hnd Hin Hpos) as (Hf' & Hd & Hval).
+      destruct (augment_path vs succs wt Hnet s t Hst f p Hf Hhd Hl Hnd Hin Hpos) as (Hf' & Hd & Hval).
       set (f' := augment f (pairs p) (bottleneck wt f (pairs p))) in *.
       assert (Hd0 : W.zero <=w bottleneck wt f (pairs p)) by (apply pos_nonneg; exact Hd).
       (* the level graph only loses edges *)
@@ -489,9 +490,9 @@ Module DinitzLaws (W : LawfulPathGroupSig) (S : SetSig) (M : MapSig with Definit
         + split; [exact B1 | exact B2].
       - assert (Hcut : search visits vs wt nb f s t = Cut (map snd (visits vs (R f) s t))).
         { unfold search. cbv zeta. rewrite E. reflexivity. }
-        destruct (round_cut vs succs wt Hvs Hsnd Hcl Hwt visits Hv s t Hs f _ Hf Hcut) as [H1 H2].
+        destruct (round_cut vs succs wt Hnet visits Hv s t Hs f _ Hf Hcut) as [H1 H2].
         split; [exact Hf |]. split; [exact H1 |]. split; [exact H2 |].
-        split; [exact (proj1 (proj2 (proj2 (search_cut vs succs wt Hvs Hsnd Hcl visits Hv s t Hs f _ Hcut)))) |].
+        split; [exact (proj1 (proj2 (proj2 (search_cut vs succs wt Hnet visits Hv s t Hs f _ Hcut)))) |].
         apply N.GF.leb_refl.
     Qed.
 
@@ -548,9 +549,9 @@ Module DinitzLaws (W : LawfulPathGroupSig) (S : SetSig) (M : MapSig with Definit
       destruct (S.mem t (set_of vs)) eqn:Et; cbn [negb orb].
       2: { right; right; left. rewrite <- set_of_spec, Et. discriminate. }
       destruct (feasibleb vs succs pm wt s t f) eqn:Ef; cbn [negb].
-      2: { right; right; right. rewrite <- (feasibleb_spec vs succs wt Hvs Hsnd Hcl Hwt), Ef. discriminate. }
+      2: { right; right; right. rewrite <- (feasibleb_spec vs succs wt Hnet), Ef. discriminate. }
       apply set_of_spec in Es, Et. apply same_false in Est.
-      apply (feasibleb_spec vs succs wt Hvs Hsnd Hcl Hwt) in Ef.
+      apply (feasibleb_spec vs succs wt Hnet) in Ef.
       pose proof (phases_spec s t Es Est visits Hv Hl Hc fuel f Ef) as H.
       destruct (phases _ _ _ _ _ _ _ _ _) as [f' cut | f' |]; [| exact H | contradiction].
       destruct H as (H1 & H2 & H3 & _ & H5).
@@ -563,15 +564,15 @@ Module DinitzLaws (W : LawfulPathGroupSig) (S : SetSig) (M : MapSig with Definit
     (** With at least [length vs] phases, [dinitz] never runs out of them. *)
     Theorem dinitz_total visits s t f fuel : visits_ok visits -> levels_ok visits -> closer_ok visits ->
       length vs <= fuel ->
-      match dinitz visits vs succs wt s t f fuel with Stopped _ => False | _ => True end.
+      finished (dinitz visits vs succs wt s t f fuel).
     Proof.
-      intros Hv Hl Hc Hfuel. unfold dinitz. cbv zeta.
+      intros Hv Hl Hc Hfuel. unfold finished, dinitz. cbv zeta.
       destruct (same s t) eqn:Est; cbn [orb]; [exact I |].
       destruct (S.mem s (set_of vs)) eqn:Es; cbn [negb orb]; [| exact I].
       destruct (S.mem t (set_of vs)) eqn:Et; cbn [negb orb]; [| exact I].
       destruct (feasibleb vs succs pm wt s t f) eqn:Ef; cbn [negb]; [| exact I].
       apply set_of_spec in Es, Et. apply same_false in Est.
-      apply (feasibleb_spec vs succs wt Hvs Hsnd Hcl Hwt) in Ef.
+      apply (feasibleb_spec vs succs wt Hnet) in Ef.
       assert (Lv : 0 < length vs).
       { destruct (in_split _ _ Es) as (l1 & l2 & E). rewrite E, length_app. cbn. lia. }
       apply (phases_total s t Es Est visits Hv Hl Hc fuel f Ef); [lia |].

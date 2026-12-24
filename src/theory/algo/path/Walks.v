@@ -71,6 +71,11 @@ Definition dplus {A : Type} (add : A -> A -> A) (a : A * nat) (w : A) : A * nat 
 Definition psum {A : Type} (add : A -> A -> A) (a b : A * nat) : A * nat :=
   (add (fst a) (fst b), snd a + snd b).
 
+(** [weights_within vs wt]: each edge that has a weight joins two vertices of
+    [vs]. The shortest-path algorithms assume it of a graph's weights. *)
+Definition weights_within {V W : Type} (vs : list V) (wt : V -> V -> option W) : Prop :=
+  forall u v w, wt u v = Some w -> In u vs /\ In v vs.
+
 (** ** Walks *)
 
 Module Walks (W : LawfulPathWeightSig).
@@ -431,7 +436,7 @@ Module Walks (W : LawfulPathWeightSig).
     Section Short.
       Variable vs : list V.
       (** The ends of every edge are vertices. *)
-      Hypothesis Hwv : forall u v w, wt u v = Some w -> In u vs /\ In v vs.
+      Hypothesis Hwv : weights_within vs wt.
 
       Lemma walk_in s t p c x : walk s t p c -> 2 <= length p -> In x p -> In x vs.
       Proof.

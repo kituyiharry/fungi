@@ -1,14 +1,7 @@
-; The legacy adjacency-set graph (Fungi_legacy.Graph): operations, algorithms, serialization,
-; and the algorithms over another representation (view_tests); and the
-; verified graph built from a vertex order (ordgraph_tests), the undirected
-; ones (ugraph_tests), the conversions between them (convert_tests), and to and
-; from a matrix (matrix_tests), finding a cycle in any of them (acyclic_tests),
-; traversing them (traverse_tests), their Laplacian (laplacian_tests),
-; writing them out and reading them back (serde_tests), their minimum
-; spanning trees (span_tests), sorting them topologically (toposort_tests),
-; their maximal cliques (clique_tests), their Eulerian trails (euler_tests), their strongly connected components
-; (scc_tests), their matchings, with Hall's theorem, and stable ones (matching_tests),
-; their maximum flows (flow_tests), and their shortest paths from a vertex (shortest_tests)
+; The tests of the graphs and the algorithms: NAME_tests for each, as
+; ../../docs/architecture.md lists them, and the legacy Graph (graph_tests,
+; algorithms_tests, serialize_tests, and view_tests, the algorithms over another
+; representation).
 ;
 ; Each test is a program of its own, built from the stanza below. They share
 ; its libraries: fungi.legacy is the older Graph, which many of them check the
