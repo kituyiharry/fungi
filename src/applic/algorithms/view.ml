@@ -59,7 +59,7 @@
     [LawfulWeightedViewSig], in [src/theory/model/View.v], which also proves
     them for the verified graphs.
 
-    This is not {!Graph.View}, which is for the algorithms in {!Graph}. They are
+    This is not [Fungi_legacy.Graph.View], which is for the algorithms in [Fungi_legacy.Graph]. They are
     not verified. *)
 
 (** Whether a graph is directed or undirected. An undirected graph lists the edge

@@ -60,7 +60,7 @@
 
     [Int] wraps around past [max_int] (about [4.6 * 10^18]), where the
     proofs, which take exact integers, no longer hold: for totals that
-    could get there, use Zarith's [Z], which is a {!Weight} as it is
+    could get there, use Zarith's [Z], which is a {!module-type-Weight} as it is
     ([Flow.Make (G) (Z)]), and costs no more than [Int] while the numbers
     fit in one. For fractions of a unit, use Zarith's [Q], exact, rather
     than [Float], whose rounding can leave a flow a little over a capacity.
@@ -126,10 +126,10 @@
     less in practice; on unit networks, such as those of matchings, few
     phases are needed. [bench/README.md] compares them. *)
 
-(** What the algorithms need of the weights: {!Shortest.All.Weight}, a sum,
-    its inverse [sub] and a total order that sums keep. OCaml's [Int] and
+(** What the algorithms need of the weights: {!module-Weight.module-type-Group}, a sum, its
+    inverse [sub] and a total order that sums keep. OCaml's [Int] and
     [Float], and Zarith's [Z] and [Q], are such modules as they are. *)
-module type Weight = Shortest.All.Weight
+module type Weight = Weight.Group
 
 (** What {!Make} gives. *)
 module type S = sig

@@ -1,4 +1,5 @@
 open Fungi
+open Fungi_legacy
 open Alcotest
 
 module G = Graph.MakeGraph (struct

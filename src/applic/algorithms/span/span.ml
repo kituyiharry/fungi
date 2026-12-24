@@ -2,12 +2,7 @@
    src/theory/algo/span, applied to the structures the caller chooses. See
    span.mli. *)
 
-module type Weight = sig
-    type t
-    val zero : t
-    val add : t -> t -> t
-    val compare : t -> t -> int
-end
+module type Weight = Weight.S
 
 module type S = sig
     type elt
@@ -60,12 +55,7 @@ module Make_with
         let equal x y = G.compare x y = 0
     end
 
-    module Wt = struct
-        type t = W.t
-        let zero = W.zero
-        let add = W.add
-        let leb x y = W.compare x y <= 0
-    end
+    module Wt = Weight.Monoid (W)
 
     module E = Spanning.EdgeOrder (Wt) (V)
     module Q = H (E)

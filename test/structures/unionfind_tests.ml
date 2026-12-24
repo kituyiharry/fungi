@@ -1,4 +1,5 @@
 open Fungi
+open Fungi_legacy
 open Alcotest
 
 module U = Unionfind.MakeDisjointSet (struct

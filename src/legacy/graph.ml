@@ -422,7 +422,7 @@ module type AlgoImpl = sig
 
     (** acyclic if no cycle can be formed from any element, for directed graphs
         only: in an undirected graph, any edge counts as a cycle, as it goes both
-        ways. {!Acyclic} handles both kinds. *)
+        ways. [Fungi.Acyclic] handles both kinds. *)
     val is_acyclic: graph -> bool
 
     module Scc: SccImpl with
@@ -895,7 +895,7 @@ module type Graph = sig
 
     (** acyclic if i cant form a cycle from each element, for directed graphs
         only: in an undirected graph, any edge counts as a cycle, as it goes both
-        ways. {!Acyclic} handles both kinds. *)
+        ways. [Fungi.Acyclic] handles both kinds. *)
     val is_acyclic : adj NodeMap.t -> bool
 end
 

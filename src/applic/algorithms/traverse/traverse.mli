@@ -90,7 +90,7 @@
 
     {1 Compared with [Graph.bfs] and [Graph.dfs]}
 
-    {!Graph} has a traversal of each kind, fixed to OCaml's [Queue] and [Stack].
+    [Fungi_legacy.Graph] has a traversal of each kind, fixed to OCaml's [Queue] and [Stack].
     Their callbacks get the queue or stack itself and the set of visited
     vertices, and can change it. These get the vertex, where it came from, and
     the fold's value, and no more. So a traversal here cannot be thrown off by

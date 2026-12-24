@@ -7,6 +7,7 @@
    check the legacy Graph's shortest paths against them. *)
 
 open Fungi
+open Fungi_legacy
 open Alcotest
 
 module Arcs  = Ordgraph.Make_ord (Int)
@@ -224,6 +225,17 @@ let mli () =
     let t = Result.get_ok (Sp.bellman_ford g "a") in
     check (option (list string)) "path" (Some [ "a"; "c"; "b"; "d" ]) (Sp.path t "d");
     check dist "distance" (Some 1) (Sp.distance t "d")
+
+(* the example at the start of README.md *)
+module Rnet   = Ordgraph.Make_ord (String)
+module Rpaths = Shortest.Make (Rnet) (Float)
+
+let readme () =
+    let g = Rnet.(empty |> add_vertex "A" |> add_vertex "B" |> add_vertex "C"
+                  |> add_weight 2. "A" "B" |> add_weight 3. "B" "C" |> add_weight 7. "A" "C") in
+    let t = Result.get_ok (Rpaths.dijkstra g "A") in
+    check (option (list string)) "path" (Some [ "A"; "B"; "C" ]) (Rpaths.path t "C");
+    check (option (float 0.)) "distance" (Some 5.) (Rpaths.distance t "C")
 
 (* all pairs: the graph of Examples.v, and the example of shortest.mli *)
 let all_examples () =
@@ -466,6 +478,7 @@ let () =
         ("examples", [
             test_case "Examples.v" `Quick examples;
             test_case "shortest.mli" `Quick mli;
+            test_case "README" `Quick readme;
             test_case "edge cases" `Quick edge_cases;
             test_case "all pairs" `Quick all_examples;
         ]);

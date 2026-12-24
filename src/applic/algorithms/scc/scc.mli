@@ -104,7 +104,7 @@
 
     {1 Compared with [Graph]}
 
-    {!Graph} has [Scc.tarjan] and [Scc.kosaraju], over its own graphs, which
+    [Fungi_legacy.Graph] has [Scc.tarjan] and [Scc.kosaraju], over its own graphs, which
     give a solution with the components in a hash table, by a number that is
     not their order. They are not proved; [test/graph/scc_tests.ml] checks
     them against this module. *)

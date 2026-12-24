@@ -22,6 +22,7 @@
    against a copy of the library that records every call. *)
 
 open Fungi
+open Fungi_legacy
 
 module Adj  = Ordgraph.Make_ord (Int)
 module Uadj = Ordgraph.Make_undirected (Int)   (* Ugraph.MakeOrd *)

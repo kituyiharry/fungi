@@ -1,7 +1,7 @@
 (** * A Fibonacci heap
 
     A purely functional Fibonacci heap, after the one in
-    src/applic/legacy/heap.ml. It is a list of heap-ordered trees, the roots,
+    src/legacy/heap.ml. It is a list of heap-ordered trees, the roots,
     with a pointer to a root with the least element:
 <<
       Heap m [r1; r2]       m       r1     r2

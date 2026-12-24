@@ -1,5 +1,6 @@
 ; profile.exe and workloads.ml of bench/, built against the recording copy of
-; the library (lib/): fungi.ml makes it the Fungi that workloads.ml opens, and
+; the library (lib/): fungi.ml and fungi_legacy.ml make it the Fungi and
+; Fungi_legacy that workloads.ml opens, and
 ; probe.ml writes the call tree that landmarks recorded. Run it through
 ; scripts/profile.py.
 
@@ -10,5 +11,6 @@
 (executable
  (name profile)
  (optional)
- (modules profile workloads probe tracer fungi)
- (libraries fungi_landmarks landmarks runtime_events zarith))
+ (modules profile workloads probe tracer fungi fungi_legacy)
+ (libraries fungi_landmarks landmarks runtime_events zarith)
+ (flags (:standard -alert -legacy)))

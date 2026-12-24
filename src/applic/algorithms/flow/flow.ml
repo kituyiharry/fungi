@@ -3,7 +3,7 @@
    the view, the order of the weights from their [compare], and gives the
    results as OCaml's. *)
 
-module type Weight = Shortest.All.Weight
+module type Weight = Weight.Group
 
 module type S = sig
     type elt
@@ -35,13 +35,7 @@ module Make (G : View.Weighted) (W : Weight) = struct
     type weight = W.t
     type 'w graph = 'w G.graph
 
-    module Wt = struct
-        type t = W.t
-        let zero = W.zero
-        let add = W.add
-        let leb x y = W.compare x y <= 0
-        let sub = W.sub
-    end
+    module Wt = Weight.Path_group (W)
 
     module Vmap = View.Vmap (G)
     module F = Maxflow.Flow (Wt) (View.Vertices (G)) (Vmap) (G)

@@ -43,7 +43,7 @@
 
     {1 Weights}
 
-    The weights are any type that can be added and compared, {!Weight}, such
+    The weights are any type that can be added and compared, {!module-type-Weight}, such
     as [Int] or [Float]. An edge with no weight ([weight_of] gives [None]) is
     left out.
 
@@ -88,7 +88,7 @@
 
     {1 Compared with [Graph.Span]}
 
-    {!Graph} has both algorithms, over its own graphs, with OCaml's mutable
+    [Fungi_legacy.Graph] has both algorithms, over its own graphs, with OCaml's mutable
     structures, and the old union-find and heap. Its Kruskal's algorithm
     assumes that every vertex has an edge, and both build the tree as a graph.
     These return the edges, take any graph with a view, and are verified.
@@ -104,22 +104,9 @@
 
 (** {1 Weights} *)
 
-(** What the algorithms need of the weights: a sum, and an order. OCaml's
-    [Int] and [Float] are such modules as they are. *)
-module type Weight = sig
-    (** The weights. *)
-    type t
-
-    (** The weight of nothing: the cost of no edges. *)
-    val zero : t
-
-    (** [add x y]: the sum of two weights. *)
-    val add : t -> t -> t
-
-    (** A total order on weights: negative if [x] is lighter than [y], zero
-        if they weigh the same, positive if [x] is heavier. *)
-    val compare : t -> t -> int
-end
+(** What the algorithms need of the weights: a sum, and an order,
+    {!module-Weight.module-type-S}. OCaml's [Int] and [Float] are such modules as they are. *)
+module type Weight = Weight.S
 
 (** {1 The algorithms} *)
 

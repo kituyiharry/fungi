@@ -4,6 +4,7 @@
    cycle, and that on a DAG the order is that of the legacy Graph.toposort. *)
 
 open Fungi
+open Fungi_legacy
 open Alcotest
 
 (* Adj, Uadj, Arc, Old and the graphs over them are in fixtures.ml *)

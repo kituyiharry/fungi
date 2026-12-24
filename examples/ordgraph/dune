@@ -3,7 +3,8 @@
 
 (executable
  (name flights)
- (libraries fungi))
+ (libraries fungi fungi.legacy)
+ (flags (:standard -alert -legacy)))
 
 (rule
  (with-stdout-to

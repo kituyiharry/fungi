@@ -6,6 +6,7 @@
    the cases where it used to be wrong, too. *)
 
 open Fungi
+open Fungi_legacy
 open Alcotest
 
 (* Adj, Uadj, Arc, Uarc, Old and the graphs over them are in fixtures.ml *)

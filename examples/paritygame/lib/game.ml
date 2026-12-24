@@ -10,8 +10,8 @@
    For reference please cite this repository if you are using it for your own
    purposes!
 *)
-open Fungi.Graph  ;;
-open Fungi.Treeset;;
+open Fungi_legacy.Graph  ;;
+open Fungi_legacy.Treeset;;
 
 let entropy           = ref 0
 let strictmonotonic x = let () = incr x in !x;;

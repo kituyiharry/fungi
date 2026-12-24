@@ -1,15 +1,9 @@
-; Benchmarks (core_bench). Run with: dune exec test/bench/graphbench.exe
+; Benchmarks (core_bench) of the legacy Graph and heap (fungi.legacy). Run with:
+; dune exec test/bench/graphbench.exe
 
-(test
- (name treebench)
+(tests
+ (names treebench graphbench)
  (modes byte exe)
- (libraries fungi core_bench core_unix.command_unix core)
- (preprocess no_preprocessing)
- (modules treebench))
-
-(test
- (name graphbench)
- (modes byte exe)
- (libraries fungi core_bench core_unix.command_unix core)
- (preprocess no_preprocessing)
- (modules graphbench))
+ (libraries fungi fungi.legacy core_bench core_unix.command_unix core)
+ (flags (:standard -alert -legacy))
+ (preprocess no_preprocessing))

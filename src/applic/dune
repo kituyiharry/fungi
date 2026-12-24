@@ -4,8 +4,8 @@
 ; structures live in support/: fibheap, a Fibonacci heap, and disjoint, a
 ; union-find, verified, with the rules that extract them, and binheap, a
 ; binary heap, and parray, the persistent arrays of disjoint, handwritten and
-; not verified. legacy/ has the older, unverified modules: Graph and its
-; structures (treeset, heap, unionfind).
+; not verified. The older, unverified modules, Graph and its structures, are
+; a library of their own, fungi.legacy (../legacy).
 ;
 ; The verified algorithms live in algorithms/, each in a directory of its own with
 ; the code extracted for it, the rule that generates it, and the module to use
@@ -47,8 +47,7 @@
 (library
   (name fungi)
   (public_name fungi)
-  (modules sigs treeset graph adjgraph arcgraph ugraph adjarc graphmatrix findcycle
-   topological toposort bronkerbosch clique hierholzer euler components scc marriage matching traversal graphlaplacian graphserde view ordgraph matrix convert acyclic traverse
-   laplacian dot serde fibheap binheap parray disjoint spanning span singlesource allpairs shortest maxflow flow heap axiom
-   unionfind)
+  (modules sigs adjgraph arcgraph ugraph adjarc graphmatrix findcycle
+   topological toposort bronkerbosch clique hierholzer euler components scc marriage matching traversal graphlaplacian graphserde view weight ordgraph matrix convert acyclic traverse
+   laplacian dot serde fibheap binheap parray disjoint spanning span singlesource allpairs shortest maxflow flow)
   (instrumentation (backend bisect_ppx)))

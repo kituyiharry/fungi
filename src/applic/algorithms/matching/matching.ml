@@ -53,10 +53,7 @@ module Bipartite (G : View.S) = struct
         FM.max_matching vs (G.succs_of g) (List.rev ls)
 end
 
-module type Score = sig
-    type t
-    val compare : t -> t -> int
-end
+module type Score = Weight.Ordered
 
 module type Stable = sig
     type elt
@@ -68,10 +65,7 @@ end
 module Stable (G : View.Weighted) (W : Score) = struct
     module Vset  = View.Vertices (G)
     module Vmap  = View.Vmap (G)
-    module Order = struct
-        type t = W.t
-        let leb x y = W.compare x y <= 0
-    end
+    module Order = Weight.Leb (W)
     module S = Marriage.Stable (Order) (Vset) (Vmap) (G)
 
     type elt = G.elt

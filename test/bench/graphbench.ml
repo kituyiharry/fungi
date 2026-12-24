@@ -1,4 +1,5 @@
 open Fungi
+open Fungi_legacy
 (* watch for https://github.com/janestreet/core_unix/issues/14 *)
 open Core_bench
 

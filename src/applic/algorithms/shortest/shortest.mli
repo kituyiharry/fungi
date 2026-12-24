@@ -50,7 +50,7 @@
 
     {1 Weights}
 
-    The weights are any type that can be added and compared, {!Weight}, such
+    The weights are any type that can be added and compared, {!module-type-Weight}, such
     as [Int] or [Float]. Infinity is not a weight: a vertex that is not
     reached has no distance, [None].
 
@@ -97,7 +97,7 @@
 
     {1 Compared with [Graph]}
 
-    {!Graph} has [dijkstra], [bellmanford] and [astar], over its own graphs,
+    [Fungi_legacy.Graph] has [dijkstra], [bellmanford] and [astar], over its own graphs,
     with [Axiom] adding infinities to the weights. It gives one walk, to one
     target, as each vertex with its distance, and [[]] if the target can't
     be reached; its [bellmanford] gives instead the edges of a closed walk
@@ -120,8 +120,9 @@
 (** {1 Weights} *)
 
 (** What the algorithms need of the weights: a sum, and a total order that
-    sums keep. OCaml's [Int] and [Float] are such modules as they are. *)
-module type Weight = Span.Weight
+    sums keep, {!module-Weight.module-type-S}. OCaml's [Int] and [Float] are such modules as they
+    are. *)
+module type Weight = Weight.S
 
 (** A persistent heap, least first, as {!Fibheap.Make} gives: see
     {!Span.Heap}. *)
@@ -267,17 +268,13 @@ module Make (G : View.Weighted) (W : Weight)
 
     {1 Compared with [Graph]}
 
-    {!Graph} has [floydwarshall], with [Axiom]'s infinities, over arrays:
+    [Fungi_legacy.Graph] has [floydwarshall], with [Axiom]'s infinities, over arrays:
     faster, but not proved; [test/graph/shortest_tests.ml] checks it against
     this module. Its [johnsons] only gives the new weights, not the
     distances. *)
 module All : sig
-    (** {!Shortest.Weight}, with [sub x y], [x - y]. *)
-    module type Weight = sig
-        include Weight
-
-        val sub : t -> t -> t
-    end
+    (** {!Shortest.Weight}, with [sub x y], [x - y]: {!module-Weight.module-type-Group}. *)
+    module type Weight = Weight.Group
 
     (** What {!Make} and {!Make_with} give. *)
     module type S = sig

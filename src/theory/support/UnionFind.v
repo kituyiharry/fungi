@@ -1,6 +1,6 @@
 (** * A union-find
 
-    A persistent union-find, after the one in src/applic/legacy/unionfind.ml:
+    A persistent union-find, after the one in src/legacy/unionfind.ml:
     each element has an index, [0] to [n - 1], in the order it was added, and
     the node at its index in a persistent array is a root of a class, or a
     link to the index of its parent. Following the links from an element leads

@@ -4,6 +4,7 @@
    edges, with the library's union-find and heap and with ones of our own. *)
 
 open Fungi
+open Fungi_legacy
 open Alcotest
 
 module Roads = Ordgraph.Make_undirected (Int)

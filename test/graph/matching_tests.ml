@@ -6,6 +6,7 @@
    Graph.Matching against the same. *)
 
 open Fungi
+open Fungi_legacy
 open Alcotest
 
 (* Adj, Uadj, Arc_view, Old and the graphs over them are in fixtures.ml *)

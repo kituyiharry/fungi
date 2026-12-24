@@ -5,6 +5,7 @@
    that the cliques are those of the legacy Graph.Cluster. *)
 
 open Fungi
+open Fungi_legacy
 open Alcotest
 
 (* Adj, Uadj, Arc, Old and the graphs over them are in fixtures.ml *)

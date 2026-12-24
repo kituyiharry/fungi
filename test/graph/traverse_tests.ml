@@ -6,6 +6,7 @@
    that both agree with Graph.bfs and Graph.dfs. *)
 
 open Fungi
+open Fungi_legacy
 open Alcotest
 
 (* Adj, Uadj, Old (the library's first graph, whose traversals are not verified)

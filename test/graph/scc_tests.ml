@@ -6,6 +6,7 @@
    condensation too, and the legacy Graph.Scc against the same. *)
 
 open Fungi
+open Fungi_legacy
 open Alcotest
 
 (* Adj, Uadj, Arc, Uarc, Old and the graphs over them are in fixtures.ml *)

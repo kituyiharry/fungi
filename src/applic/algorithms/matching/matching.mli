@@ -152,7 +152,7 @@
 
     {1 Compared with [Graph]}
 
-    {!Graph} has [Matching.hall], which checks Hall's condition by trying
+    [Fungi_legacy.Graph] has [Matching.hall], which checks Hall's condition by trying
     every subset of [ls], so takes time [2^n], and gives no matching; and
     [Matching.Compute.galeshapely], over its own graphs, for as many
     proposers as acceptors, each liking all the others. They are not
@@ -220,14 +220,8 @@ module Bipartite (G : View.S) : Bipartite with type elt = G.elt and type 'w grap
 
 (** The weights, in a total order: [compare x y] is negative if [x] is
     liked less than [y], zero if as much, and positive if more. OCaml's
-    [Int], [Float] and [String] are such modules as they are. *)
-module type Score = sig
-    (** The weights. *)
-    type t
-
-    (** The order of the weights. *)
-    val compare : t -> t -> int
-end
+    [Int], [Float] and [String] are such modules as they are: {!module-Weight.module-type-Ordered}. *)
+module type Score = Weight.Ordered
 
 (** What {!module-Stable} gives. *)
 module type Stable = sig

@@ -4,6 +4,7 @@
    "acyclic" against other ways to tell that don't search for a cycle. *)
 
 open Fungi
+open Fungi_legacy
 open Alcotest
 open Fixtures
 

@@ -13,7 +13,8 @@
  (names bench profile)
  (optional)
  (modules bench profile workloads probe tracer)
- (libraries fungi core core_bench core_unix.command_unix runtime_events zarith))
+ (libraries fungi fungi.legacy core core_bench core_unix.command_unix runtime_events zarith)
+ (flags (:standard -alert -legacy)))
 
 (rule
  (alias bench)

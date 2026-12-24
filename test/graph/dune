@@ -1,4 +1,4 @@
-; The adjacency-set graph (Graph): operations, algorithms, serialization,
+; The legacy adjacency-set graph (Fungi_legacy.Graph): operations, algorithms, serialization,
 ; and the algorithms over another representation (view_tests); and the
 ; verified graph built from a vertex order (ordgraph_tests), the undirected
 ; ones (ugraph_tests), the conversions between them (convert_tests), and to and
@@ -9,61 +9,28 @@
 ; their maximal cliques (clique_tests), their Eulerian trails (euler_tests), their strongly connected components
 ; (scc_tests), their matchings, with Hall's theorem, and stable ones (matching_tests),
 ; their maximum flows (flow_tests), and their shortest paths from a vertex (shortest_tests)
+;
+; Each test is a program of its own, built from the stanza below. They share
+; its libraries: fungi.legacy is the older Graph, which many of them check the
+; verified algorithms against (its [legacy] alert is silenced here), and zarith
+; is for flow_tests.
 
-(test
- (name graph_tests)
- (libraries fungi alcotest)
- (modules graph_tests))
+; graphs shared by the tests of the verified algorithms
+(library
+ (name fixtures)
+ (libraries fungi fungi.legacy)
+ (flags (:standard -alert -legacy))
+ (modules fixtures))
 
-(test
- (name algorithms_tests)
- (libraries fungi alcotest)
- (modules algorithms_tests))
-
-(test
- (name serialize_tests)
- (libraries fungi alcotest)
- (modules serialize_tests))
-
-(test
- (name view_tests)
- (libraries fungi alcotest qcheck-core qcheck-alcotest)
- (modules view_tests))
-
-(test
- (name ordgraph_tests)
- (libraries fungi alcotest qcheck-core qcheck-alcotest)
- (modules ordgraph_tests))
-
-(test
- (name ugraph_tests)
- (libraries fungi alcotest qcheck-core qcheck-alcotest)
- (modules ugraph_tests))
-
-(test
- (name convert_tests)
- (libraries fungi alcotest qcheck-core qcheck-alcotest)
- (modules convert_tests))
-
-(test
- (name matrix_tests)
- (libraries fungi alcotest qcheck-core qcheck-alcotest)
- (modules matrix_tests))
-
-(test
- (name acyclic_tests)
- (libraries fungi fixtures alcotest qcheck-core qcheck-alcotest)
- (modules acyclic_tests))
-
-(test
- (name traverse_tests)
- (libraries fungi fixtures alcotest qcheck-core qcheck-alcotest)
- (modules traverse_tests))
-
-(test
- (name laplacian_tests)
- (libraries fungi alcotest qcheck-core qcheck-alcotest)
- (modules laplacian_tests))
+(tests
+ (names
+  graph_tests algorithms_tests serialize_tests view_tests ordgraph_tests
+  ugraph_tests convert_tests matrix_tests acyclic_tests traverse_tests
+  laplacian_tests span_tests toposort_tests clique_tests euler_tests
+  shortest_tests scc_tests matching_tests flow_tests)
+ (modules :standard \ fixtures serde_tests)
+ (libraries fungi fungi.legacy fixtures alcotest qcheck-core qcheck-alcotest zarith)
+ (flags (:standard -alert -legacy)))
 
 ; serde_tests derives labels for a type of its own with ppx_sexp_conv, through
 ; fungi.sexp
@@ -72,49 +39,3 @@
  (libraries fungi fungi.sexp sexplib0 alcotest qcheck-core qcheck-alcotest)
  (preprocess (pps ppx_sexp_conv))
  (modules serde_tests))
-
-; graphs shared by the tests of the verified algorithms
-(library
- (name fixtures)
- (libraries fungi)
- (modules fixtures))
-
-(test
- (name span_tests)
- (libraries fungi alcotest qcheck-core qcheck-alcotest)
- (modules span_tests))
-
-(test
- (name toposort_tests)
- (libraries fungi fixtures alcotest qcheck-core qcheck-alcotest)
- (modules toposort_tests))
-
-(test
- (name clique_tests)
- (libraries fungi fixtures alcotest qcheck-core qcheck-alcotest)
- (modules clique_tests))
-
-(test
- (name euler_tests)
- (libraries fungi fixtures alcotest qcheck-core qcheck-alcotest)
- (modules euler_tests))
-
-(test
- (name shortest_tests)
- (libraries fungi alcotest qcheck-core qcheck-alcotest)
- (modules shortest_tests))
-
-(test
- (name scc_tests)
- (libraries fungi fixtures alcotest qcheck-core qcheck-alcotest)
- (modules scc_tests))
-
-(test
- (name matching_tests)
- (libraries fungi fixtures alcotest qcheck-core qcheck-alcotest)
- (modules matching_tests))
-
-(test
- (name flow_tests)
- (libraries fungi alcotest qcheck-core qcheck-alcotest zarith)
- (modules flow_tests))

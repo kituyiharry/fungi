@@ -1,116 +1,39 @@
 ## Fungi (Fun-ctional G-raph Implementation)
 
-This is an adjacency set based graph implementation with algorithms written in
-a functional style. It supports various path, flow, matching and scc algorithms
-with more to be added in the future. Some data structures will also be added to
-support the graph (Heap (done), LC-tree, UnionFind...etc).
+Persistent graphs and their algorithms, in OCaml, extracted from a Rocq model
+in which each is proved correct: traversals, cycles, topological sorting,
+maximal cliques, Eulerian trails, strongly connected components, minimum
+spanning trees, shortest paths, matchings and maximum flows, with the
+Fibonacci heap and the union-find they use. The theory is in `src/theory`, and
+the OCaml library, `fungi`, in `src/applic`.
 
 ### Usage
 
-to use the ocaml implementation
+Add `fungi` to the `libraries` of your dune stanza. A graph is a functor over
+an order on its vertices, and each algorithm a functor over a graph (and its
+weights, when it needs them):
 
 ```ocaml
     open Fungi;;
-    (* create a graph with string nodes and float edges *)
-    module SGraph = Graph.MakeGraph(struct 
-        type t     = string
-        type edge  = float
-        let compare= String.compare
-    end);;
 
-    (* empty graph *)
-    let s  = SGraph.empty;;
+    module Net = Ordgraph.Make_ord(String);;
 
-    (* add nodes *)
-    let s'  = SGraph.add "A" s;;
-    let s'' = SGraph.add "B" s';;
+    let g = Net.(empty |> add_vertex "A" |> add_vertex "B" |> add_vertex "C"
+                 |> add_weight 2. "A" "B" |> add_weight 3. "B" "C" |> add_weight 7. "A" "C");;
 
-    (* add edge without weight *)
-    let s'' = SGraph.add_edge "B" "A" s'';;
-    (* add directed edges (with weights on them) *)
-    let s'' = SGraph.add_weight 2. "A" "B" s'';;
-    (* add bidirectional weighted edges (with weights on them) *)
-    let s'' = SGraph.add_weight 2. "A" "B" s'';;
+    module Paths = Shortest.Make(Net)(Float);;
 
-    (* Use dijkstra to find the shortest path - we need the AST of our edge type
-    to compute paths (i.e Float.sub, Float.min ... etc) *)
-    module SPath = SGraph.Path.Compute(Graph.Adapt(Float));;
-    let path = SPath.dijkstra "A" "B" s'';;
-
-    (* export graph to dot - build a serializer *)
-    module Ser = struct 
-        let string_of_elt = Fun.id
-        let string_of_wgt = (Float.to_string)
-        let elt_of_string = Fun.id
-        let wgt_of_string = Float.of_string
-    end;;
-    module SGSer = SGraph.Serialize (Ser);;
-
-    (* global attributes (applied to the whole graph) *)
-    let gt   = SGSer.StyleTbl.create 1;;
-    (* per edge style attributes, keyed by "<from>-<to>" *)
-    let et   = SGSer.AttrbTbl.create 1;;
-    (* per node style attributes, keyed by the node id *)
-    let nt   = SGSer.AttrbTbl.create 1;;
-    (* add a global attribute ... *)
-    SGSer.StyleTbl.add gt "rankdir" "LR";;
-    (* ... and a per-node one: colour node "A" green *)
-    let na = SGSer.StyleTbl.create 1;;
-    SGSer.StyleTbl.add na "color" "green";;
-    SGSer.AttrbTbl.add nt "A" na;;
-
-    (* render straight to a dot string - ids/labels/values are quoted+escaped *)
-    let dot = SGSer.to_dot_string ~dir:true "toposort" gt nt et s'';;
-    print_string dot;;
-
-    (* or write directly to a file/channel *)
-    let oc = open_out "graph.dot" in
-    SGSer.to_dot_channel ~dir:true "toposort" gt nt et s'' oc;
-    close_out oc;;
-
-    (* the lazy sequence form is still available and is safely re-forceable *)
-    let z = SGSer.to_dot ~dir:true "toposort" gt nt et s'';;
-    z |> Seq.concat |> Seq.iter (fun s -> print_string (s ())) ;;
-
+    let t = Result.get_ok (Paths.dijkstra g "A");;
+    Paths.path t "C";;          (* Some ["A"; "B"; "C"] *)
+    Paths.distance t "C";;      (* Some 5. *)
 ```
 
-### Other representations
+The weights are any module with `zero`, `add` and `compare` (and `sub`, for
+the flows): `Int`, `Float`, or Zarith's `Z` and `Q`, as they are. `Weight`
+has the signatures. The sections below show each part. The older `Graph`
+module, which is not verified, is now in its own library, `fungi.legacy`: see
+[the legacy graph](#the-legacy-graph-fungilegacy).
 
-The algorithms read a graph through a small `View`: a fold over the vertices,
-folds over a vertex's successors and predecessors, and an edge weight lookup.
-This mirrors `GraphOps` in the Rocq spec (`src/theory/spec/Graph.v`). Any
-structure that provides it, such as a matrix or a map to lists, gets every
-algorithm:
-
-```ocaml
-    module IGraph = Graph.MakeGraph(struct
-        type t     = int
-        type edge  = float
-        let compare= Int.compare
-    end);;
-
-    (* m.(u).(v) = Some w: an edge u -> v with weight w *)
-    module Matrix = struct
-        type t = float option array array
-        let fold_range f n acc =
-            let r = ref acc in for i = 0 to n - 1 do r := f i !r done; !r
-        let fold_vertices f m acc = fold_range f (Array.length m) acc
-        let fold_succs f u m acc =
-            fold_range (fun v a -> if Option.is_some m.(u).(v) then f v a else a) (Array.length m) acc
-        let fold_preds f v m acc =
-            fold_range (fun u a -> if Option.is_some m.(u).(v) then f u a else a) (Array.length m) acc
-        let weight u v m = m.(u).(v)
-    end;;
-
-    module M = IGraph.Algorithms(IGraph.Derive(Matrix));;
-    let order = M.toposort [| [| None; Some 1. |]; [| None; None |] |];;
-    module MPath = M.Path.Compute(Graph.Adapt(Float));;
-```
-
-Results use `IGraph`'s vertex and edge sets. `Derive` builds those sets from
-the folds; a representation that can produce them faster can implement
-`IGraph.ACCESS` directly, as `IGraph.Canonical` does for the adjacency-set
-graph.
 
 ### The verified graph
 
@@ -530,6 +453,123 @@ between every two cities on a `Matrix`, `examples/scc/modules.ml` the
 groups of modules of a program that call each other, drawn as clusters, and
 `examples/matching/mentors.ml` students matched with mentors, both ways, and
 `examples/flow/pipes.ml` water through pipes, and mentors again, as a flow.
+
+### The legacy graph (`fungi.legacy`)
+
+`Fungi_legacy.Graph` is the older graph of this library, an adjacency list with
+mutable tables of weights, and its algorithms. It is not verified: the tests
+check it against the verified modules above, and several of its algorithms
+were wrong until they did. It is kept for code that uses it, in a library of
+its own: add `fungi.legacy` to the `libraries` of your dune stanza and
+`open Fungi_legacy`. Each of its modules (`Graph`, `Heap`, `Treeset`,
+`Unionfind`, `Axiom`) raises the alert `legacy`, which names the verified
+module to use instead; `(flags (:standard -alert -legacy))` silences it. Where
+this README says "the legacy `Graph`", it means `Fungi_legacy.Graph`.
+
+
+```ocaml
+    open Fungi_legacy;;
+    (* create a graph with string nodes and float edges *)
+    module SGraph = Graph.MakeGraph(struct 
+        type t     = string
+        type edge  = float
+        let compare= String.compare
+    end);;
+
+    (* empty graph *)
+    let s  = SGraph.empty;;
+
+    (* add nodes *)
+    let s'  = SGraph.add "A" s;;
+    let s'' = SGraph.add "B" s';;
+
+    (* add edge without weight *)
+    let s'' = SGraph.add_edge "B" "A" s'';;
+    (* add directed edges (with weights on them) *)
+    let s'' = SGraph.add_weight 2. "A" "B" s'';;
+    (* add bidirectional weighted edges (with weights on them) *)
+    let s'' = SGraph.add_weight 2. "A" "B" s'';;
+
+    (* Use dijkstra to find the shortest path - we need the AST of our edge type
+    to compute paths (i.e Float.sub, Float.min ... etc) *)
+    module SPath = SGraph.Path.Compute(Graph.Adapt(Float));;
+    let path = SPath.dijkstra "A" "B" s'';;
+
+    (* export graph to dot - build a serializer *)
+    module Ser = struct 
+        let string_of_elt = Fun.id
+        let string_of_wgt = (Float.to_string)
+        let elt_of_string = Fun.id
+        let wgt_of_string = Float.of_string
+    end;;
+    module SGSer = SGraph.Serialize (Ser);;
+
+    (* global attributes (applied to the whole graph) *)
+    let gt   = SGSer.StyleTbl.create 1;;
+    (* per edge style attributes, keyed by "<from>-<to>" *)
+    let et   = SGSer.AttrbTbl.create 1;;
+    (* per node style attributes, keyed by the node id *)
+    let nt   = SGSer.AttrbTbl.create 1;;
+    (* add a global attribute ... *)
+    SGSer.StyleTbl.add gt "rankdir" "LR";;
+    (* ... and a per-node one: colour node "A" green *)
+    let na = SGSer.StyleTbl.create 1;;
+    SGSer.StyleTbl.add na "color" "green";;
+    SGSer.AttrbTbl.add nt "A" na;;
+
+    (* render straight to a dot string - ids/labels/values are quoted+escaped *)
+    let dot = SGSer.to_dot_string ~dir:true "toposort" gt nt et s'';;
+    print_string dot;;
+
+    (* or write directly to a file/channel *)
+    let oc = open_out "graph.dot" in
+    SGSer.to_dot_channel ~dir:true "toposort" gt nt et s'' oc;
+    close_out oc;;
+
+    (* the lazy sequence form is still available and is safely re-forceable *)
+    let z = SGSer.to_dot ~dir:true "toposort" gt nt et s'';;
+    z |> Seq.concat |> Seq.iter (fun s -> print_string (s ())) ;;
+
+```
+
+#### Other representations
+
+The algorithms read a graph through a small `View`: a fold over the vertices,
+folds over a vertex's successors and predecessors, and an edge weight lookup.
+This mirrors `GraphOps` in the Rocq spec (`src/theory/spec/Graph.v`). Any
+structure that provides it, such as a matrix or a map to lists, gets every
+algorithm:
+
+```ocaml
+    module IGraph = Graph.MakeGraph(struct
+        type t     = int
+        type edge  = float
+        let compare= Int.compare
+    end);;
+
+    (* m.(u).(v) = Some w: an edge u -> v with weight w *)
+    module Matrix = struct
+        type t = float option array array
+        let fold_range f n acc =
+            let r = ref acc in for i = 0 to n - 1 do r := f i !r done; !r
+        let fold_vertices f m acc = fold_range f (Array.length m) acc
+        let fold_succs f u m acc =
+            fold_range (fun v a -> if Option.is_some m.(u).(v) then f v a else a) (Array.length m) acc
+        let fold_preds f v m acc =
+            fold_range (fun u a -> if Option.is_some m.(u).(v) then f u a else a) (Array.length m) acc
+        let weight u v m = m.(u).(v)
+    end;;
+
+    module M = IGraph.Algorithms(IGraph.Derive(Matrix));;
+    let order = M.toposort [| [| None; Some 1. |]; [| None; None |] |];;
+    module MPath = M.Path.Compute(Graph.Adapt(Float));;
+```
+
+Results use `IGraph`'s vertex and edge sets. `Derive` builds those sets from
+the folds; a representation that can produce them faster can implement
+`IGraph.ACCESS` directly, as `IGraph.Canonical` does for the adjacency-set
+graph.
+
 
 ### Benchmarks, profiles and coverage
 

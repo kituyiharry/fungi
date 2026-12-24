@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`Weight`: the signatures of the weights, written once.** `Weight.Ordered`
+  (`compare`), `Weight.S` (`zero`, `add`, `compare`) and `Weight.Group` (with
+  `sub`). `Span.Weight`, `Shortest.Weight` are `Weight.S`; `Shortest.All.Weight`
+  and `Flow.Weight` are `Weight.Group`; `Matching.Score` is `Weight.Ordered`,
+  so the same module fits all of them, as `Int`, `Float` and Zarith's `Z`
+  and `Q` do. `Weight.Leb`, `Weight.Monoid` and `Weight.Path_group` give a
+  weight with its order as `leb`, as the extracted functors take it; the
+  wrappers use them instead of five copies of the same adapter.
 - **Algorithms over any representation.** `Graph.View` is the minimal
   interface a graph representation provides (vertex, successor and
   predecessor folds, and an edge weight lookup), mirroring `GraphOps` in the
@@ -764,6 +772,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed (breaking)
 
+- **The legacy modules are a library of their own, `fungi.legacy`.** `Graph`,
+  `Heap`, `Treeset`, `Unionfind` and `Axiom`, which are not verified, moved
+  from `src/applic/legacy` to `src/legacy`, and from `Fungi` to
+  `Fungi_legacy`: add `fungi.legacy` to the `libraries` and
+  `open Fungi_legacy`. Each raises the alert `legacy` where it is used, with
+  the verified module to use instead (`Ordgraph` and the algorithms,
+  `Fibheap`, `Disjoint`, `Set`); `-alert -legacy` silences it. Nothing in
+  `fungi` depends on them. The README now starts with the verified graph.
+- **Package metadata.** `fungi.opam` is generated from `dune-project`
+  (`generate_opam_files true`), which now has the authors, homepage, source
+  and the tags. The synopsis and description say what the library is: graph
+  algorithms proved correct in Rocq. The library compiles with OCaml 4.14, so
+  the bound is now `ocaml >= 4.14` (it was `>= 5.0.0`).
+- The tests in `test/graph`, `test/structures` and `test/bench` are each
+  built from one `tests` stanza (with `serde_tests` apart, for its ppx),
+  instead of one stanza per test.
 - **The extracted modules share their signatures through `Sigs`.**
   Extraction gives each file its own copy of every signature it uses, as Rocq
   maps functions and types to OCaml, but not signatures. `SetSig`, `MapSig`,

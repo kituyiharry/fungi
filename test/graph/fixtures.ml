@@ -3,6 +3,7 @@
    0 to n - 1, and the edges es. *)
 
 open Fungi
+open Fungi_legacy
 
 (* the verified graphs. Ordgraph's have a view as they are... *)
 module Adj  = Ordgraph.Make_ord (Int)

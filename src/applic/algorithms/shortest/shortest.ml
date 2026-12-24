@@ -2,7 +2,7 @@
    from src/theory/algo/path, applied to the structures the caller chooses.
    See shortest.mli. *)
 
-module type Weight = Span.Weight
+module type Weight = Weight.S
 
 module type Heap = Span.Heap
 
@@ -40,12 +40,7 @@ module Make_with (G : View.Weighted) (W : Weight) (H : Heap) = struct
         let equal x y = G.compare x y = 0
     end
 
-    module Wt = struct
-        type t = W.t
-        let zero = W.zero
-        let add = W.add
-        let leb x y = W.compare x y <= 0
-    end
+    module Wt = Weight.Monoid (W)
 
     module Q = Singlesource.QOrder (Wt) (V)
     module Hq = H (Q)
@@ -75,10 +70,7 @@ module Make (G : View.Weighted) (W : Weight) = Make_with (G) (W) (Fibheap.Make)
 (* Shortest paths between every two vertices: the algorithms of Allpairs, the
    same way. *)
 module All = struct
-    module type Weight = sig
-        include Weight
-        val sub : t -> t -> t
-    end
+    module type Weight = Weight.Group
 
     module type S = sig
         type elt
@@ -105,13 +97,7 @@ module All = struct
             let equal x y = G.compare x y = 0
         end
 
-        module Wt = struct
-            type t = W.t
-            let zero = W.zero
-            let add = W.add
-            let leb x y = W.compare x y <= 0
-            let sub = W.sub
-        end
+        module Wt = Weight.Path_group (W)
 
         module Q = Singlesource.QOrder (Wt) (V)
         module Hq = H (Q)

@@ -1,6 +1,7 @@
 ; A copy of the library (src/applic), with every function recorded by
 ; landmarks (landmarks-ppx --auto), for bench/landmarks/profile.exe. The
-; library itself is not changed: this compiles the same files a second time.
+; library itself is not changed: this compiles the same files a second time,
+; with those of fungi.legacy (../../../src/legacy).
 ;
 ; Only the files in the source tree are copied: an instrumented build of the
 ; library (scripts/coverage.sh) leaves preprocessed copies next to them.
@@ -8,7 +9,7 @@
 ; It is built only if landmarks and landmarks-ppx are installed.
 
 (copy_files# (files ../../../src/applic/*.{ml,mli}) (only_sources))
-(copy_files# (files ../../../src/applic/legacy/*.{ml,mli}) (only_sources))
+(copy_files# (files ../../../src/legacy/*.{ml,mli}) (only_sources))
 (copy_files# (files ../../../src/applic/support/*.{ml,mli}) (only_sources))
 (copy_files# (files ../../../src/applic/internals/*.{ml,mli}) (only_sources))
 (copy_files# (files ../../../src/applic/sigs/*.{ml,mli}) (only_sources))
@@ -31,4 +32,4 @@
  (optional)
  (libraries landmarks)
  (preprocess (pps landmarks-ppx --auto))
- (flags (:standard -w -a)))
+ (flags (:standard -w -a -alert -all)))

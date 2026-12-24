@@ -8,6 +8,7 @@
    of a bipartite graph against Hall's condition, as Matching decides it. *)
 
 open Fungi
+open Fungi_legacy
 open Alcotest
 
 module Old = Graph.MakeGraph (struct type t = int type edge = int let compare = Int.compare end)

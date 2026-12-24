@@ -1,0 +1,16 @@
+; fungi.legacy (Fungi_legacy): the older modules, which are not verified, kept
+; for the code that uses them. Graph, the adjacency-list graph and its
+; algorithms, and the structures it is built on: Treeset, Heap (a Fibonacci
+; heap), Unionfind and Axiom (the infinities of its shortest paths).
+;
+; Each module raises the alert [legacy] where it is used, which names the
+; verified module to use instead: fungi_legacy.ml, the library's main module,
+; gives each with its alert. Code that means to use them silences it with
+; (flags (:standard -alert -legacy)), as the tests, benchmarks and examples
+; here do. Nothing in fungi depends on this library.
+
+(library
+ (name fungi_legacy)
+ (public_name fungi.legacy)
+ (modules fungi_legacy treeset heap axiom unionfind graph)
+ (instrumentation (backend bisect_ppx)))

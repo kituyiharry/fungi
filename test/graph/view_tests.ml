@@ -2,6 +2,7 @@
    with the adjacency-set graph on the same random graphs. *)
 
 open Fungi
+open Fungi_legacy
 
 module G = Graph.MakeGraph (struct
     type t      = int

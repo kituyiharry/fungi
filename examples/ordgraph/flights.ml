@@ -5,6 +5,7 @@
    An edge is a direct flight, and its weight the flight's length in hours. *)
 
 open Fungi
+open Fungi_legacy
 
 (* The order on the vertices is all it needs. *)
 module Net = Ordgraph.Make_ord (String)

@@ -1,4 +1,5 @@
 (library
  (modules game pickle utils solve dot)
- (libraries fungi unix)
+ (libraries fungi fungi.legacy unix)
+ (flags (:standard -alert -legacy))
  (name paritygame))
