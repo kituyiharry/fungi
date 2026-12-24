@@ -19,7 +19,9 @@
     ([edmonds_karp_total], EdmondsKarp.v): with that much [fuel], it never
     gives [Stopped]. Ford-Fulkerson takes the first path a depth-first
     search finds, and may need as many as the value of the flow: [fuel]
-    keeps it total. Both searches stop once they reach [t].
+    keeps it total; with integer capacities, the capacity out of [s], plus
+    one, is enough ([ford_fulkerson_total]). Both searches stop once they
+    reach [t].
     [dinitz g s t f fuel] does the same by Dinitz's algorithm (Dinitz.v),
     in at most [fuel] phases: each a breadth-first search, then as many
     paths of the levels it found as there are, each found in [O(V)] on
@@ -33,7 +35,9 @@
       one that no cut is smaller than, its capacity the flow's value;
       [dinitz_spec] the same of [dinitz]; [value_spec]: [value] is the
       flow's value; [edmonds_karp_total] and [dinitz_total]: the bounds on
-      the rounds of Edmonds-Karp and the phases of Dinitz. *)
+      the rounds of Edmonds-Karp and the phases of Dinitz;
+      [ford_fulkerson_total]: with integer capacities, Ford-Fulkerson ends
+      too, within the capacity out of [s] rounds. *)
 
 From Stdlib Require Import List Bool.
 Import ListNotations.
@@ -182,6 +186,24 @@ Module FlowLaws (W : LawfulPathGroupSig) (S : SetSig) (M : MapSig with Definitio
       length vs * (2 * length (flat_map succs vs) + 1) <= fuel ->
       match edmonds_karp g s t f fuel with Stopped _ => False | _ => True end.
     Proof. exact (EK.max_flow_total vs succs wt Hvs Hsnd Hcl Hwt Bfs.visits s t f fuel bfs_ok bfs_levels). Qed.
+
+    (** Ford-Fulkerson ends when the capacities are integers, or multiples
+        of some [one] (every weight above [zero] is at least [one]): it
+        never gives [Stopped] when [fuel] times [one], added to the value
+        of [f], is more than the capacity out of [s] (the cut of [s]
+        alone), which no flow is worth more than. With integers, [fuel]
+        one more than that capacity, less the value of [f], is enough
+        ([ZFlow_ford_fulkerson_total], impl/ListImpl.v). With [Float]
+        capacities there is no such [one], and it may not end. *)
+    Theorem ford_fulkerson_total s t f fuel one :
+      (forall x, W.leb x W.zero = false -> one <=w x) ->
+      W.leb (W.add (fvalue s f) (AL.times fuel one)) (N.cut_cap vs cap (AL.in_cut [s])) = false ->
+      match ford_fulkerson g s t f fuel with Stopped _ => False | _ => True end.
+    Proof.
+      intros Hone Hlt.
+      apply (AL.max_flow_total_cut vs succs wt Hvs Hsnd Hcl Hwt Dfs.visits s t f fuel one dfs_ok); [| exact Hlt].
+      intros x Hx. apply Hone. unfold AL.pos in Hx. destruct (W.leb x W.zero); [discriminate | reflexivity].
+    Qed.
 
     Theorem dinitz_spec s t f fuel : run_ok s t f (dinitz g s t f fuel).
     Proof. exact (DZ.dinitz_spec vs succs wt Hvs Hsnd Hcl Hwt Bfs.visits s t f fuel bfs_ok bfs_levels bfs_closer). Qed.

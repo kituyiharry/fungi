@@ -41,8 +41,9 @@
     edges (an undirected edge counts as two); this is proved.
     {!S.ford_fulkerson} takes the first one a depth-first search finds, and
     may need as many rounds as the value of the flow: with integer
-    capacities it ends; with [Float] ones it may not, so give it
-    [?max_rounds].
+    capacities it ends, within [C - v + 1] rounds, [C] the capacity out of
+    the source and [v] the value of [?initial]; this is proved. With
+    [Float] ones it may not end, so give it [?max_rounds].
     {!S.dinitz} works in {e phases}: a breadth-first search gives each
     vertex its distance from the source, then it augments along shortest
     paths only, found depth first, until there is none left. Each phase
@@ -108,7 +109,8 @@
     within the capacities, worth at least as much as [?initial]. And that
     {!S.edmonds_karp}, with at least [V * (2E + 1)] rounds, its default,
     and {!S.dinitz}, with at least [V] phases, its default, never give
-    [Error (Out_of_rounds _)].
+    [Error (Out_of_rounds _)]; nor does {!S.ford_fulkerson} with integer
+    capacities and at least [C - v + 1] rounds, as above.
 
     {1 Compared with [Graph]}
 
@@ -189,7 +191,8 @@ module type S = sig
 
     (** [ford_fulkerson g ~source ~sink]: the same, by the augmenting paths
         that a depth-first search finds. [?max_rounds] is [max_int] by
-        default. *)
+        default; with integer capacities, the capacity out of the source,
+        less the value of [?initial], plus one, is proved to be enough. *)
     val ford_fulkerson :
         ?initial:flow -> ?max_rounds:int -> weight graph -> source:elt -> sink:elt -> (maximum, error) result
 

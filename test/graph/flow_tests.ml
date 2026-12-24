@@ -364,6 +364,26 @@ let dinitz_big nw =
         && cut_capacity nw d.F.cut = d.F.value
     | _ -> false
 
+(* Ford-Fulkerson ends, with integer capacities, within the capacity out of
+   the source, less the value it starts from, plus one rounds
+   ([ford_fulkerson_total]): from nothing, and from the flow after a
+   round *)
+let ford_fulkerson_bound nw =
+    nw.s = nw.t
+    || begin
+        let g = graph nw in
+        let c = List.fold_left (fun a (u, _, x) -> if u = nw.s then a + x else a) 0 nw.es in
+        let max_from initial v =
+            match F.ford_fulkerson ?initial ~max_rounds:(c - v + 1) g ~source:nw.s ~sink:nw.t with
+            | Ok r -> r.F.value = min_cut nw
+            | Error _ -> false in
+        max_from None 0
+        && (match F.ford_fulkerson ~max_rounds:1 g ~source:nw.s ~sink:nw.t with
+            | Error (F.Out_of_rounds f) -> max_from (Some f) (F.value g f nw.s)
+            | Ok _ -> true
+            | Error _ -> false)
+    end
+
 (* Zarith weights. Amounts too large for an int: two routes of 3 * 10^18
    each, 6 * 10^18 in all, past max_int (about 4.6 * 10^18), which Int
    would wrap; and fractions, exact. *)
@@ -462,6 +482,7 @@ let () =
             prop "a maximum flow and a minimum cut" verified_max;
             prop "the same value as the legacy" verified_legacy;
             prop "from a flow, after a round" verified_resume;
+            prop "Ford-Fulkerson: within its proved rounds" ford_fulkerson_bound;
             prop ~count:300 "Zarith: integers, and sevenths" zarith_max;
             QCheck_alcotest.to_alcotest
               (QCheck.Test.make ~count:200 ~name:"Dinitz: as Edmonds-Karp, on larger networks" big_network dinitz_big);

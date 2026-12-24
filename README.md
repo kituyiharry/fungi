@@ -360,8 +360,9 @@ source, from which the edges out are full. Edmonds-Karp and Ford-Fulkerson
 are both extracted from Rocq, one augmenting path at a time, found by a
 breadth-first or a depth-first search of the residual graph, with a proof that
 the flow is one, and worth as much as the cut, so that neither can be
-improved; and that Edmonds-Karp, taking shortest paths, needs at most
-`V * (2E + 1)` of them. Dinitz's algorithm, also extracted and proved, takes
+improved; that Edmonds-Karp, taking shortest paths, needs at most
+`V * (2E + 1)` of them; and that Ford-Fulkerson, with integer capacities,
+ends within the capacity out of the source, plus one. Dinitz's algorithm, also extracted and proved, takes
 all the shortest paths in phases, at most `V` of them; it is the one to use,
 much faster on networks like those of matchings, and on capacities that
 differ widely, such as amounts of money. For large amounts, Zarith's `Z` is a

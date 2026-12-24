@@ -541,6 +541,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `Q` are weights as they are: `Z` costs no more than `Int` and cannot
   overflow, `Q` is exact for fractions; the tests run them, past `max_int`
   too. Capacity scaling was tried, and was slower: it is not in.
+  Ford-Fulkerson is proved to end with integer capacities: when every
+  positive weight is at least some `one`, each round adds at least `one`
+  (`rounds_stopped`, `Augmenting.v`), so `max_flow` with any traversal never
+  runs out of rounds if no flow is worth `fuel` times `one` more than the
+  start (`max_flow_bounded`), which the cut of the source alone bounds
+  (`max_flow_total_cut`, by weak duality); `Flow.v` has
+  `ford_fulkerson_total`, and `ListImpl.v` `ZFlow_ford_fulkerson_total`:
+  with integers, the capacity out of the source, less the starting value,
+  plus one rounds are enough. `flow_tests` runs Ford-Fulkerson with exactly
+  that many.
 - **Clusters in `Serde`.** A document's statements can be subgraphs:
   `Group (name, attrs, stmts)`. `to_doc`, `to_dot` and `write` take
   `~clusters:(vertex -> int option)`, with `~cluster_name` (`cluster_%d` by

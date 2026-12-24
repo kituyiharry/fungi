@@ -1079,6 +1079,29 @@ Module AugmentingLaws (W : LawfulPathGroupSig) (S : SetSig) (M : MapSig with Def
         split; [exact H2 |]. split; [exact (proj1 (proj2 (proj2 (search_cut f cut E)))) | apply N.GF.leb_refl].
     Qed.
 
+    (** [times n x]: [x] added up [n] times. *)
+    Fixpoint times (n : nat) (x : W.t) : W.t :=
+      match n with
+      | O => W.zero
+      | Datatypes.S m => W.add x (times m x)
+      end.
+
+    (** When every positive weight is at least [one], as with integers and
+        [one] the integer [1], each round adds at least [one]: rounds that
+        run out after [fuel] of them have added [fuel] times [one]. *)
+    Lemma rounds_stopped (one : W.t) (Hone : forall x, pos x = true -> one <=w x) fuel :
+      forall f f', feasible f -> rounds visits vs wt nb s t fuel f = Stopped f' ->
+      feasible f' /\ W.add (fvalue f) (times fuel one) <=w fvalue f'.
+    Proof.
+      induction fuel as [| n IH]; intros f f' Hf E; cbn [rounds] in E.
+      - injection E as <-. split; [exact Hf |]. cbn [times]. rewrite W.add_0_r. apply N.GF.leb_refl.
+      - destruct (search visits vs wt nb f s t) as [q | cut] eqn:Eq; [| discriminate].
+        destruct (round_path f q Hf Eq) as (Hf' & Hd & Hval).
+        destruct (IH _ f' Hf' E) as [H1 H2]. split; [exact H1 |].
+        apply W.leb_trans with (2 := H2). rewrite Hval. cbn [times]. rewrite W.add_assoc.
+        apply N.le_add; [| apply N.GF.leb_refl]. apply N.le_add; [apply N.GF.leb_refl | exact (Hone _ Hd)].
+    Qed.
+
     End Rounds.
 
     (** *** The checks *)
@@ -1178,6 +1201,47 @@ Module AugmentingLaws (W : LawfulPathGroupSig) (S : SetSig) (M : MapSig with Def
       - exact (N.cut_certificate vs c s t Hvs Es (fget f') _ H1 H2 H3).
       - intros g Hg. exact (N.certificate_max vs c s t Hvs Es (fget f') _ H1 H2 H3 g Hg).
       - exact (N.certificate_min_cut vs c s t Hvs Es (fget f') _ H1 H2 H3).
+    Qed.
+
+    (** When every augmenting path carries at least [one] (as with integer
+        capacities, and [one] the integer [1]), [max_flow] does not run out
+        of rounds, whatever the traversal, if no flow can be worth [fuel]
+        times [one] more than [f]. So Ford-Fulkerson ends. *)
+    Theorem max_flow_bounded visits s t f fuel one : visits_ok visits ->
+      (forall x, pos x = true -> one <=w x) ->
+      (s <> t -> In s vs -> forall g, N.feasible vs c s t g ->
+         W.add (N.value vs s (fget f)) (times fuel one) <=w N.value vs s g -> False) ->
+      match max_flow visits vs succs wt s t f fuel with Stopped _ => False | _ => True end.
+    Proof.
+      intros Hv Hone Hb. unfold max_flow.
+      destruct (same s t) eqn:Est; cbn [orb]; [exact I |].
+      destruct (S.mem s (set_of vs)) eqn:Es; cbn [negb orb]; [| exact I].
+      destruct (S.mem t (set_of vs)) eqn:Et; cbn [negb orb]; [| exact I].
+      destruct (feasibleb vs succs pm wt s t f) eqn:Ef; cbn [negb]; [| exact I].
+      apply set_of_spec in Es, Et. apply same_false in Est. apply feasibleb_spec in Ef.
+      destruct (rounds _ _ _ _ _ _ _ _) as [f' cut | f' |] eqn:E; [exact I | | exact I].
+      destruct (rounds_stopped visits Hv s t Es Est one Hone fuel f f' Ef E) as [H1 H2].
+      exact (Hb Est Es _ H1 H2).
+    Qed.
+
+    (** The same, with the bound that the cut of [s] alone gives every
+        flow, the capacity out of [s]: if it is less than [f]'s value and
+        [fuel] times [one], [max_flow] does not run out of rounds. With
+        integers, [fuel] one more than that capacity, less [f]'s value, is
+        enough. *)
+    Theorem max_flow_total_cut visits s t f fuel one : visits_ok visits ->
+      (forall x, pos x = true -> one <=w x) ->
+      W.leb (W.add (N.value vs s (fget f)) (times fuel one)) (N.cut_cap vs c (in_cut [s])) = false ->
+      match max_flow visits vs succs wt s t f fuel with Stopped _ => False | _ => True end.
+    Proof.
+      intros Hv Hone Hlt. apply (max_flow_bounded visits s t f fuel one Hv Hone).
+      intros Hst Hs g Hg Hle.
+      assert (Hcut : N.is_cut s t (in_cut [s])).
+      { unfold in_cut. split.
+        - destruct (in_dec SF.eq_dec s [s]) as [_ | H]; [reflexivity | exfalso; apply H; left; reflexivity].
+        - destruct (in_dec SF.eq_dec t [s]) as [[E | []] | _]; [exfalso; exact (Hst E) | reflexivity]. }
+      pose proof (N.weak_duality vs c s t Hvs Hs g _ Hg Hcut) as Hw.
+      rewrite (W.leb_trans _ _ _ Hle Hw) in Hlt. discriminate.
     Qed.
   End Net.
 End AugmentingLaws.

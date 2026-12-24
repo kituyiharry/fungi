@@ -304,12 +304,18 @@ let prop ?(lo = -3) name f = QCheck_alcotest.to_alcotest (QCheck.Test.make ~coun
 
 let every_start (n, _) f = List.for_all f (List.init n Fun.id)
 
-(* the same answers with our heap *)
+(* the same distances with our heap, and shortest paths too *)
 let same_heap (n, es) =
     let g = arcs (n, es) in
+    let r = ref_arcs g in
     every_start (n, es) (fun s ->
         match D.dijkstra g s, L.dijkstra g s with
-        | Ok a, Ok b -> D.distances a = L.distances b && List.for_all (fun v -> D.path a v = L.path b v) (List.init n Fun.id)
+        | Ok a, Ok b ->
+            (* where two shortest paths tie, each heap may take a different
+               one: the paths are checked against the reference, not each
+               other *)
+            D.distances a = L.distances b
+            && tree_right r s ~distance:L.distance ~path:L.path ~source:L.source b
         | Error (D.Negative_edge (u, v)), Error (L.Negative_edge (u', v')) -> (u, v) = (u', v')
         | _ -> false)
 

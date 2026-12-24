@@ -747,6 +747,31 @@ Module ZUndirectedFlow := Flow.FlowLaws ZWeight NatSet NatMap NatUndirectedView.
 Module NatHallFlow     := HallFlow.HallFlow NatSet NatMap.
 Module NatFlowMatching := FlowMatching.FlowMatchingLaws NatSet NatMap.
 
+(** With integer capacities, Ford-Fulkerson ends: [fuel] more than the
+    capacity out of [s], less the value of [f], is enough. *)
+Section FordFulkersonTotal.
+Import ZArith.
+
+Lemma ZFlow_times_one n : ZFlow.AL.times n 1%Z = Z.of_nat n.
+Proof.
+  induction n as [| n IH]; [reflexivity |].
+  change (ZFlow.AL.times (S n) 1%Z) with (Z.add 1 (ZFlow.AL.times n 1%Z)). rewrite IH. lia.
+Qed.
+
+Theorem ZFlow_ford_fulkerson_total g s t f fuel : NatView.inv g ->
+  (ZFlow.N.cut_cap (NatView.vertices_of g) (ZFlow.cap g) (ZFlow.AL.in_cut [s])
+     - ZFlow.N.value (NatView.vertices_of g) s (ZFlow.flow_of f) < Z.of_nat fuel)%Z ->
+  match ZFlow.ford_fulkerson g s t f fuel with Augmenting.Stopped _ => False | _ => True end.
+Proof.
+  intros Hg Hlt. apply (ZFlow.ford_fulkerson_total g Hg s t f fuel 1%Z).
+  - intros x Hx. change (Z.leb x 0 = false) in Hx. change (Z.leb 1 x = true).
+    apply Z.leb_gt in Hx. apply Z.leb_le. lia.
+  - rewrite ZFlow_times_one. change (Z.leb (Z.add (ZFlow.N.value (NatView.vertices_of g) s (ZFlow.flow_of f))
+      (Z.of_nat fuel)) (ZFlow.N.cut_cap (NatView.vertices_of g) (ZFlow.cap g) (ZFlow.AL.in_cut [s])) = false).
+    apply Z.leb_gt. lia.
+Qed.
+End FordFulkersonTotal.
+
 (** The two models agree: the same construction script builds equivalent
     graphs with each, by [gequiv_gc_run]. *)
 Section Agree.
