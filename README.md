@@ -362,8 +362,11 @@ breadth-first or a depth-first search of the residual graph, with a proof that
 the flow is one, and worth as much as the cut, so that neither can be
 improved; and that Edmonds-Karp, taking shortest paths, needs at most
 `V * (2E + 1)` of them. Dinitz's algorithm, also extracted and proved, takes
-all the shortest paths in phases, at most `V` of them, and is much faster on
-networks like those of matchings. All can start from a flow, such as the one in a network now:
+all the shortest paths in phases, at most `V` of them; it is the one to use,
+much faster on networks like those of matchings, and on capacities that
+differ widely, such as amounts of money. For large amounts, Zarith's `Z` is a
+weight as it is, exact where `Int` would wrap, and `Q` gives exact fractions.
+All can start from a flow, such as the one in a network now:
 
 ```ocaml
     module Net_flow = Flow.Make(Net)(Int);;
@@ -371,7 +374,7 @@ networks like those of matchings. All can start from a flow, such as the one in 
     let n = Net.(empty |> add_vertex "S" |> add_vertex "T"
                  |> add_weight 3 "S" "T" |> add_vertex "M"
                  |> add_weight 2 "S" "M" |> add_weight 1 "M" "T");;
-    match Net_flow.edmonds_karp n ~source:"S" ~sink:"T" with
+    match Net_flow.dinitz n ~source:"S" ~sink:"T" with
     | Ok r -> (r.Net_flow.value, r.Net_flow.cut)     (* (4, ["S"; "M"]) *)
     | Error _ -> (0, []);;
 ```

@@ -11,4 +11,4 @@
  (name profile)
  (optional)
  (modules profile workloads probe tracer fungi)
- (libraries fungi_landmarks landmarks runtime_events))
+ (libraries fungi_landmarks landmarks runtime_events zarith))

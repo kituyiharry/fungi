@@ -18,7 +18,7 @@
                    |> add_weight 3 "s" "a" |> add_weight 2 "a" "t"
                    |> add_weight 2 "s" "b" |> add_weight 3 "b" "t")
 
-      let r = F.edmonds_karp g ~source:"s" ~sink:"t"
+      let r = F.dinitz g ~source:"s" ~sink:"t"
       (* Ok { value = 4; cut = ["s"; "a"]; flow = ... }: 2 through a, 2
          through b; the cut is s and a, which only a -> t (2) and s -> b (2)
          leave *)
@@ -48,6 +48,21 @@
     paths only, found depth first, until there is none left. Each phase
     makes the sink farther from the source, so at most [V] phases are
     needed; this is proved.
+
+    {b Use {!S.dinitz}}: it is never much slower than the others, and often
+    far faster. Where the capacities differ widely, as amounts of money do,
+    Edmonds-Karp needs many more paths than its bound suggests: on a
+    settlement network of 2000 banks with capacities from 1 to [10^12] yen,
+    it took 18 s, and Dinitz 126 ms. [bench/README.md] has the numbers.
+
+    {1 Large amounts and exact fractions}
+
+    [Int] wraps around past [max_int] (about [4.6 * 10^18]), where the
+    proofs, which take exact integers, no longer hold: for totals that
+    could get there, use Zarith's [Z], which is a {!Weight} as it is
+    ([Flow.Make (G) (Z)]), and costs no more than [Int] while the numbers
+    fit in one. For fractions of a unit, use Zarith's [Q], exact, rather
+    than [Float], whose rounding can leave a flow a little over a capacity.
 
     The flows of [u -> v] and [v -> u] are kept apart, so a graph may have an
     edge each way. On an undirected graph, the edge [u - v] is one each
@@ -111,7 +126,7 @@
 
 (** What the algorithms need of the weights: {!Shortest.All.Weight}, a sum,
     its inverse [sub] and a total order that sums keep. OCaml's [Int] and
-    [Float] are such modules as they are. *)
+    [Float], and Zarith's [Z] and [Q], are such modules as they are. *)
 module type Weight = Shortest.All.Weight
 
 (** What {!Make} gives. *)

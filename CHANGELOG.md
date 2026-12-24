@@ -534,6 +534,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   legacy, and `maximum` with the flow of the unit network built by hand.
   Dinitz takes 44 ms on the unit network of 1000 + 1000 vertices, where
   Edmonds-Karp takes 1.2 s and the legacy 613 ms, and `maximum` 42 ms.
+  Dinitz is the one the documentation, the README and `examples/flow`
+  use: on capacities that differ widely, such as amounts of money from 1 to
+  10^12 yen, Edmonds-Karp takes 28 to over 100 times as long (the
+  `flow/jpy-` benchmarks, in `Int`, Zarith `Z` and Zarith `Q`). Zarith's `Z`
+  and `Q` are weights as they are: `Z` costs no more than `Int` and cannot
+  overflow, `Q` is exact for fractions; the tests run them, past `max_int`
+  too. Capacity scaling was tried, and was slower: it is not in.
 - **Clusters in `Serde`.** A document's statements can be subgraphs:
   `Group (name, attrs, stmts)`. `to_doc`, `to_dot` and `write` take
   `~clusters:(vertex -> int option)`, with `~cluster_name` (`cluster_%d` by

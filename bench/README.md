@@ -209,6 +209,38 @@ takes half as long, on `random` at 10000 a third less; where a few paths are
 enough (`random` and `heavy` at 1000), the phases cost a little more than
 the rounds they save.
 
+The `flow/jpy-` workloads are amounts of money: capacities log-uniform from
+1 to 10^12 yen, so that some lines carry a few yen and others a trillion.
+`random` has n vertices and about 4n random lines; `layered` is a settlement
+network, a source, 20 layers of n / 20 banks, each with lines to 5 banks of
+the next, and a sink. Each runs in `Int`, in Zarith integers (`z`), and in
+Zarith rationals (`q`), each capacity over a denominator from 1 to 997. On
+one run (`-quota 1s`):
+
+| workload | Dinitz, `Int` | Dinitz, `Z` | Dinitz, `Q` | Edmonds-Karp, `Int` |
+|---|---|---|---|---|
+| random, 1000 vertices | 32 ms | 32 ms | 40 ms | 248 ms |
+| layered, 500 banks | 9.6 ms | 9.7 ms | 34 ms | 267 ms |
+| layered, 2000 banks | 125 ms | 126 ms | 584 ms | about 18 s |
+
+Edmonds-Karp suffers from capacities that differ this widely: its bound
+holds, but it needs far more paths, 28 times as long as Dinitz at 500 banks
+and over 100 times at 2000 (from a separate run: it is left out of the
+workloads there). `Z` costs nothing over `Int`, as Zarith keeps the numbers
+that fit in a word unboxed, and it cannot overflow: use it for amounts.
+`Q` costs 1.3 to 4.7 times as much, with the denominators: the values reach
+30 digits and more.
+
+Capacity scaling was tried on these networks, and on ones with capacities
+uniform up to 10^12, with a throwaway prototype: the verified Dinitz on the
+capacities rounded down to a multiple of each delta in turn, largest first,
+from the flow before, then on the exact ones. It was slower everywhere but
+once: 1.3 to 2.4 times as long with deltas the powers of 1000, 2.3 to 7
+times with those of 10, and up to 16 times with those of 2; it won only on
+`layered` in fractions, 464 ms against 588 ms. Each delta costs a pass of
+Dinitz, whose phases do not grow with the size of the capacities, so it is
+not in the library.
+
 `unit-maximum-matching-verified` is `Matching.Bipartite.maximum` on the
 `matching/hall` graph itself: it builds the unit network, with sets and maps
 of its nodes made of those of the vertices, runs a maximum flow, and

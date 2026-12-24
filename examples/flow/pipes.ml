@@ -40,7 +40,7 @@ let bottleneck pipes cut =
 let report title pipes ?initial () =
     let g = network pipes in
     Printf.printf "%s:\n" title;
-    match F.edmonds_karp ?initial g ~source:"reservoir" ~sink:"town" with
+    match F.dinitz ?initial g ~source:"reservoir" ~sink:"town" with
     | Ok r ->
         Printf.printf "  %d litres a second reach the town\n" r.F.value;
         Printf.printf "  through %s\n" (show_flow r.F.flow);
@@ -81,7 +81,7 @@ let pair_up title pairs =
     let can = List.fold_left (fun g (s, m) -> Can.add_edge s m g)
                 (List.fold_left (fun g v -> Can.add_vertex v g) Can.empty (students @ mentors)) pairs in
     Printf.printf "%s:\n" title;
-    match F.edmonds_karp g ~source:"source" ~sink:"sink" with
+    match F.dinitz g ~source:"source" ~sink:"sink" with
     | Ok r ->
         let ms = List.filter (fun (u, v, _) -> List.mem u students && List.mem v mentors) (F.to_list r.F.flow) in
         Printf.printf "  %d of %d paired: %s\n" r.F.value (List.length students)

@@ -64,6 +64,8 @@ module All_paths = Shortest.All.Make (Adj) (Int)
 module Old_path = Old.Path.Compute (Graph.Adapt (Int))
 module Old_match = Old.Matching.Compute (Graph.Adapt (Int))
 module Flows    = Flow.Make (Adj) (Int)
+module Flows_z  = Flow.Make (Adj) (Z)   (* Zarith: exact integers *)
+module Flows_q  = Flow.Make (Adj) (Q)   (* Zarith: exact rationals *)
 module Old_flow = Old.Flow (Graph.Adapt (Int))
 
 module Dsu    = Disjoint.Make (Int) (Map.Make (Int)) (Parray)
@@ -266,6 +268,53 @@ let flow_adj n es : int Adj.graph =
 let flow_old n es =
     let g = List.fold_left (fun g v -> Old.add v g) Old.empty (List.init n Fun.id) in
     List.fold_left (fun g (u, v, c) -> Old.add_weight c u v g) g es
+
+(* Networks of yen: capacities log-uniform from 1 to 10^12, so that some
+   lines carry a few yen and others a trillion. [jpy_random n]: n vertices,
+   about 4n random lines, from 0 to n - 1. [jpy_layered n]: settlement, a
+   source, 20 layers of n / 20 banks, each bank with lines to 5 banks of
+   the next layer, and a sink; [(vertices, lines, source, sink)]. *)
+let jpy st = max 1 (int_of_float (10. ** Random.State.float st 12.))
+
+let jpy_random n =
+    let st = Random.State.make [| n; 101 |] in
+    let seen = Hashtbl.create (4 * n) in
+    let es = List.filter_map (fun _ ->
+        let u = Random.State.int st n and v = Random.State.int st n and c = jpy st in
+        if u = v || Hashtbl.mem seen (u, v) then None else (Hashtbl.add seen (u, v) (); Some (u, v, c)))
+        (List.init (4 * n) Fun.id) in
+    (n, es, 0, n - 1)
+
+let jpy_layered n =
+    let layers = 20 in
+    let width = max 1 (n / layers) in
+    let st = Random.State.make [| layers; width; 107 |] in
+    let m = layers * width + 2 in
+    let s = m - 2 and t = m - 1 in
+    let id l i = l * width + i in
+    let seen = Hashtbl.create (5 * m) in
+    let fresh (u, v, c) = if Hashtbl.mem seen (u, v) then None else (Hashtbl.add seen (u, v) (); Some (u, v, c)) in
+    let es =
+        List.init width (fun i -> (s, id 0 i, jpy st))
+        @ List.concat (List.init (layers - 1) (fun l -> List.concat (List.init width (fun i ->
+              List.init 5 (fun _ -> (id l i, id (l + 1) (Random.State.int st width), jpy st))))))
+        @ List.init width (fun i -> (id (layers - 1) i, t, jpy st)) in
+    (m, List.filter_map fresh es, s, t)
+
+(* the same capacities as exact integers, and as fractions of yen: each
+   over a denominator from 1 to 997 *)
+let jpy_z es = List.map (fun (u, v, c) -> (u, v, Z.of_int c)) es
+
+let jpy_q es =
+    let st = Random.State.make [| 109 |] in
+    List.map (fun (u, v, c) -> (u, v, Q.make (Z.of_int c) (Z.of_int (1 + Random.State.int st 997)))) es
+
+let weighted_adj n es =
+    let g = List.fold_left (fun g v -> Adj.add_vertex v g) Adj.empty (List.init n Fun.id) in
+    List.fold_left (fun g (u, v, c) -> Adj.add_weight c u v g) g es
+
+(* a run of a network from s to t, which must give a maximum flow *)
+let flow_ok run = fun () -> if Result.is_error (run ()) then failwith "no maximum flow"
 
 (* the verified and the legacy runs of one network, from s to t *)
 let flow_verified algo n es s t =
@@ -646,6 +695,51 @@ let all = [
     { name = "flow/heavy-ford-fulkerson-legacy"; doc = "legacy Graph.Flow.fordfulkerson on the same network";
       sizes = [ 1_000 ]; profile = 1_000;
       prepare = (fun n -> flow_legacy (fun c -> Old_flow.fordfulkerson c) n (flow_edges 10_000 n) 0 (n - 1)) };
+
+    { name = "flow/jpy-random-dinitz-verified";
+      doc = "Flow.dinitz in yen: n vertices, about 4n random lines, capacities log-uniform from 1 to 10^12";
+      sizes = [ 1_000 ]; profile = 1_000;
+      prepare = (fun n -> let n, es, s, t = jpy_random n in let g = weighted_adj n es in
+                  flow_ok (fun () -> Flows.dinitz g ~source:s ~sink:t)) };
+
+    { name = "flow/jpy-random-edmonds-karp-verified"; doc = "Flow.edmonds_karp on the same network";
+      sizes = [ 1_000 ]; profile = 1_000;
+      prepare = (fun n -> let n, es, s, t = jpy_random n in let g = weighted_adj n es in
+                  flow_ok (fun () -> Flows.edmonds_karp g ~source:s ~sink:t)) };
+
+    { name = "flow/jpy-random-dinitz-zarith-z"; doc = "Flow.dinitz on the same network, in Zarith integers";
+      sizes = [ 1_000 ]; profile = 1_000;
+      prepare = (fun n -> let n, es, s, t = jpy_random n in let g = weighted_adj n (jpy_z es) in
+                  flow_ok (fun () -> Flows_z.dinitz g ~source:s ~sink:t)) };
+
+    { name = "flow/jpy-random-dinitz-zarith-q";
+      doc = "Flow.dinitz on the same network, in Zarith rationals, each capacity over 1 to 997";
+      sizes = [ 1_000 ]; profile = 1_000;
+      prepare = (fun n -> let n, es, s, t = jpy_random n in let g = weighted_adj n (jpy_q es) in
+                  flow_ok (fun () -> Flows_q.dinitz g ~source:s ~sink:t)) };
+
+    { name = "flow/jpy-layered-dinitz-verified";
+      doc = "Flow.dinitz in yen: settlement, 20 layers of n / 20 banks, 5 lines each to the next, capacities log-uniform from 1 to 10^12";
+      sizes = [ 500; 2_000 ]; profile = 2_000;
+      prepare = (fun n -> let n, es, s, t = jpy_layered n in let g = weighted_adj n es in
+                  flow_ok (fun () -> Flows.dinitz g ~source:s ~sink:t)) };
+
+    { name = "flow/jpy-layered-edmonds-karp-verified";
+      doc = "Flow.edmonds_karp on the same network (only 500: it takes about 18 s at 2000)";
+      sizes = [ 500 ]; profile = 500;
+      prepare = (fun n -> let n, es, s, t = jpy_layered n in let g = weighted_adj n es in
+                  flow_ok (fun () -> Flows.edmonds_karp g ~source:s ~sink:t)) };
+
+    { name = "flow/jpy-layered-dinitz-zarith-z"; doc = "Flow.dinitz on the same network, in Zarith integers";
+      sizes = [ 500; 2_000 ]; profile = 2_000;
+      prepare = (fun n -> let n, es, s, t = jpy_layered n in let g = weighted_adj n (jpy_z es) in
+                  flow_ok (fun () -> Flows_z.dinitz g ~source:s ~sink:t)) };
+
+    { name = "flow/jpy-layered-dinitz-zarith-q";
+      doc = "Flow.dinitz on the same network, in Zarith rationals, each capacity over 1 to 997";
+      sizes = [ 500; 2_000 ]; profile = 2_000;
+      prepare = (fun n -> let n, es, s, t = jpy_layered n in let g = weighted_adj n (jpy_q es) in
+                  flow_ok (fun () -> Flows_q.dinitz g ~source:s ~sink:t)) };
 
     { name = "traverse/bfs"; doc = "Traverse.Bfs from every vertex, as a forest";
       sizes = [ 1_000; 10_000 ]; profile = 50_000;

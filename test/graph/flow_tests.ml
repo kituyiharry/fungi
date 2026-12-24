@@ -3,9 +3,9 @@
    maximum flow is the least capacity of a cut (the max-flow min-cut
    theorem), and the flow each gives must be one: within the capacities, and
    kept at every vertex but the source and the sink. They check the two
-   against each other, Dinitz against Edmonds-Karp on larger networks, and a
-   maximum flow of the unit network of a bipartite graph against Hall's
-   condition, as Matching decides it. *)
+   against each other, Dinitz against Edmonds-Karp on larger networks, in
+   Zarith integers and rationals too, and a maximum flow of the unit network
+   of a bipartite graph against Hall's condition, as Matching decides it. *)
 
 open Fungi
 open Alcotest
@@ -169,6 +169,8 @@ module F  = Flow.Make (D) (Int)
 module U  = Ordgraph.Make_undirected (Int)
 module FU = Flow.Make (U) (Int)
 module B  = Matching.Bipartite (D)
+module FZ = Flow.Make (D) (Z)   (* Zarith: exact integers, which do not overflow *)
+module FQ = Flow.Make (D) (Q)   (* Zarith: exact rationals *)
 
 let graph nw =
     let g = List.fold_left (fun g v -> D.add_vertex v g) D.empty (List.init nw.n Fun.id) in
@@ -202,7 +204,7 @@ let verified_examples () =
     let g = Net.(empty |> add_vertex "s" |> add_vertex "a" |> add_vertex "b" |> add_vertex "t"
                  |> add_weight 3 "s" "a" |> add_weight 2 "a" "t"
                  |> add_weight 2 "s" "b" |> add_weight 3 "b" "t") in
-    begin match FS.edmonds_karp g ~source:"s" ~sink:"t" with
+    begin match FS.dinitz g ~source:"s" ~sink:"t" with
     | Ok r ->
         check int "flow.mli: the value" 4 r.FS.value;
         check (list string) "flow.mli: the cut" [ "s"; "a" ] r.FS.cut;
@@ -210,11 +212,11 @@ let verified_examples () =
             [ ("a", "t", 2); ("b", "t", 2); ("s", "a", 2); ("s", "b", 2) ] (FS.to_list r.FS.flow)
     | Error _ -> fail "flow.mli: an error"
     end;
-    begin match FS.dinitz g ~source:"s" ~sink:"t" with
+    begin match FS.edmonds_karp g ~source:"s" ~sink:"t" with
     | Ok r ->
-        check int "flow.mli, dinitz: the value" 4 r.FS.value;
-        check (list string) "flow.mli, dinitz: the cut" [ "s"; "a" ] r.FS.cut
-    | Error _ -> fail "flow.mli, dinitz: an error"
+        check int "flow.mli, edmonds_karp: the value" 4 r.FS.value;
+        check (list string) "flow.mli, edmonds_karp: the cut" [ "s"; "a" ] r.FS.cut
+    | Error _ -> fail "flow.mli, edmonds_karp: an error"
     end
 
 (* the example in README.md *)
@@ -224,7 +226,7 @@ let readme () =
     let n = Net.(empty |> add_vertex "S" |> add_vertex "T"
                  |> add_weight 3 "S" "T" |> add_vertex "M"
                  |> add_weight 2 "S" "M" |> add_weight 1 "M" "T") in
-    match Net_flow.edmonds_karp n ~source:"S" ~sink:"T" with
+    match Net_flow.dinitz n ~source:"S" ~sink:"T" with
     | Ok r -> check (pair int (list string)) "README" (4, [ "S"; "M" ]) (r.Net_flow.value, r.Net_flow.cut)
     | Error _ -> fail "README: an error"
 
@@ -362,6 +364,43 @@ let dinitz_big nw =
         && cut_capacity nw d.F.cut = d.F.value
     | _ -> false
 
+(* Zarith weights. Amounts too large for an int: two routes of 3 * 10^18
+   each, 6 * 10^18 in all, past max_int (about 4.6 * 10^18), which Int
+   would wrap; and fractions, exact. *)
+let zarith () =
+    let big = Z.of_string "3000000000000000000" in
+    let g = D.(empty |> add_vertex 0 |> add_vertex 1 |> add_vertex 2 |> add_vertex 3
+               |> add_weight big 0 1 |> add_weight big 1 3 |> add_weight big 0 2 |> add_weight big 2 3) in
+    (match FZ.dinitz g ~source:0 ~sink:3 with
+     | Ok r ->
+         check string "6 * 10^18" "6000000000000000000" (Z.to_string r.FZ.value);
+         check bool "a flow" true (FZ.is_flow g ~source:0 ~sink:3 r.FZ.flow)
+     | Error _ -> fail "Z: an error");
+    let q a b = Q.make (Z.of_int a) (Z.of_int b) in
+    let g = D.(empty |> add_vertex 0 |> add_vertex 1 |> add_vertex 2
+               |> add_weight (q 1 3) 0 1 |> add_weight (q 1 2) 1 2 |> add_weight (q 1 7) 0 2) in
+    match FQ.dinitz g ~source:0 ~sink:2 with
+    | Ok r ->
+        check string "1/3 + 1/7" "10/21" (Q.to_string r.FQ.value);
+        check (list int) "the cut" [ 0 ] r.FQ.cut
+    | Error _ -> fail "Q: an error"
+
+(* in Zarith integers, the same value as the least cut; with every
+   capacity over 7, a seventh of it, exactly *)
+let zarith_max nw =
+    let edges f = List.fold_left (fun g (u, v, c) -> D.add_weight (f c) u v g)
+                    (List.fold_left (fun g v -> D.add_vertex v g) D.empty (List.init nw.n Fun.id)) nw.es in
+    nw.s = nw.t
+    || begin
+        let gz = edges Z.of_int and gq = edges (fun c -> Q.make (Z.of_int c) (Z.of_int 7)) in
+        match FZ.dinitz gz ~source:nw.s ~sink:nw.t, FQ.dinitz gq ~source:nw.s ~sink:nw.t with
+        | Ok z, Ok q ->
+            Z.equal z.FZ.value (Z.of_int (min_cut nw))
+            && Q.equal q.FQ.value (Q.make (Z.of_int (min_cut nw)) (Z.of_int 7))
+            && FQ.is_flow gq ~source:nw.s ~sink:nw.t q.FQ.flow
+        | _ -> false
+    end
+
 (* ** Matchings as flows *)
 
 (* the left side 0 .. k - 1, the right side k .. 2k - 1, edges from left to
@@ -417,11 +456,13 @@ let () =
             test_case "a flow to start from" `Quick verified_initial;
             test_case "an undirected graph" `Quick verified_undirected;
             test_case "Dinitz: its phases" `Quick dinitz_phases;
+            test_case "Zarith: past max_int, and fractions" `Quick zarith;
         ];
         "verified properties", [
             prop "a maximum flow and a minimum cut" verified_max;
             prop "the same value as the legacy" verified_legacy;
             prop "from a flow, after a round" verified_resume;
+            prop ~count:300 "Zarith: integers, and sevenths" zarith_max;
             QCheck_alcotest.to_alcotest
               (QCheck.Test.make ~count:200 ~name:"Dinitz: as Edmonds-Karp, on larger networks" big_network dinitz_big);
             QCheck_alcotest.to_alcotest

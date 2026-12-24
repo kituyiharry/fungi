@@ -116,5 +116,5 @@
 
 (test
  (name flow_tests)
- (libraries fungi alcotest qcheck-core qcheck-alcotest)
+ (libraries fungi alcotest qcheck-core qcheck-alcotest zarith)
  (modules flow_tests))
