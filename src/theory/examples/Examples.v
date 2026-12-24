@@ -30,6 +30,7 @@ From Fungi.algo.matching Require Import Bipartite GaleShapley.
 From Fungi.model Require Import FibHeap.
 From Fungi.model Require Import UnionFind.
 From Fungi.algo.span Require Import Forest.
+From Fungi.algo.flow Require Import Augmenting.
 From Stdlib Require Import Sorted Permutation.
 (* for their instances *)
 Import ArcGraph NatGraph NatArcGraph.
@@ -1133,3 +1134,59 @@ Section ShortestPaths.
      match ZAllPaths.johnson zcycle with inr c => c | inl _ => [] end) = ([4; 3; 2; 4]%nat, [3; 2; 4; 3]%nat).
   Proof. vm_compute. reflexivity. Qed.
 End ShortestPaths.
+
+(** ** Maximum flows
+
+    [ZFlow] (algo/flow/Flow.v) on a directed graph, the weights as
+    capacities:
+<<
+        1 --3--> 2 --2--> 4
+        |        |        ^
+        2        1        |
+        |        v        |
+        +------> 3 --3----+
+>>
+    Edmonds-Karp sends [2] along [1 -> 2 -> 4], [2] along [1 -> 3 -> 4],
+    and [1] along [1 -> 2 -> 3 -> 4]: [5] in all, which fills both edges
+    out of [1], so [[1]] is a minimum cut. *)
+
+Section MaxFlow.
+  Open Scope Z_scope.
+
+  Definition fg : NatGraph.graph Z :=
+    gc_weight 3 3%nat 4%nat (gc_weight 2 2%nat 4%nat (gc_weight 1 2%nat 3%nat
+      (gc_weight 2 1%nat 3%nat (gc_weight 3 1%nat 2%nat
+        (gc_run [GcVertex 1%nat; GcVertex 2%nat; GcVertex 3%nat; GcVertex 4%nat]))))).
+
+  Lemma wf_fg : wf fg.
+  Proof. unfold fg. repeat apply wf_gc_weight. apply wf_gc_run. Qed.
+
+  Definition fg_result (r : outcome ZFlow.flow nat) : option (Z * list nat) :=
+    match r with Maximum f cut => Some (ZFlow.value fg f 1%nat, cut) | _ => None end.
+
+  Example fg_edmonds_karp : fg_result (ZFlow.edmonds_karp fg 1%nat 4%nat ZFlow.no_flow 10) = Some (5, [1%nat]).
+  Proof. vm_compute. reflexivity. Qed.
+
+  Example fg_ford_fulkerson : fg_result (ZFlow.ford_fulkerson fg 1%nat 4%nat ZFlow.no_flow 10) = Some (5, [1%nat]).
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** Three rounds: with two, it stops, and the flow so far is worth [4]. *)
+  Example fg_stopped :
+    match ZFlow.edmonds_karp fg 1%nat 4%nat ZFlow.no_flow 2 with
+    | Stopped f => Some (ZFlow.value fg f 1%nat) | _ => None end = Some 4.
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** So no flow is worth more than [5]: from the laws, without listing the
+      flows. *)
+  Theorem fg_max h : ZFlow.N.feasible (NatView.vertices_of fg) (ZFlow.cap fg) 1%nat 4%nat h ->
+    ZFlow.N.value (NatView.vertices_of fg) 1%nat h <= 5.
+  Proof.
+    intro Hh. pose proof (ZFlow.edmonds_karp_spec fg wf_fg 1%nat 4%nat ZFlow.no_flow 10) as H.
+    pose proof fg_edmonds_karp as E. unfold fg_result in E.
+    destruct (ZFlow.edmonds_karp fg 1%nat 4%nat ZFlow.no_flow 10) as [f cut | f |]; try discriminate.
+    injection E as Ev _. destruct H as (Hf & _ & _ & _ & Hmax & _).
+    rewrite (ZFlow.value_spec fg wf_fg 1%nat 4%nat f Hf) in Ev by solve_in.
+    apply Z.leb_le. rewrite <- Ev. exact (Hmax h Hh).
+  Qed.
+End MaxFlow.
+

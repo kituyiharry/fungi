@@ -4,7 +4,7 @@
 ; files into it. The graphs and their conversions, Fungi.Adjgraph, Fungi.Arcgraph,
 ; Fungi.Ugraph, Fungi.Adjarc and Fungi.Graphmatrix, go to ../applic/internals, and
 ; the algorithms, such as Fungi.Findcycle, Fungi.Topological, Fungi.Bronkerbosch, Fungi.Hierholzer, Fungi.Components, Fungi.Traversal,
-; Fungi.Graphlaplacian, Fungi.Graphserde, Fungi.Spanning, Fungi.Singlesource, Fungi.Allpairs and Fungi.Marriage, to ../applic/algorithms, and the
+; Fungi.Graphlaplacian, Fungi.Graphserde, Fungi.Spanning, Fungi.Singlesource, Fungi.Allpairs, Fungi.Marriage and Fungi.Maxflow, to ../applic/algorithms, and the
 ; supporting data structures, Fungi.Fibheap and Fungi.Disjoint, to ../applic/support. Building fungi therefore needs
 ; Rocq.
 ;
@@ -20,5 +20,5 @@
  (prelude Extract)
  (extracted_modules adjgraph arcgraph ugraph adjarc graphmatrix findcycle topological bronkerbosch hierholzer
   components traversal graphlaplacian graphserde fibheap disjoint spanning singlesource
-  allpairs marriage)
+  allpairs marriage maxflow)
  (theories Stdlib Fungi))

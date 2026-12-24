@@ -166,6 +166,41 @@ CHANGELOG).
 dune exec bench/bench.exe -- -only matching/
 ```
 
+The `flow/` workloads find maximum flows: `verified`, `Flow.Make (Adj) (Int)`,
+by Edmonds-Karp and Ford-Fulkerson, and `legacy`, `Graph.Flow.edmondskarp`
+and `fordfulkerson`, from vertex 0 to the last. `random` has n vertices and
+about 4n random edges, capacities 1 to 100; `grid` a square grid of about n
+vertices, edges right and down, capacities 1 to 10; `unit` the unit network
+of the `matching/hall` graph (a source, n + n vertices, a sink, every
+capacity 1), which needs n rounds; `heavy` is `random` with capacities up
+to 10000, where the rounds of Ford-Fulkerson grow with the capacities. On
+one run (`-quota 1s`):
+
+| workload | Edmonds-Karp, verified | Edmonds-Karp, legacy | Ford-Fulkerson, verified | Ford-Fulkerson, legacy |
+|---|---|---|---|---|
+| random, 1000 vertices | 2.2 ms | 3.8 ms | 2.0 ms | 3.8 ms |
+| random, 10000 vertices | 339 ms | 275 ms | 5.9 s | 2.3 s |
+| grid, 1000 vertices | 9.6 ms | 5.8 ms | - | - |
+| grid, 10000 vertices | 54 ms | 49 ms | - | - |
+| unit, 300 + 300 vertices | 81 ms | 44 ms | - | - |
+| unit, 1000 + 1000 vertices | 1.1 s | 613 ms | - | - |
+| heavy, 1000 vertices | 2.9 ms | - | 4.3 s | 1.2 s |
+
+Both searches stop at the sink, as the legacy ones do; the verified
+Edmonds-Karp goes layer by layer, expands no vertex once the sink is seen,
+and stops at the end of that layer. Stopping there cut `unit` by about 2.7
+times (3.0 s to 1.1 s at 1000), random Edmonds-Karp at 10000 by about 30%
+(482 ms to 339 ms) and Ford-Fulkerson by about 25%. What is left of the gap
+is mostly the persistent maps that the verified code looks each residual
+capacity up in, where the legacy code has a mutable table. Fewer rounds
+(Dinitz's blocking flows, capacity scaling) are what these workloads are
+for next. `heavy` shows why Edmonds-Karp is the default: a
+thousand times fewer rounds.
+
+```sh
+dune exec bench/bench.exe -- -only flow/
+```
+
 The `span/` workloads find minimum spanning trees two ways: `verified`,
 `Span.Make (Uadj) (Int)` (over `Disjoint` and `Fibheap`, returning the
 edges), and `legacy`, `Graph.Span` (over `Unionfind`, `List.fast_sort` and

@@ -110,7 +110,6 @@ let tests = [
         strip' (M.Path.naivedfs m (Fun.const false) 0) = strip (G.Path.naivedfs g (Fun.const false) 0));
     agree "edmondskarp" (fun m g ->
         let t = Array.length m - 1 in
-        t = 0 ||
         outcome (fun () -> MF.edmondskarp (MF.Flowtbl.create 16) 0 t m)
         = outcome (fun () -> GF.edmondskarp (GF.Flowtbl.create 16) 0 t g));
     agree "kruskal" (fun m g ->

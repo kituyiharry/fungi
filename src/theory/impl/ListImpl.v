@@ -88,7 +88,11 @@
     Dijkstra's algorithm and Bellman-Ford, in the adjacency-set graphs,
     directed and undirected (algo/path/Single.v); [ZAllPaths] between every
     two vertices, by Floyd-Warshall and Johnson's algorithm, in the
-    directed ones (algo/path/All.v).
+    directed ones (algo/path/All.v). [ZFlow] and [ZUndirectedFlow] find
+    maximum flows and minimum cuts, by Edmonds-Karp and Ford-Fulkerson, in
+    the same graphs, the weights as capacities (algo/flow/Flow.v), and
+    [NatHallFlow] has Hall's condition as a maximum flow
+    (algo/flow/HallFlow.v).
 
     [NatUGraph] and [NatArcUGraph] are their undirected graphs ([ugraph],
     GraphUndirected.v), with the same check. *)
@@ -115,6 +119,7 @@ From Fungi.spec Require FibHeap.
 From Fungi.support Require FibHeap UnionFind.
 From Fungi.algo.span Require Edges Kruskal Prim.
 From Fungi.algo.path Require Relax Single All.
+From Fungi.algo.flow Require Flow HallFlow.
 
 (** The vertices of the models below: [nat], with its boolean equality. The
     list implementations take any [EqSig]. *)
@@ -729,6 +734,14 @@ Module ZUndirectedPaths := Single.SingleSourceLaws ZWeight NatEq NatSet NatMap Z
 (** The shortest paths between every two vertices, by Floyd-Warshall and by
     Johnson's algorithm, over the directed graphs (algo/path/All.v). *)
 Module ZAllPaths := All.AllPairsLaws ZWeight NatEq NatSet NatMap ZDist ZDistHeap NatView.
+
+(** Maximum flows and minimum cuts, by Edmonds-Karp and Ford-Fulkerson, with
+    integer capacities, over the directed graphs and the undirected ones
+    (algo/flow/Flow.v); and Hall's condition as a maximum flow
+    (algo/flow/HallFlow.v). *)
+Module ZFlow           := Flow.FlowLaws ZWeight NatSet NatMap NatView.
+Module ZUndirectedFlow := Flow.FlowLaws ZWeight NatSet NatMap NatUndirectedView.
+Module NatHallFlow     := HallFlow.HallFlow NatSet NatMap.
 
 (** The two models agree: the same construction script builds equivalent
     graphs with each, by [gequiv_gc_run]. *)

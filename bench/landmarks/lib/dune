@@ -24,6 +24,7 @@
 (copy_files# (files ../../../src/applic/algorithms/shortest/*.{ml,mli}) (only_sources))
 (copy_files# (files ../../../src/applic/algorithms/scc/*.{ml,mli}) (only_sources))
 (copy_files# (files ../../../src/applic/algorithms/matching/*.{ml,mli}) (only_sources))
+(copy_files# (files ../../../src/applic/algorithms/flow/*.{ml,mli}) (only_sources))
 
 (library
  (name fungi_landmarks)

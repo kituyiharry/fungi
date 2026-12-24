@@ -1,0 +1,15 @@
+the pipes:
+  11 litres a second reach the town
+  through dam -> mill: 4, dam -> well: 3, mill -> town: 6, reservoir -> dam: 7, reservoir -> well: 4, well -> mill: 2, well -> town: 5
+  held back by reservoir -> well (4), dam -> mill (4), dam -> well (3)
+with dam -> mill widened to 8, from the water flowing now:
+  14 litres a second reach the town
+  through dam -> mill: 7, dam -> well: 3, mill -> town: 9, reservoir -> dam: 10, reservoir -> well: 4, well -> mill: 2, well -> town: 5
+  held back by reservoir -> dam (10), reservoir -> well (4)
+two paths depth first: 5 litres a second so far
+who can mentor whom:
+  3 of 4 paired: ada - mo, cy - nia, dee - oz
+  Hall's condition: false, and every student paired: false
+with ben able to work with oz:
+  4 of 4 paired: ada - mo, ben - oz, cy - nia, dee - pat
+  Hall's condition: true, and every student paired: true

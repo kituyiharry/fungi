@@ -24,7 +24,9 @@
 ; algorithms, over a View with weights and the structures in support/. shortest/
 ; has singlesource and allpairs, extracted, and Shortest: shortest paths from a
 ; vertex, by Dijkstra's algorithm and Bellman-Ford, and between every two
-; vertices, by Floyd-Warshall and Johnson's algorithm.
+; vertices, by Floyd-Warshall and Johnson's algorithm. flow/ has maxflow,
+; extracted, and Flow: maximum flows and minimum cuts, by Edmonds-Karp and
+; Ford-Fulkerson.
 ;
 ; sigs/ has Sigs, the signatures that the extracted modules share, written
 ; there once (see sigs/dune).
@@ -47,6 +49,6 @@
   (public_name fungi)
   (modules sigs treeset graph adjgraph arcgraph ugraph adjarc graphmatrix findcycle
    topological toposort bronkerbosch clique hierholzer euler components scc marriage matching traversal graphlaplacian graphserde view ordgraph matrix convert acyclic traverse
-   laplacian dot serde fibheap binheap parray disjoint spanning span singlesource allpairs shortest heap axiom
+   laplacian dot serde fibheap binheap parray disjoint spanning span singlesource allpairs shortest maxflow flow heap axiom
    unionfind)
   (instrumentation (backend bisect_ppx)))

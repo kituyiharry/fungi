@@ -10,8 +10,9 @@
    and the legacy Graph.Path.hierholzer, and the shortest-path ones Shortest
    and the legacy Graph.Path.dijkstra and bellmanford, Shortest.All and
    the legacy Graph.Path.floydwarshall, the strongly connected component
-   ones Scc and the legacy Graph.Scc, and the matching ones Matching and the
-   legacy Graph.Matching.
+   ones Scc and the legacy Graph.Scc, the matching ones Matching and the
+   legacy Graph.Matching, and the maximum flow ones Flow and the legacy
+   Graph.Flow.
 
    Each workload builds its input once, in [prepare], outside what is measured,
    and returns the function to measure. The graphs are random but fixed: the
@@ -62,6 +63,8 @@ module Paths    = Shortest.Make (Adj) (Int)
 module All_paths = Shortest.All.Make (Adj) (Int)
 module Old_path = Old.Path.Compute (Graph.Adapt (Int))
 module Old_match = Old.Matching.Compute (Graph.Adapt (Int))
+module Flows    = Flow.Make (Adj) (Int)
+module Old_flow = Old.Flow (Graph.Adapt (Int))
 
 module Dsu    = Disjoint.Make (Int) (Map.Make (Int)) (Parray)
 module Oldsu  = Unionfind.MakeDisjointSet (struct
@@ -224,6 +227,62 @@ let rated_old n ws =
 
 let stable_dense_sizes  = [ 100; 300 ]
 let stable_sparse_sizes = [ 1_000; 10_000 ]
+
+(* maximum flows: networks of n vertices, the source 0 and the sink n - 1,
+   (u, v, capacity), at most one edge each way *)
+
+(* about four random edges per vertex, capacities 1 to [cmax] *)
+let flow_edges cmax n =
+    let st = Random.State.make [| n; cmax; 23 |] in
+    let seen = Hashtbl.create (4 * n) in
+    List.filter_map (fun _ ->
+        let u = Random.State.int st n and v = Random.State.int st n in
+        if u = v || Hashtbl.mem seen (u, v) then None
+        else (Hashtbl.add seen (u, v) (); Some (u, v, 1 + Random.State.int st cmax)))
+        (List.init (4 * n) Fun.id)
+
+(* a k x k grid, about n vertices, edges right and down, capacities 1 to 10:
+   long paths, many of them *)
+let grid_edges n =
+    let k = max 2 (int_of_float (sqrt (float_of_int n))) in
+    let st = Random.State.make [| n; 29 |] in
+    let id r c = r * k + c in
+    let cell r c =
+        (if c + 1 < k then [ (id r c, id r (c + 1), 1 + Random.State.int st 10) ] else [])
+        @ (if r + 1 < k then [ (id r c, id (r + 1) c, 1 + Random.State.int st 10) ] else []) in
+    (List.concat (List.init k (fun r -> List.concat (List.init k (cell r)))), k * k)
+
+(* the unit network of [hall_edges n]: the source 2n, the left side, the
+   right side, the sink 2n + 1, every capacity 1 *)
+let unit_flow_edges n =
+    List.init n (fun l -> (2 * n, l, 1))
+    @ List.map (fun (l, r) -> (l, r, 1)) (List.sort_uniq compare (hall_edges n))
+    @ List.init n (fun r -> (n + r, 2 * n + 1, 1))
+
+let flow_adj n es : int Adj.graph =
+    let g = List.fold_left (fun g v -> Adj.add_vertex v g) Adj.empty (List.init n Fun.id) in
+    List.fold_left (fun g (u, v, c) -> Adj.add_weight c u v g) g es
+
+let flow_old n es =
+    let g = List.fold_left (fun g v -> Old.add v g) Old.empty (List.init n Fun.id) in
+    List.fold_left (fun g (u, v, c) -> Old.add_weight c u v g) g es
+
+(* the verified and the legacy runs of one network, from s to t *)
+let flow_verified algo n es s t =
+    let g = flow_adj n es in
+    fun () -> match algo g s t with Ok _ -> () | Error _ -> failwith "no maximum flow"
+
+let flow_legacy algo n es s t =
+    let g = flow_old n es in
+    fun () -> ignore (algo (Old_flow.Flowtbl.create 64) s t g)
+
+let flow_sizes = [ 1_000; 10_000 ]
+
+(* a round searches the whole residual graph, and the unit network needs n
+   rounds: smaller sizes. The capacities of the heavy network make
+   Ford-Fulkerson take thousands of rounds, seconds at 1000 vertices: that
+   size only *)
+let flow_small_sizes = [ 300; 1_000 ]
 
 (* n random priorities, some of them the same *)
 let random_ints n =
@@ -511,6 +570,57 @@ let all = [
           let ps = Old.AdjSet.of_list (List.init n Fun.id) in
           let accs = Old.AdjSet.of_list (List.init n (fun i -> n + i)) in
           fun () -> ignore (Old_match.galeshapely g ps accs)) };
+
+    { name = "flow/random-edmonds-karp-verified";
+      doc = "Flow.edmonds_karp from 0 to n - 1, n vertices, about 4n random edges, capacities 1 to 100";
+      sizes = flow_sizes; profile = 10_000;
+      prepare = (fun n -> flow_verified (fun g s t -> Flows.edmonds_karp g ~source:s ~sink:t) n (flow_edges 100 n) 0 (n - 1)) };
+
+    { name = "flow/random-edmonds-karp-legacy"; doc = "legacy Graph.Flow.edmondskarp on the same network";
+      sizes = flow_sizes; profile = 10_000;
+      prepare = (fun n -> flow_legacy (fun c -> Old_flow.edmondskarp c) n (flow_edges 100 n) 0 (n - 1)) };
+
+    { name = "flow/random-ford-fulkerson-verified"; doc = "Flow.ford_fulkerson on the same network";
+      sizes = flow_sizes; profile = 10_000;
+      prepare = (fun n -> flow_verified (fun g s t -> Flows.ford_fulkerson g ~source:s ~sink:t) n (flow_edges 100 n) 0 (n - 1)) };
+
+    { name = "flow/random-ford-fulkerson-legacy"; doc = "legacy Graph.Flow.fordfulkerson on the same network";
+      sizes = flow_sizes; profile = 10_000;
+      prepare = (fun n -> flow_legacy (fun c -> Old_flow.fordfulkerson c) n (flow_edges 100 n) 0 (n - 1)) };
+
+    { name = "flow/grid-edmonds-karp-verified";
+      doc = "Flow.edmonds_karp across a sqrt n x sqrt n grid, edges right and down, capacities 1 to 10";
+      sizes = flow_sizes; profile = 10_000;
+      prepare = (fun n -> let es, m = grid_edges n in
+                  flow_verified (fun g s t -> Flows.edmonds_karp g ~source:s ~sink:t) m es 0 (m - 1)) };
+
+    { name = "flow/grid-edmonds-karp-legacy"; doc = "legacy Graph.Flow.edmondskarp on the same grid";
+      sizes = flow_sizes; profile = 10_000;
+      prepare = (fun n -> let es, m = grid_edges n in
+                  flow_legacy (fun c -> Old_flow.edmondskarp c) m es 0 (m - 1)) };
+
+    { name = "flow/unit-edmonds-karp-verified";
+      doc = "Flow.edmonds_karp on the unit network of matching/hall: n + n vertices, a source and a sink";
+      sizes = flow_small_sizes; profile = 1_000;
+      prepare = (fun n -> flow_verified (fun g s t -> Flows.edmonds_karp g ~source:s ~sink:t)
+                            (2 * n + 2) (unit_flow_edges n) (2 * n) (2 * n + 1)) };
+
+    { name = "flow/unit-edmonds-karp-legacy"; doc = "legacy Graph.Flow.edmondskarp on the same network";
+      sizes = flow_small_sizes; profile = 1_000;
+      prepare = (fun n -> flow_legacy (fun c -> Old_flow.edmondskarp c) (2 * n + 2) (unit_flow_edges n) (2 * n) (2 * n + 1)) };
+
+    { name = "flow/heavy-edmonds-karp-verified";
+      doc = "Flow.edmonds_karp, n vertices, 4n random edges, capacities 1 to 10000";
+      sizes = [ 1_000 ]; profile = 1_000;
+      prepare = (fun n -> flow_verified (fun g s t -> Flows.edmonds_karp g ~source:s ~sink:t) n (flow_edges 10_000 n) 0 (n - 1)) };
+
+    { name = "flow/heavy-ford-fulkerson-verified"; doc = "Flow.ford_fulkerson on the same network: rounds can grow with the capacities";
+      sizes = [ 1_000 ]; profile = 1_000;
+      prepare = (fun n -> flow_verified (fun g s t -> Flows.ford_fulkerson g ~source:s ~sink:t) n (flow_edges 10_000 n) 0 (n - 1)) };
+
+    { name = "flow/heavy-ford-fulkerson-legacy"; doc = "legacy Graph.Flow.fordfulkerson on the same network";
+      sizes = [ 1_000 ]; profile = 1_000;
+      prepare = (fun n -> flow_legacy (fun c -> Old_flow.fordfulkerson c) n (flow_edges 10_000 n) 0 (n - 1)) };
 
     { name = "traverse/bfs"; doc = "Traverse.Bfs from every vertex, as a forest";
       sizes = [ 1_000; 10_000 ]; profile = 50_000;

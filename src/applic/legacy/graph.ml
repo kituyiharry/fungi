@@ -313,7 +313,23 @@ module type FlowImpl = sig
     }
     module Flowtbl: Hashtbl.S with type key = (elt * elt)
 
+    (** [fordfulkerson ~maxit cap source sink g]: the value of a maximum flow
+        from [source] to [sink], the weights of [g] being the capacities (an
+        edge without one has none). The flow is left in [cap]: each edge
+        [(u, v)] has its flow, and [(v, u)] the opposite. [cap] may hold a
+        flow to start from, which counts in the value: the flows of either
+        way of an edge, or of both, opposite. It must be within the
+        capacities, and kept at every vertex but the source and the sink:
+        otherwise [Invalid_argument]. It augments along paths found
+        depth-first; after [maxit] of them, if there is still one, it raises
+        [Not_found], [cap] then holding the flow so far. The value is zero
+        when [source] is [sink]. [Flowtbl] hashes with [Hashtbl.hash], so the
+        vertices' [compare] must agree with structural equality. *)
     val fordfulkerson:  ?maxit:int -> state Flowtbl.t -> elt -> elt -> graph -> measure
+
+    (** [edmondskarp]: as [fordfulkerson], but along the shortest
+        augmenting path each time, found breadth-first: at most [V E] of
+        them, whatever the capacities. *)
     val edmondskarp:    ?maxit:int -> state Flowtbl.t -> elt -> elt -> graph -> measure
 end
 
@@ -2089,218 +2105,164 @@ module MakeGraph(Unique: GraphElt): Graph with type elt := Unique.t and type edg
                 let hash = Hashtbl.hash
             end)
 
+            let pos x = Measure.compare x zero > 0
+
             (* the residual graph: every edge plus a zero-capacity back edge, so
                flow can be pushed back. Maps each vertex to its residual
-               successors and their capacities. *)
+               successors and their capacities; an edge without a weight has
+               capacity zero. *)
             let residual graph =
                 G.fold_vertices (fun u acc ->
                     let out  = G.succset    u graph in
                     let inc  = G.predset    u graph in
                     let wgts = G.weights_of u graph in
-                    let cap v = if AdjSet.mem v out then wfind wgts v else Measure.zero in
+                    let cap v =
+                        if AdjSet.mem v out then Option.value (wgts v) ~default:zero else zero in
                     NodeMap.add u (AdjSet.union out inc, cap) acc
                 ) graph NodeMap.empty
             ;;
 
-            (* make sure every edge and its back edge have a flow entry, keeping
-               existing flow values *)
-            let initcap cap graph =
-                edgeseq graph |> Seq.iter (fun (k, v) ->
-                    match Flowtbl.mem cap (k,v), Flowtbl.mem cap (v, k) with
-                    | (true, true)  ->
-                        ()
-                    | (true, false) ->
-                        Flowtbl.replace cap (v,k) (mkstate zero)
-                    | (false, true) ->
-                        Flowtbl.replace cap (k,v) (mkstate zero)
-                    | _             ->
-                        let _ = Flowtbl.replace cap (k,v) (mkstate zero) in
-                        Flowtbl.replace cap (v,k) (mkstate zero)
-                )
+            let get cap k = match Flowtbl.find_opt cap k with
+                | Some s -> s.flow
+                | None   -> zero
             ;;
 
-            (** dfs ford fulkerson - exists to grok the idea behind flow
-                pushes flow to the sink if there is any available capacity along a
-                chosen path until no more flow can be pushed. residual edges are
-                added so flow can be `pushed back` if there is capacity towards the
-                opposite direction. Path finding is the main addition here to ford
-                fulkerson
+            let neighbours graph' u = match NodeMap.find_opt u graph' with
+                | Some (nbrs, capf) -> (nbrs, capf)
+                | None              -> (AdjSet.empty, fun _ -> zero)
+            ;;
 
-               TODO: Capacity scaling or Dinics level graph heuristic ???
-               NB: This algo does not always terminate
-            *)
-            let fordfulkerson ?(maxit=Int.max_int) cap source sink graph =
-                (* if there are flow values already in the tbl we keep it - it can
-                   reduce the total number of iterations since this algo depends on
-                   Flow capacity *)
-                let _ = initcap cap graph in
+            (* give every edge, both ways, a flow entry: the opposite of the
+               other way's when only one is there, zero when neither is. Then
+               check the flow: opposite both ways, within capacity, and kept
+               at every vertex but the source and the sink. *)
+            let initcap cap source sink graph' =
+                NodeMap.iter (fun u (nbrs, _) ->
+                    AdjSet.iter (fun v ->
+                        match Flowtbl.find_opt cap (u, v), Flowtbl.find_opt cap (v, u) with
+                        | Some _, Some _ -> ()
+                        | Some f, None   -> Flowtbl.replace cap (v, u) (mkstate (Measure.sub zero f.flow))
+                        | None, Some f   -> Flowtbl.replace cap (u, v) (mkstate (Measure.sub zero f.flow))
+                        | None, None     ->
+                            Flowtbl.replace cap (u, v) (mkstate zero);
+                            Flowtbl.replace cap (v, u) (mkstate zero)
+                    ) nbrs
+                ) graph';
+                Flowtbl.iter (fun (u, v) s ->
+                    if Measure.compare (Measure.add s.flow (get cap (v, u))) zero <> 0 then
+                        invalid_arg "Flow: the flows of u -> v and v -> u must be opposite";
+                    if Measure.compare s.flow ((snd (neighbours graph' u)) v) > 0 then
+                        invalid_arg "Flow: a flow is above its edge's capacity"
+                ) cap;
+                NodeMap.iter (fun u (nbrs, _) ->
+                    if not (equal u source || equal u sink) then
+                        let net = AdjSet.fold (fun v a -> Measure.add a (get cap (u, v))) nbrs zero in
+                        if Measure.compare net zero <> 0 then
+                            invalid_arg "Flow: the flow into a vertex is not the flow out of it"
+                ) graph'
+            ;;
 
-                (* back edges need to be available *)
-                let graph' = residual graph in
+            (* the flow out of the source *)
+            let value cap source graph' =
+                AdjSet.fold (fun v a -> Measure.add a (get cap (source, v)))
+                    (fst (neighbours graph' source)) zero
+            ;;
 
-                let break = ref false in
+            (* push [x] along the edges [es] *)
+            let augment cap es x =
+                List.iter (fun (u, v) ->
+                    let fwd = Flowtbl.find cap (u, v) and bwd = Flowtbl.find cap (v, u) in
+                    fwd.flow <- Measure.add fwd.flow x;
+                    bwd.flow <- Measure.sub bwd.flow x
+                ) es
+            ;;
 
-                let rec iter prev node flow vis path =
-                    if equal node sink then
-                        (flow, AdjSet.add node vis, Seq.cons (prev, sink) path)
-                    else if !break then
-                        (flow, AdjSet.add node vis, path)
+            let smaller x y = if Measure.compare x y < 0 then x else y
+
+            (* an augmenting path, depth-first: its edges and the least
+               residual capacity along them *)
+            let dfs_path cap graph' source sink =
+                let rec go u vis =
+                    if equal u sink then (Some ([], None), vis)
                     else
-                        let (out, edg) = NodeMap.find node graph' in
-                        (* TODO: refactor to favor 'take_while' style *)
-                        let (flow', vis', path') = AdjSet.fold (fun el (flow', vis', path') ->
-                            if !break || AdjSet.mem el vis' then
-                                (flow', vis', path')
+                        let (nbrs, capf) = neighbours graph' u in
+                        AdjSet.fold (fun v (found, vis) ->
+                            if Option.is_some found || AdjSet.mem v vis then (found, vis)
                             else
-                                let mcap = edg el in
-                                let cflw = Flowtbl.find cap (node, el) in
-                                let favl = Measure.sub mcap cflw.flow in
-                                if Measure.compare favl Measure.zero = 1 then
-                                    let (flow'', vis'', path'') = iter (Some (node, mcap)) el (`Val favl) vis' path' in
-                                    (* is there an augmenting path *)
-                                    if wcompare (Measure.compare) flow'' (`Val Measure.zero) = 1 then
-                                        let _ = break := true in
-                                        (flow'', vis'', path'')
-                                    else
-                                        (flow', vis'',  path')
-                                else
-                                    (flow', vis', path')
-                        ) out (flow, (AdjSet.add node vis), path) in
-
-                        if !break then
-                            let minflow = (wmin (Measure.compare) flow flow') in
-                            (minflow, vis', Seq.cons (prev, node) path')
-                        else
-                            (`Val Measure.zero, vis', path')
+                                let r = Measure.sub (capf v) (get cap (u, v)) in
+                                if not (pos r) then (None, vis)
+                                else match go v (AdjSet.add v vis) with
+                                    | (Some (es, b), vis) ->
+                                        let b = match b with None -> r | Some b -> smaller r b in
+                                        (Some ((u, v) :: es, Some b), vis)
+                                    | (None, vis) -> (None, vis)
+                        ) nbrs (None, vis)
                 in
-                let maxiter = ref 0 in
-                (* setup a loop *)
-                let rec terminal maxf =
-                    if !maxiter = maxit then
-                        raise Not_found
-                    else
-                        (* reset flow control *)
-                        let _ = break := false in
-                        let (x, _y, z) = (iter None source `Inf AdjSet.empty Seq.empty) in
-                        let _ = Seq.iter (fun (f, t) ->
-                            match f with
-                            | Some (f',_) ->
-                                let fwd  = Flowtbl.find cap (f', t)  in
-                                let bwd  = Flowtbl.find cap (t, f')  in
-                                let _    = fwd.flow <- wapply (Measure.add fwd.flow) x in
-                                let _    = bwd.flow <- wapply (Measure.sub bwd.flow) x in
-                                ()
-                            | _ -> ()
-                        ) z in
-                        if wcompare (Measure.compare) x (`Val Measure.zero) = 0 then
-                            maxf
-                        else
-                            (terminal[@tailcall]) @@ wbind (Measure.add) maxf x
-                in terminal (`Val Measure.zero)
+                match fst (go source (AdjSet.singleton source)) with
+                | Some (es, Some b) -> Some (es, b)
+                | _                 -> None
             ;;
 
-            (** Edmund karp - depends more on Edges and Vertices and not the
-               capacity values itself, mostyly like ford fulkerson.
-               tends to find shorter paths with bfs whereas dfs (in ford fulkerson above) can zigzag through
-               small capacity weights
-            *)
-            let edmondskarp ?(maxit=Int.max_int) cap source sink graph =
-
-                (* preserve flow value if they exist already *)
-                let _ = initcap cap graph in
-
+            (* the shortest augmenting path, breadth-first: its edges and the
+               least residual capacity along them, from the parent of each
+               vertex found and the capacity of the edge it was found by *)
+            let bfs_path cap graph' source sink =
                 let que = Queue.create () in
-
-                (* back edges (residual) need to be available *)
-                let graph' = residual graph in
-
-                let break = ref false in
-
-                let fmin  = wmin     (Measure.compare) in
-                let fcmp  = wcompare (Measure.compare) in
-
-                let rec iter flow vis path =
-                    if Queue.is_empty que then
-                        (`Val Measure.zero, vis, [])
+                Queue.add source que;
+                let rec search par =
+                    if Queue.is_empty que then None
                     else
-                        let prev, cur  = Queue.pop que in
-                        let (out, edg) = NodeMap.find cur graph' in
-                        (* be careful not to add all paths as only some need to be considered *)
-                        let diff = AdjSet.fold (fun nxt vis ->
-                            if !break || AdjSet.mem nxt vis then
-                                vis
+                        let u = Queue.pop que in
+                        let (nbrs, capf) = neighbours graph' u in
+                        let par = AdjSet.fold (fun v par ->
+                            if equal v source || NodeMap.mem v par then par
                             else
-                                let mcap = edg nxt in
-                                let cflw = Flowtbl.find cap (cur, nxt) in
-                                let favl = Measure.sub mcap cflw.flow in
-                                if Measure.compare favl Measure.zero = 1 then
-                                    if equal nxt sink then
-                                        let _ = break := true in
-                                        (AdjSet.add nxt vis)
-                                    else
-                                        let _ = Queue.add (Some (cur, favl), nxt) que in
-                                        (AdjSet.add nxt vis)
-                                else
-                                    vis
-                        ) out vis in
-                        if !break then
-                            let mcap = edg sink in
-                            let cflw = Flowtbl.find cap (cur, sink) in
-                            let favl = Measure.sub  mcap cflw.flow in
-                            let btnk = fmin (`Val favl) flow in
-                            let cpth = (Some (cur, favl)) in
-                            let path'= (prev, cur) :: (cpth, sink) :: path in
-                            match prev with
-                            | Some (_pelt, pcap) ->
-                                (fmin (`Val pcap) btnk), (AdjSet.union diff vis), path'
-                            | None ->
-                                btnk, (AdjSet.union diff vis), path'
-                        else
-                            let f, v, p = iter flow (AdjSet.union diff vis) path
-                            in if !break then
-                                match prev with
-                                | Some (_pelt, pcap) ->
-                                    (fmin (`Val pcap) (fmin f flow)), v, (prev, cur) :: p
-                                | None ->
-                                    (fmin f flow), v, (prev, cur) :: p
-                            else
-                                `Val Measure.zero, v, p
+                                let r = Measure.sub (capf v) (get cap (u, v)) in
+                                if pos r then (Queue.add v que; NodeMap.add v (u, r) par) else par
+                        ) nbrs par in
+                        if NodeMap.mem sink par then Some par else search par
                 in
-
-                let maxiter = ref 0 in
-
-                (* setup a loop *)
-                let rec loop maxf =
-                    if !maxiter = maxit then
-                        raise Not_found
-                    else
-                        (* reset flow control *)
-                        let _ = break := false in
-                        let _ = incr maxiter in
-                        let _ = Queue.clear que in
-                        let _ = Queue.push (None, source) que in
-                        let (x, _, z) = (iter `Inf (AdjSet.singleton source) []) in
-                        if fcmp x (`Val Measure.zero) = 0 then
-                            maxf
+                match search NodeMap.empty with
+                | None -> None
+                | Some par ->
+                    let rec back v es b =
+                        if equal v source then (es, b)
                         else
-                            let (_, _z') = List.fold_left (fun (sink', p) (f, t) ->
-                                match f with
-                                | Some (f',_) ->
-                                    if equal sink' t then
-                                        let fwd  = Flowtbl.find cap (f', t)  in
-                                        let bwd  = Flowtbl.find cap (t, f')  in
-                                        let _    = fwd.flow <- wapply (Measure.add fwd.flow) x in
-                                        let _    = bwd.flow <- wapply (Measure.sub bwd.flow) x in
-                                        (f', sink' :: p)
-                                    else
-                                        (sink', p)
-                                | _ ->
-                                    (sink', sink' :: p)
-                            ) (sink, []) (List.rev z) in
-                            let maxf' = wbind (Measure.add) maxf x in
-                            (loop[@tailcall]) maxf'
-                in loop (`Val Measure.zero)
+                            let (u, r) = NodeMap.find v par in
+                            back u ((u, v) :: es) (Some (match b with None -> r | Some b -> smaller r b))
+                    in
+                    match back sink [] None with
+                    | (es, Some b) -> Some (es, b)
+                    | (_, None)    -> None
             ;;
+
+            (* augment along the paths [path] finds until there are none, at
+               most [maxit] times *)
+            let run path ?(maxit=Int.max_int) cap source sink graph =
+                let graph' = residual graph in
+                initcap cap source sink graph';
+                if equal source sink then `Val zero
+                else
+                    let rec loop k = match path cap graph' source sink with
+                        | None -> ()
+                        | Some (es, x) ->
+                            if k >= maxit then raise Not_found;
+                            augment cap es x;
+                            (loop[@tailcall]) (k + 1)
+                    in
+                    loop 0;
+                    `Val (value cap source graph')
+            ;;
+
+            (** Ford-Fulkerson: augmenting paths found depth-first. With
+                capacities that are not whole numbers, it may not end: [maxit]
+                bounds it. *)
+            let fordfulkerson ?maxit cap source sink graph = run dfs_path ?maxit cap source sink graph
+
+            (** Edmonds-Karp: the shortest augmenting path each time, found
+                breadth-first. It augments at most [V E] times, whatever the
+                capacities. *)
+            let edmondskarp ?maxit cap source sink graph = run bfs_path ?maxit cap source sink graph
 
         end
 

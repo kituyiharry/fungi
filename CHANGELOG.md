@@ -451,6 +451,59 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Graph.Matching` too, which found the bugs below (see Fixed).
   `examples/matching/mentors.ml` matches students with mentors, both ways,
   and the `matching/` benchmarks compare the verified code with the legacy.
+- **`Flow`: maximum flows and minimum cuts, verified**
+  (`src/theory/algo/flow/`, `src/applic/algorithms/flow/`). `Network.v`
+  defines a flow of a network (within the capacities, kept at every vertex
+  but the source and the sink), its value, the residual capacity, cuts and
+  their capacity, and proves weak duality (`weak_duality`: no flow is worth
+  more than a cut) and the certificate of a maximum (`cut_certificate`,
+  `certificate_max`, `certificate_min_cut`): a cut from which no residual
+  capacity leaves has the flow's value as capacity, so the flow is a
+  maximum and the cut a minimum. `Augmenting.v` finds augmenting paths with
+  any traversal of the residual graph, given as its `visits` function, and
+  sends the bottleneck along each; the flows each way of a pair are kept
+  apart, and a push first sends back what goes the other way. `max_flow`
+  checks a starting flow, augments at most `fuel` times, and gives a maximum
+  flow with a minimum cut, the flow so far, or a rejection
+  (`max_flow_spec`). A traversal may stop once it reaches the sink, and
+  must visit all that the source reaches otherwise (`visits_ok`).
+  `VisitsLaws` proves that `Reach`, `Traversal.Search` stopped at the sink,
+  does what it needs, for every frontier (a stack gives Ford-Fulkerson);
+  `Layers.v` is a breadth-first search one layer at a time, which stops at
+  the sink too, does what it needs
+  (`visits_ok_layers`) and gives shortest paths: each parent is one edge
+  closer to the source than its child (`levels_ok_layers`), which gives
+  Edmonds-Karp. `EdmondsKarp.v` proves that Edmonds-Karp needs at most
+  `V * (2E + 1)` rounds (`max_flow_total`): augmenting along a shortest
+  path never brings the sink closer (`dist_grows`), and while its distance
+  stays the same, the arcs on shortest paths only go away (`short_kept`),
+  the saturated one at least. `Flow.v` runs them over a weighted view, the
+  weights as capacities (`edmonds_karp_spec`, `ford_fulkerson_spec`,
+  `is_flow_spec`, `value_spec`, and `edmonds_karp_total`: with that many
+  rounds, Edmonds-Karp never stops short); `fuel` keeps Ford-Fulkerson
+  total. `HallFlow.v` relates flows to matchings: in the unit network of a
+  graph (a source, the left and right copies of the vertices, a sink, every
+  capacity one), no flow is worth more than the number of vertices to match
+  (`flow_upper`), a matching that saturates them gives a flow worth that
+  many (`matching_flow`), and such a flow gives Hall's condition
+  (`flow_hall`); with Hall's theorem, Hall's condition holds exactly when a
+  maximum flow is worth that many (`hall_flow`, `hall_max_flow`). From
+  OCaml, `Flow.Make (G) (W)` gives `edmonds_karp` and `ford_fulkerson`, with
+  `?initial`, a flow to start from, and `?max_rounds` (by default
+  `V * (2E + 1)` for Edmonds-Karp, proved to be enough), and a result with the flow, its value and a minimum
+  cut, or why there is none; and `empty`, `of_list`, `to_list`,
+  `flow_on`, `is_flow` and `value`. Extracted to `maxflow.ml`. `ListImpl.v`
+  instantiates them (`ZFlow`, `ZUndirectedFlow`, `NatHallFlow`), and
+  `Examples.v` runs them on a small network and proves that no flow of it is
+  worth more. `test/graph/flow_tests.ml` checks, on random networks, the
+  value against the least cut by brute force, the flow, the cut and its
+  capacity, starting again from a partial flow, the errors, an undirected
+  graph, the agreement with the legacy `Graph.Flow`, which found the bugs
+  below (see Fixed), and, on random bipartite graphs, that a maximum flow of
+  the unit network pairs every vertex exactly when `Matching.Bipartite.hall`
+  says so. `examples/flow/pipes.ml` sends water through pipes, and pairs
+  students with mentors as a flow, and the `flow/` benchmarks compare the
+  verified code with the legacy.
 - **Clusters in `Serde`.** A document's statements can be subgraphs:
   `Group (name, attrs, stmts)`. `to_doc`, `to_dot` and `write` take
   `~clusters:(vertex -> int option)`, with `~cluster_name` (`cluster_%d` by
@@ -681,6 +734,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Extract.v` maps to `(<)`, and `Init.Nat.add` is now mapped to `(+)`.
   `View.Vmap (G)` gives maps from the vertices of `G`, next to
   `View.Vertices (G)`.
+  Modules are shared the same way: `extract_docs -alias OWNER` makes each
+  module at the top of a generated file whose extracted text is the same as
+  OWNER's `module X = OWNER.X`, and each such variant type
+  `type 'a t = 'a OWNER.t = ...`. `Maxflow.Lifo`, `Maxflow.Search` and
+  `Maxflow.step` are now those of `Traversal`, and `Allpairs.Dijkstra` and
+  `Allpairs.BellmanFord` those of `Singlesource`, which removes about 800
+  more lines; the code that runs is the same extraction of the same Rocq
+  module. (`Layers.visit` and `expand` are named `discover` and `explore`,
+  so that extraction no longer renames the locals of `Maxflow.Search`.)
 
 - **The traversal context no longer exposes adjacency records.** `ctx.vtx`
   was removed and `ctx.prev` is now the previous vertex (`elt option`)
@@ -694,6 +756,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`Graph.Flow` (legacy): Edmonds-Karp and Ford-Fulkerson.** Edmonds-Karp
+  took as bottleneck the least residual capacity of every vertex its search
+  dequeued, not of the path: on `s -> a` (1), `s -> b` (1000), `b -> t`
+  (1000), it took 1001 rounds instead of one, depending on how the vertices
+  were numbered; it now walks back from the sink along the parents.
+  Ford-Fulkerson never counted its rounds, so `maxit` did nothing, and
+  looped forever when the source was the sink; both now count, and give a
+  value of zero for that. A starting flow given one way only could not be
+  sent back, as the other way was missing: `initcap` now fills it in, as
+  the negation, and checks the flow (opposite each way, within the
+  capacities, kept), raising `Invalid_argument` if it is not one. Both
+  returned how much the flow grew, not its value: they now return the value
+  of the whole flow. An edge with no weight raised `Not_found`; it has no
+  capacity. Past `maxit`, `Not_found` is still raised, and the table holds
+  the flow so far, as the doc comments now say. Found by
+  `test/graph/flow_tests.ml`, which checks them against brute force and the
+  verified code.
 - **`Graph.Matching.Compute.galeshapely` (legacy) takes any preferences.**
   It needed every proposer and acceptor to rate all of the other side, and
   as many of each: otherwise it raised `Not_found`, for a missing weight, or

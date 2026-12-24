@@ -8,7 +8,7 @@
 ; spanning trees (span_tests), sorting them topologically (toposort_tests),
 ; their maximal cliques (clique_tests), their Eulerian trails (euler_tests), their strongly connected components
 ; (scc_tests), their matchings, with Hall's theorem, and stable ones (matching_tests),
-; and their shortest paths from a vertex (shortest_tests)
+; their maximum flows (flow_tests), and their shortest paths from a vertex (shortest_tests)
 
 (test
  (name graph_tests)
@@ -113,3 +113,8 @@
  (name matching_tests)
  (libraries fungi fixtures alcotest qcheck-core qcheck-alcotest)
  (modules matching_tests))
+
+(test
+ (name flow_tests)
+ (libraries fungi alcotest qcheck-core qcheck-alcotest)
+ (modules flow_tests))

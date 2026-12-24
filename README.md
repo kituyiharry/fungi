@@ -350,6 +350,32 @@ and acceptor to rate all of the other side, and as many of each; it is
 fixed, and the tests check it, and the legacy `Graph.Matching.hall`, against
 these.
 
+`Flow` finds a maximum flow from a source to a sink, the weights of the edges
+being their capacities, and a minimum cut: the vertices on the side of the
+source, from which the edges out are full. Edmonds-Karp and Ford-Fulkerson
+are both extracted from Rocq, one augmenting path at a time, found by a
+breadth-first or a depth-first search of the residual graph, with a proof that
+the flow is one, and worth as much as the cut, so that neither can be
+improved; and that Edmonds-Karp, taking shortest paths, needs at most
+`V * (2E + 1)` of them. Both can start from a flow, such as the one in a network now:
+
+```ocaml
+    module Net_flow = Flow.Make(Net)(Int);;
+
+    let n = Net.(empty |> add_vertex "S" |> add_vertex "T"
+                 |> add_weight 3 "S" "T" |> add_vertex "M"
+                 |> add_weight 2 "S" "M" |> add_weight 1 "M" "T");;
+    match Net_flow.edmonds_karp n ~source:"S" ~sink:"T" with
+    | Ok r -> (r.Net_flow.value, r.Net_flow.cut)     (* (4, ["S"; "M"]) *)
+    | Error _ -> (0, []);;
+```
+
+`src/theory/algo/flow/HallFlow.v` proves that a matching problem is a flow
+problem: Hall's condition holds exactly when a maximum flow of the unit
+network is worth one per vertex to match. The legacy `Graph.Flow` used to take
+too many rounds, ignore `maxit`, lose a given flow and return the increase
+instead of the value; it is fixed, and the tests check it against these.
+
 `Traverse` visits what can be reached from some vertices, breadth-first
 (`Traverse.Bfs`) or depth-first (`Traverse.Dfs`). Both are one traversal,
 extracted from Rocq, over a frontier that holds what is still to visit: a queue
@@ -490,7 +516,8 @@ weighted edges. Graphs other than `Ordgraph` get their weights with
 algorithms above on it. `examples/matrix/distances.ml` finds the fastest way
 between every two cities on a `Matrix`, `examples/scc/modules.ml` the
 groups of modules of a program that call each other, drawn as clusters, and
-`examples/matching/mentors.ml` students matched with mentors, both ways.
+`examples/matching/mentors.ml` students matched with mentors, both ways, and
+`examples/flow/pipes.ml` water through pipes, and mentors again, as a flow.
 
 ### Benchmarks, profiles and coverage
 

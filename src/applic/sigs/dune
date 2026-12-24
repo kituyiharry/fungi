@@ -32,7 +32,8 @@
    ../../extract/spanning.mli
    ../../extract/singlesource.mli
    ../../extract/allpairs.mli
-   ../../extract/marriage.mli))
+   ../../extract/marriage.mli
+   ../../extract/maxflow.mli))
  (action
   (with-stdout-to sigs.raw
    (run ../../../scripts/extract_docs.exe -collect %{mli}))))
@@ -47,7 +48,9 @@
    ../../theory/model/UGraph.v
    ../../theory/model/Matrix.v
    ../../theory/model/View.v
-   ../../theory/model/Sigs.v))
+   ../../theory/model/Sigs.v
+   ../../theory/algo/traverse/Frontier.v
+   ../../theory/algo/path/Johnson.v))
  (action
   (with-stdout-to sigs.ml
    (progn

@@ -200,6 +200,23 @@ module type ViewSig =
   val succs_of : 'a1 graph -> elt -> elt list
  end
 
+module type FrontierSig =
+ sig
+  (** A frontier of items of type [A]. *)
+  type 'x t
+
+  (** [empty ()]: a new frontier, with no items. It takes [()] so that a mutable
+      frontier is made anew each time. *)
+  val empty : unit -> 'a1 t
+
+  (** [push x f]: [f], with [x] in it too. *)
+  val push : 'a1 -> 'a1 t -> 'a1 t
+
+  (** [pop f]: an item of [f], and [f] without it; [None] if [f] has no items,
+      and then [f] is left as it is. *)
+  val pop : 'a1 t -> ('a1 * 'a1 t) option
+ end
+
 (** A view with the weights of the edges. From OCaml, use [View.Weighted]. *)
 module type WeightedViewSig =
  sig
@@ -242,4 +259,17 @@ module type WeightSig =
 
   (** [leb x y]: whether [x] is less than or equal to [y]. *)
   val leb : t -> t -> bool
+ end
+
+module type PathGroupSig =
+ sig
+  type t
+
+  val zero : t
+
+  val add : t -> t -> t
+
+  val leb : t -> t -> bool
+
+  val sub : t -> t -> t
  end

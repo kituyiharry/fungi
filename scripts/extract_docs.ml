@@ -48,7 +48,21 @@
 
      extract_docs -no-opening FILE SOURCE.v ...
 
-   is the first mode, without the file's opening comment. *)
+   is the first mode, without the file's opening comment.
+
+   Modules are copied too: Traversal.Search is in traversal.ml and in
+   maxflow.ml, each extracted file having its own copy of every module it
+   uses. With
+
+     extract_docs -alias OWNER OWNER.ml[i] FILE.ml[i] SOURCE.v ...
+
+   (as many [-alias] as wanted), each module at the top of FILE whose text,
+   as extracted, is the same as the one of that name at the top of OWNER is
+   made [module X = OWNER.X], and each variant type the same as OWNER's is
+   made [type 'a t = 'a OWNER.t = ...], so that the two modules, and the
+   constructors, are one. The texts are compared before any comment is
+   added. The code that runs is the same: it is OWNER's copy of the same
+   extraction of the same Rocq module. *)
 
 let is_space c = c = ' ' || c = '\t' || c = '\n' || c = '\r'
 
@@ -543,16 +557,77 @@ let share shared lines =
            | None -> block))
     (cut lines)
 
+(* ---- Shared modules ---- *)
+
+(* What a line at the top of an extracted file opens: [`Module x] for the
+   module [x] (not a signature), [`Type (params, x)] for a type [x] with a
+   definition to come ([type params x =]), [`Other] for another item; [None]
+   for a line inside an item, or a blank one. *)
+let opener line =
+  let starts prefix = String.starts_with ~prefix line in
+  if starts "module type " then Some `Other
+  else if starts "module " then Option.map (fun (x, _) -> `Module x) (ident_at line 7)
+  else if starts "type " && String.ends_with ~suffix:" =" line then
+    let head = String.trim (String.sub line 5 (String.length line - 7)) in
+    match String.rindex_opt head ' ' with
+    | Some i -> Some (`Type (String.sub head 0 i, String.sub head (i + 1) (String.length head - i - 1)))
+    | None -> Some (`Type ("", head))
+  else if List.exists starts [ "let "; "type "; "val "; "exception "; "external "; "open "; "include " ]
+  then Some `Other
+  else None
+
+(* The file, cut into its top items, each with what opens it and its lines;
+   what comes before the first one opens nothing. *)
+let items lines =
+  let rec go acc cur key = function
+    | [] -> List.rev ((key, List.rev cur) :: acc)
+    | line :: rest ->
+        (match opener line with
+         | Some k -> go ((key, List.rev cur) :: acc) [ line ] (Some k) rest
+         | None -> go acc (line :: cur) key rest)
+  in
+  go [] [] None lines
+
+let rec drop_trailing_blanks l =
+  match List.rev l with b :: r when is_blank b -> drop_trailing_blanks (List.rev r) | _ -> l
+
+(* [lines], with each module and variant type that [theirs], the lines of
+   [owner], has the same, made [owner]'s. *)
+let alias_items owner theirs lines =
+  let theirs = items theirs in
+  let same k block =
+    List.exists (fun (k', b) -> k' = Some k && drop_trailing_blanks b = drop_trailing_blanks block) theirs
+  in
+  let trailing block =
+    let rec go = function b :: r when is_blank b -> b :: go r | _ -> [] in
+    List.rev (go (List.rev block))
+  in
+  let variant block =
+    List.for_all (fun l -> is_blank l || String.starts_with ~prefix:"|" l) (List.tl block)
+  in
+  List.concat_map
+    (fun (key, block) ->
+      match key with
+      | Some (`Module x as k) when same k block ->
+          ("module " ^ x ^ " = " ^ owner ^ "." ^ x) :: trailing block
+      | Some (`Type (params, x) as k) when same k block && variant block ->
+          let manifest = (if params = "" then "" else params ^ " ") ^ owner ^ "." ^ x in
+          (List.hd block ^ " " ^ manifest ^ " =") :: List.tl block
+      | _ -> block)
+    (items lines)
+
 let () =
   let args = List.tl (Array.to_list Sys.argv) in
-  let shared, opening_wanted, args =
-    let rec flags shared opening = function
+  let shared, owners, opening_wanted, args =
+    let rec flags shared owners opening = function
       | "-shared" :: f :: rest ->
-          flags (signatures (String.split_on_char '\n' (read_file f))) opening rest
-      | "-no-opening" :: rest -> flags shared false rest
-      | rest -> (shared, opening, rest)
+          flags (signatures (String.split_on_char '\n' (read_file f))) owners opening rest
+      | "-alias" :: owner :: f :: rest ->
+          flags shared (owners @ [ (owner, String.split_on_char '\n' (read_file f)) ]) opening rest
+      | "-no-opening" :: rest -> flags shared owners false rest
+      | rest -> (shared, owners, opening, rest)
     in
-    flags [] true args
+    flags [] [] true args
   in
   match args with
   | "-collect" :: (_ :: _ as files) -> collect files
@@ -587,7 +662,9 @@ let () =
       in
       if opening_wanted then
         Option.iter (fun d -> print_string ("\n" ^ comment "" d ^ "\n")) (opening model);
-      let lines = share shared (String.split_on_char '\n' (read_file file)) in
+      let lines = String.split_on_char '\n' (read_file file) in
+      let lines = List.fold_left (fun ls (owner, theirs) -> alias_items owner theirs ls) lines owners in
+      let lines = share shared lines in
       (* a shared signature is documented in Sigs *)
       let find key =
         match key with
@@ -599,6 +676,6 @@ let () =
       print_string (String.concat "\n" lines)
   | _ ->
       prerr_endline
-        "usage: extract_docs [-shared SIGS] [-no-opening] FILE.ml[i] SOURCE.v ...\n\
+        "usage: extract_docs [-shared SIGS] [-alias OWNER OWNER.ml[i]]... [-no-opening] FILE.ml[i] SOURCE.v ...\n\
         \       extract_docs -collect FILE.mli ...";
       exit 2

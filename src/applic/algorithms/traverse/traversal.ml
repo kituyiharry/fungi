@@ -51,22 +51,7 @@ module type SetSig = Sigs.SetSig
 
 module type ViewSig = Sigs.ViewSig
 
-module type FrontierSig =
- sig
-  (** A frontier of items of type [A]. *)
-  type 'x t
-
-  (** [empty ()]: a new frontier, with no items. It takes [()] so that a mutable
-      frontier is made anew each time. *)
-  val empty : unit -> 'a1 t
-
-  (** [push x f]: [f], with [x] in it too. *)
-  val push : 'a1 -> 'a1 t -> 'a1 t
-
-  (** [pop f]: an item of [f], and [f] without it; [None] if [f] has no items,
-      and then [f] is left as it is. *)
-  val pop : 'a1 t -> ('a1 * 'a1 t) option
- end
+module type FrontierSig = Sigs.FrontierSig
 
 (** A list, newest item first. *)
 module Lifo =
