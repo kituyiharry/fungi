@@ -55,6 +55,33 @@ gives the results as OCaml values.
 share. `View` (`src/applic/algorithms/view.ml`) is the view of a graph that the
 wrappers take, and `Weight` the signatures of the weights.
 
+`Ready` (`src/applic/ready.ml`) applies every wrapper at once:
+`Ready.Directed (V) (W)` is `Ordgraph.Make_ord (V)` with each algorithm as a
+module of the same name (`Acyclic`, `Shortest`, `Flow`, ...), applied to it
+and to the weights `W`, and `Ready.Undirected` the same over
+`Ordgraph.Make_undirected`. `Int_graph` and `String_graph` are two of them,
+with `Serde`; `ready_tests` checks each module is there. A new wrapper gets a
+line in `Ready.Algorithms`.
+
+## Reaching, in one set of words
+
+The spec says what can be reached with `GraphPath.walk` and
+`GraphPath.reachable` (`src/theory/spec/GraphPath.v`). Some algorithms prove
+their results with notions of their own, closer to their code; each has a
+lemma that says it is the spec's:
+
+| notion | where | in the spec's words |
+|---|---|---|
+| `Strong.reaches g x y` | `algo/scc/Strong.v` | `reaches_reachable`: `reachable g [x] y` |
+| `rreach r s v` (residual graphs) | `algo/flow/Augmenting.v` | `rreach_reachable`: `reachable (SGraph vs r) [s] v` |
+| `rwalk r a b n` | `algo/flow/Layers.v` | `rwalk_walk`: a `walk` of `n` steps in `SGraph vs r` |
+| `Walks.walk wt s t p c` (with costs) | `algo/path/Walks.v` | `walk_to_reachable`, `reachable_to_walk`; `dijkstra_reachable` (`Single.v`) |
+| `Forest.conn es x y` (edge lists) | `algo/span/Forest.v` | `conn_reachable` (`Edges.v`), undirected; `component_reachable` (`Prim.v`) |
+
+`SGraph vs r` is the graph with the vertices `vs` and the successors `r`.
+Where a weight is involved, the bridge needs `all_weighted g`: every edge has
+a weight. `Summary.v` states the headline results this way where it can.
+
 ## From Rocq to OCaml
 
 1. `src/extract/Extract.v` extracts each module into the build directory of

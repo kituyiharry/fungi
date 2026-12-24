@@ -11,9 +11,24 @@ is proved to do, in one place.
 
 ### Usage
 
-Add `fungi` to the `libraries` of your dune stanza. A graph is a functor over
+Add `fungi` to the `libraries` of your dune stanza. `String_graph` and
+`Int_graph` are graphs with every algorithm already applied:
+
+```ocaml
+    open Fungi;;
+
+    let g = String_graph.(empty |> add_vertex "A" |> add_vertex "B" |> add_vertex "C"
+                          |> add_weight 2. "A" "B" |> add_weight 3. "B" "C" |> add_weight 7. "A" "C");;
+
+    let t = Result.get_ok (String_graph.Shortest.dijkstra g "A");;
+    String_graph.Shortest.path t "C";;          (* Some ["A"; "B"; "C"] *)
+    String_graph.Scc.count (String_graph.Scc.tarjan g);;   (* 3 *)
+```
+
+`Ready.Directed (V) (W)` makes one for any vertices `V` and weights `W`, and
+`Ready.Undirected` an undirected one. Underneath, a graph is a functor over
 an order on its vertices, and each algorithm a functor over a graph (and its
-weights, when it needs them):
+weights, when it needs them), which you can apply yourself:
 
 ```ocaml
     open Fungi;;

@@ -17,7 +17,9 @@
       [wt] its weights ([G.weight_of g]):
       - [dijkstra_path], [bellman_ford_path]: a [path] is a shortest walk;
       - [dijkstra_reach], [bellman_ford_reach]: a vertex has a [path]
-        exactly when a walk from the start reaches it;
+        exactly when a walk from the start reaches it; when every edge has a
+        weight, exactly when it is [reachable] from the start
+        ([dijkstra_reachable], [bellman_ford_reachable]);
       - [dijkstra_distance], [bellman_ford_distance]: [distance] is the
         cost of the [path];
       - [dijkstra_negative], [dijkstra_nonneg]: [dijkstra] fails exactly when
@@ -29,7 +31,7 @@
 
 From Stdlib Require Import List Bool Arith Lia.
 Import ListNotations.
-From Fungi.spec  Require Import Graph.
+From Fungi.spec  Require Import Graph GraphPath GraphWeight.
 From Fungi.spec  Require FibHeap.
 From Fungi.model Require Import Sigs View.
 From Fungi.algo.path Require Export Dijkstra BellmanFord.
@@ -109,7 +111,8 @@ Module SingleSourceLaws (W : LawfulPathWeightSig) (V : EqSig) (S : SetSig with D
   Include SingleSource W V S M Q H G.
   Module DL := DijkstraLaws W V S M Q H.
   Module BL := BellmanFordLaws W V M.
-  Import DL.WK.
+  Module I := WeightedViewInstances G.
+  Import I DL.WK.
 
   Section Laws.
     Variable g : G.graph W.t.
@@ -135,6 +138,20 @@ Module SingleSourceLaws (W : LawfulPathWeightSig) (V : EqSig) (S : SetSig with D
     Proof.
       intro Hw. destruct (G.weight_edge g u v w Hg Hw) as [Hu Hv]. split; [exact Hu |].
       exact (@succs_closed _ _ _ _ (@G.laws W.t) g u v Hg Hu Hv).
+    Qed.
+
+    (** Only an edge has a weight. *)
+    Lemma wt_edge u v w : wt u v = Some w -> edge g u v.
+    Proof. exact (G.weight_edge g u v w Hg). Qed.
+
+    (** In the spec's words: when every edge has a weight, a walk from [s]
+        reaches [t] exactly when [t] is [reachable] from [s]. *)
+    Lemma walk_iff_reachable s t : all_weighted g ->
+      (exists q c, walk wt s t q c) <-> reachable g [s] t.
+    Proof.
+      intro Ha. split.
+      - intros (q & c & Hw). exact (walk_to_reachable wt g s t q c wt_edge Hw).
+      - exact (reachable_to_walk wt g s t Ha).
     Qed.
 
     (** Two shortest walks cost the same. *)
@@ -170,6 +187,12 @@ Module SingleSourceLaws (W : LawfulPathWeightSig) (V : EqSig) (S : SetSig with D
       - intros (q & c & Hp). exists q, c. exact (proj1 (DL.ok_path wt s d Hgood Hfeas t q c Hp)).
       - exact (DL.ok_path_some wt s d Hgood Hfeas t).
     Qed.
+
+    (** The same, in the spec's words, when every edge has a weight: a vertex
+        has a [path] exactly when it is [reachable] from the start. *)
+    Corollary dijkstra_reachable s r t : all_weighted g -> dijkstra g s = inl r ->
+      (exists q c, path r t = Some (q, c)) <-> reachable g [s] t.
+    Proof. intros Ha Hr. rewrite (dijkstra_reach s r t Hr). exact (walk_iff_reachable s t Ha). Qed.
 
     (** [distance] is the cost of the [path]. *)
     Theorem dijkstra_distance s r t : dijkstra g s = inl r -> distance r t = option_map snd (path r t).
@@ -223,6 +246,10 @@ Module SingleSourceLaws (W : LawfulPathWeightSig) (V : EqSig) (S : SetSig with D
       - intros (q & c & Hp). exists q, c. exact (proj1 (BL.ok_path wt s d Hgood Hfeas t q c Hp)).
       - exact (BL.ok_path_some wt s d Hgood Hfeas t).
     Qed.
+
+    Corollary bellman_ford_reachable s r t : all_weighted g -> bellman_ford g s = inl r ->
+      (exists q c, path r t = Some (q, c)) <-> reachable g [s] t.
+    Proof. intros Ha Hr. rewrite (bellman_ford_reach s r t Hr). exact (walk_iff_reachable s t Ha). Qed.
 
     (** [distance] is the cost of the [path]. *)
     Theorem bellman_ford_distance s r t : bellman_ford g s = inl r -> distance r t = option_map snd (path r t).

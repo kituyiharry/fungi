@@ -4,7 +4,8 @@
     other, along edges, in zero steps or more: [strong g x y], with
     [clos_refl_trans] of [edge], as GraphPath.v has it ([reachable_rt]). It
     is an equivalence on the vertices, and its classes are the strongly
-    connected components.
+    connected components. In the spec's words, [x] reaches [y] when [y] is
+    [reachable] from [x] ([reaches_reachable], [strong_reachable]).
 
     [components g cs]: [cs] lists the components of [g], each as the list of
     its vertices, and in an order that every edge follows:
@@ -29,7 +30,7 @@
 
 From Stdlib Require Import List Relation_Operators Operators_Properties Permutation Lia.
 Import ListNotations.
-From Fungi.spec Require Import Graph GraphEquiv.
+From Fungi.spec Require Import Graph GraphEquiv GraphPath.
 
 (** ** Definitions *)
 
@@ -77,6 +78,15 @@ Section Reach.
 
   Lemma reaches_trans g x y z : reaches g x y -> reaches g y z -> reaches g x z.
   Proof. apply rt_trans. Qed.
+
+  (** [reaches] is the spec's [reachable], from one start (GraphPath.v). *)
+  Lemma reaches_reachable g x y : reaches g x y <-> reachable g [x] y.
+  Proof. symmetry. apply reachable_one. Qed.
+
+  (** So two vertices are strongly connected when each is reachable from
+      the other. *)
+  Lemma strong_reachable g x y : strong g x y <-> reachable g [x] y /\ reachable g [y] x.
+  Proof. unfold strong. rewrite !reaches_reachable. reflexivity. Qed.
 
   Lemma strong_refl g x : strong g x x.
   Proof. split; apply reaches_refl. Qed.

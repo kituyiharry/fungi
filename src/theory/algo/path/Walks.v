@@ -8,7 +8,10 @@
     - [cost p]: the weight of a walk [p], a list of vertices, each joined to
       the next by an edge: the sum of the weights of its edges. A walk with
       one vertex costs [zero]; a list that is not a walk has no cost.
-    - [walk s t p c]: [p] is a walk from [s] to [t] that costs [c];
+    - [walk s t p c]: [p] is a walk from [s] to [t] that costs [c]; over a
+      graph whose edges are those with a weight, there is one exactly when
+      [t] is [reachable] from [s] (spec/GraphPath.v: [walk_to_reachable],
+      [reachable_to_walk]);
       [shortest s t p c]: and no walk from [s] to [t] costs less.
     - [neg_cycle s]: from [s], a walk reaches a closed walk that costs less
       than [zero], so no walk is shortest: each turn round it costs less.
@@ -40,6 +43,7 @@
 
 From Stdlib Require Import List ListDec Bool Arith Lia Wellfounded.
 Import ListNotations.
+From Fungi.spec Require Import Graph GraphPath.
 From Fungi.model Require Import Sigs.
 
 (* no induction principles: they would be extracted *)
@@ -398,6 +402,37 @@ Module Walks (W : LawfulPathWeightSig).
       destruct l as [| b' l]; [destruct Hx |].
       apply (IH (W.add acc0 w) b c Hc); [cbn; lia | right; exact Hx].
     Qed.
+
+    (** **** In the spec's words *)
+
+    (** Over a graph [g] whose edges are those that have a weight, a walk from
+        [s] reaches [t] exactly when [t] is [reachable] from [s]
+        (spec/GraphPath.v). Only an edge has a weight, so a walk is always
+        one of [g] ([walk_to_reachable]); every edge has one, for the
+        converse ([reachable_to_walk]). *)
+    Section Spec.
+      Context {G : Type} `{GraphOps V G} (g : G).
+
+      Lemma walk_to_reachable s t p c : (forall u v w, wt u v = Some w -> edge g u v) ->
+        walk s t p c -> reachable g [s] t.
+      Proof.
+        intros He (Hh & Hl & Hc). destruct p as [| x l]; [discriminate |]. injection Hh as Ex. subst x.
+        cbn in Hc. subst t.
+        assert (K : forall q x acc, reachable g [s] x -> cost_from x acc q <> None -> reachable g [s] (last q x)).
+        { induction q as [| y q IH]; intros x acc Hx Hn; [exact Hx |].
+          cbn in Hn. destruct (wt x y) as [w |] eqn:Hw; [| exfalso; exact (Hn eq_refl)].
+          rewrite last_cons_d. exact (IH y _ (reach_edge _ _ _ _ Hx (He _ _ _ Hw)) Hn). }
+        rewrite last_cons_d. apply (K l s W.zero); [apply reach_start; left; reflexivity | rewrite Hc; discriminate].
+      Qed.
+
+      Lemma reachable_to_walk s t : (forall u v, edge g u v -> exists w, wt u v = Some w) ->
+        reachable g [s] t -> exists p c, walk s t p c.
+      Proof.
+        intros Hw Hr. induction Hr as [x [E | []] | u x _ (p & c & IH) He].
+        - subst x. exists [s], W.zero. apply walk_one.
+        - destruct (Hw u x He) as [w E]. exists (p ++ [x]), (W.add c w). exact (walk_snoc _ _ _ _ _ _ IH E).
+      Qed.
+    End Spec.
 
     (** **** Potentials *)
 

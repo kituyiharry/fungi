@@ -8,11 +8,13 @@
     - [Edges]: the edges of a view, and the [cost] of a list of them, the
       sum of their weights;
     - [ViewEdges]: what the laws of a view say of those edges: their ends are
-      vertices, and in an undirected graph, each one is there both ways. *)
+      vertices, and in an undirected graph, each one is there both ways; and
+      when each edge has a weight, [conn] over them is the spec's
+      [reachable] ([conn_reachable]). *)
 
 From Stdlib Require Import List Bool Relation_Operators.
 Import ListNotations.
-From Fungi.spec  Require Import Graph GraphUndirected.
+From Fungi.spec  Require Import Graph GraphUndirected GraphPath GraphWeight.
 From Fungi.spec  Require FibHeap.
 From Fungi.model Require Import Sigs View.
 From Fungi.algo.span Require Export Forest.
@@ -103,6 +105,9 @@ End Edges.
 (** ** What the laws of a view say of its edges *)
 
 Module ViewEdges (G : LawfulWeightedViewSig).
+  Module I := WeightedViewInstances G.
+  Import I.
+
   Section Laws.
     Context {W : Type}.
 
@@ -156,6 +161,26 @@ Module ViewEdges (G : LawfulWeightedViewSig).
           apply rst_step. exists w. apply in_wedges_from. destruct Hab. auto.
         + apply conn_refl.
         + apply conn_sym, IH.
+        + exact (conn_trans _ _ _ _ IH1 IH2).
+    Qed.
+
+    (** In the spec's words: in an undirected graph whose every edge has a
+        weight, two vertices are joined by its edges ([conn], Forest.v)
+        exactly when one is [reachable] from the other (spec/GraphPath.v). *)
+    Lemma conn_reachable (g : G.graph W) x y : G.kind = TwoWay -> G.inv g -> all_weighted g ->
+      conn (wedges g) x y <-> reachable g [x] y.
+    Proof.
+      intros Hk Hg Ha. split.
+      - induction 1 as [a b [w Hin] | a | a b _ IH | a b c _ IH1 _ IH2].
+        + apply in_wedges_from in Hin as (Ha' & Hb & _).
+          apply reach_edge with a; [apply reach_start; left; reflexivity |]. split; assumption.
+        + apply reach_start. left. reflexivity.
+        + exact (reachable_sym g a b (G.two_way g Hk Hg) IH).
+        + exact (reachable_trans g a b c IH1 IH2).
+      - rewrite reachable_one. induction 1 as [a b He | a | a b c _ IH1 _ IH2].
+        + destruct (Ha a b He) as [w Hw]. apply rst_step. exists w.
+          apply in_wedges_from. destruct He as [Hu Hv]. auto.
+        + apply conn_refl.
         + exact (conn_trans _ _ _ _ IH1 IH2).
     Qed.
   End Laws.

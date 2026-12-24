@@ -15,7 +15,9 @@
     - [PrimLaws] proves it, for every undirected graph [g] that keeps the
       laws of its view, and every vertex [s] of [g] ([prim_msf]): [prim g s]
       is a minimum spanning forest of the edges of [g] that [s] can reach
-      ([component], Forest.v). It is a tree: it joins [s] to every vertex that
+      ([component], Forest.v): when every edge has a weight, those that
+      leave a vertex [reachable] from [s] ([component_reachable]). It is a
+      tree: it joins [s] to every vertex that
       the edges of [g] join it to, and to no other ([prim_conn]). If [g] is
       connected, it is a minimum spanning tree of [g]
       ([prim_msf_connected]). [prim_missing]: from a vertex that [g] does
@@ -38,7 +40,7 @@
 
 From Stdlib Require Import List Bool Permutation Arith Lia.
 Import ListNotations.
-From Fungi.spec  Require Import Graph.
+From Fungi.spec  Require Import Graph GraphPath GraphWeight.
 From Fungi.spec  Require FibHeap.
 From Fungi.model Require Import Sigs View FibHeap.
 From Fungi.algo.span Require Export Forest Edges.
@@ -131,6 +133,7 @@ Module PrimLaws (W : LawfulWeightSig) (V : EqSig) (S : SetSig with Definition el
 
   Module MF := MinForest W.
   Module VE := ViewEdges G.
+  Import VE.I.
   Module HF := spec.FibHeap.PQueueFacts E H.
 
   #[local] Instance vdec : DecEq V.t := dec_of_eqb V.equal V.equal_spec.
@@ -402,6 +405,12 @@ Module PrimLaws (W : LawfulWeightSig) (V : EqSig) (S : SetSig with Definition el
     (** Its edges are edges of [g], around [s]. *)
     Corollary prim_sub e : In e (prim g s) -> In e E /\ conn E s (src e).
     Proof. intro He. apply in_component, (proj1 (proj1 prim_msf)), He. Qed.
+
+    (** In the spec's words, when every edge has a weight: the edges around
+        [s] are those that leave a vertex [reachable] from [s]. *)
+    Corollary component_reachable e : all_weighted g ->
+      In e C <-> In e E /\ reachable g [s] (src e).
+    Proof. intro Ha. rewrite in_component, (VE.conn_reachable g s (src e) Hk Hg Ha). reflexivity. Qed.
 
     (** It has no cycle. *)
     Corollary prim_forest : forest (prim g s).

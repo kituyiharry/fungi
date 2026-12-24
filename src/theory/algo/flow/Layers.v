@@ -10,7 +10,8 @@
     is a shortest one. Edmonds-Karp needs exactly that (EdmondsKarp.v); the
     layers are also those of Dinitz's algorithm.
 
-    - [rwalk r a b n]: a walk of [n] edges from [a] to [b] along [r];
+    - [rwalk r a b n]: a walk of [n] edges from [a] to [b] along [r], the
+      spec's [walk] in the graph [SGraph vs r] ([rwalk_walk]);
       [at_dist r s v k]: [k] is the fewest edges of a walk from [s] to [v].
     - [levels_ok visits]: from [s], each parent is one edge closer to [s]
       than its child.
@@ -24,6 +25,7 @@
 
 From Stdlib Require Import List Bool Arith Lia.
 Import ListNotations.
+From Fungi.spec Require Import Graph GraphPath.
 From Fungi.model Require Import Sigs.
 From Fungi.algo.flow Require Import Augmenting.
 
@@ -52,6 +54,31 @@ Section Walks.
   Lemma rwalk_snoc a b c n : rwalk a b n -> In c (r b) -> rwalk a c (S n).
   Proof.
     intros H Hc. rewrite <- Nat.add_1_r. apply (rwalk_app _ _ _ _ _ H). apply (rw_cons _ _ _ _ Hc), rw_nil.
+  Qed.
+
+  Lemma last_cons_any (l : list V) a b : last (b :: l) a = last l b.
+  Proof.
+    revert a b. induction l as [| x l IH]; intros a b; [reflexivity |].
+    change (last (x :: l) a = last (x :: l) b). rewrite !(IH _ x). reflexivity.
+  Qed.
+
+  (** In the spec's words: in the graph [SGraph vs r] (spec/GraphPath.v), a
+      walk of [n] edges from a vertex [a] is a [walk] of [n] steps from [a];
+      [rwalk a b n] says it ends at [b]. *)
+  Lemma rwalk_walk vs a b n : rgraph_ok vs r -> In a vs ->
+    rwalk a b n <-> exists l, length l = n /\ walk (SGraph vs r) a l /\ last l a = b.
+  Proof.
+    intros Hr Ha. split.
+    - intro Hw. revert Ha. induction Hw as [x | x y z m Hy _ IH]; intro Hx.
+      + exists []. split; [reflexivity | split; [exact I | reflexivity]].
+      + destruct (IH (proj2 (Hr x Hx) y Hy)) as (l & Hl & Hw & He).
+        exists (y :: l). split; [cbn; rewrite Hl; reflexivity |]. split.
+        * split; [split; [exact Hx | exact Hy] | exact Hw].
+        * rewrite last_cons_any. exact He.
+    - intros (l & Hl & Hw & He). subst n b. clear Ha. revert a Hw.
+      induction l as [| x l IH]; intros a Hw; [apply rw_nil |].
+      destruct Hw as [[_ Hx] Hw]. cbn [length]. rewrite last_cons_any.
+      exact (rw_cons _ _ _ _ Hx (IH x Hw)).
   Qed.
 
   Lemma rwalk_zero a b : rwalk a b 0 -> a = b.

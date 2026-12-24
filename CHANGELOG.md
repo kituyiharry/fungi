@@ -9,6 +9,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`Ready`, `Int_graph` and `String_graph`: graphs with every algorithm
+  applied.** `Ready.Directed (V) (W)` is `Ordgraph.Make_ord (V)`, its
+  operations at the top, with each algorithm as a module named after the
+  library's, applied to it and to the weights `W`: `Acyclic`, `Toposort`,
+  `Clique`, `Euler`, `Scc`, `Traverse.Bfs` and `Traverse.Dfs`, `Shortest` and
+  `Shortest.All`, `Span`, `Matching.Bipartite` and `Matching.Stable`, `Flow`,
+  and `Convert` to a `Matrix`. `Ready.Undirected` is the same over
+  `Ordgraph.Make_undirected`, without `Toposort`. `Int_graph` (`int`
+  vertices and weights) and `String_graph` (`string` vertices, `float`
+  weights) are two of them, with `Serde`.
+- **One set of words for reaching, in the theory.** Each notion that an
+  algorithm proves its results with now has a lemma relating it to the
+  spec's `walk` and `reachable` (`GraphPath.v`): `reaches_reachable` and
+  `strong_reachable` (Strong.v), `rreach_reachable` (Augmenting.v),
+  `rwalk_walk` (Layers.v), `walk_to_reachable` and `reachable_to_walk`
+  (Walks.v), `conn_reachable` (Edges.v). `GraphPath.v` adds `reachable_one`,
+  `reachable_trans` and `reachable_sym`, and `SGraph vs r`, the graph given
+  by its vertices and a successor function, with its `GraphLaws`; the flow
+  proofs use it for the residual graph instead of a record of their own.
+  `View.WeightedViewInstances` makes a weighted view the spec's `Weighted`.
+  New corollaries in those words: `dijkstra_reachable` and
+  `bellman_ford_reachable` (Single.v), `component_reachable` (Prim.v), and
+  `Summary.v` states them, with `components_reach_each_other`.
+
 - **`src/theory/Summary.v`: what each algorithm is proved to do, in one
   place.** The headline theorems of the cycles, topological sorting,
   cliques, Eulerian trails, strongly connected components, traversals,

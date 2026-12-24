@@ -22,7 +22,9 @@
       [wt] its weights ([G.weight_of g]):
       - [dijkstra_path], [bellman_ford_path]: a [path] is a shortest walk;
       - [dijkstra_reach], [bellman_ford_reach]: a vertex has a [path]
-        exactly when a walk from the start reaches it;
+        exactly when a walk from the start reaches it; when every edge has a
+        weight, exactly when it is [reachable] from the start
+        ([dijkstra_reachable], [bellman_ford_reachable]);
       - [dijkstra_distance], [bellman_ford_distance]: [distance] is the
         cost of the [path];
       - [dijkstra_negative], [dijkstra_nonneg]: [dijkstra] fails exactly when

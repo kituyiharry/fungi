@@ -10,7 +10,8 @@
     - [DirectedView] and [UndirectedView] show that every directed and every
       undirected model has such a view.
     - [ViewInstances] makes a lawful view an instance of the spec's classes,
-      for the proofs of the algorithms.
+      for the proofs of the algorithms; [WeightedViewInstances] a weighted
+      one, with its weights.
     - [WeightedViewSig] and [LawfulWeightedViewSig] add the weights of the
       edges, for the algorithms that need them, such as the spanning trees
       (algo/span). [DirectedView] and [UndirectedView] have them too.
@@ -20,7 +21,7 @@
     such as the weights, can extend it with [Include]. *)
 
 From Stdlib Require Import List.
-From Fungi.spec  Require Import Graph GraphUndirected.
+From Fungi.spec  Require Import Graph GraphUndirected GraphWeight.
 From Fungi.model Require Import Directed.
 From Fungi.model Require UGraph.
 
@@ -196,3 +197,11 @@ Module ViewInstances (G : LawfulViewSig).
   #[export] Hint Extern 0 (GraphWf (G.graph ?W)) => exact (@G.inv W) : typeclass_instances.
   #[export] Existing Instance G.laws.
 End ViewInstances.
+
+(** A lawful weighted view as the spec's [Weighted] too (spec/GraphWeight.v),
+    with the instances of [ViewInstances], in the same way:
+    [Module I := WeightedViewInstances G. Import I.] *)
+Module WeightedViewInstances (G : LawfulWeightedViewSig).
+  Include ViewInstances G.
+  #[export] Hint Extern 0 (Weighted _ _ (G.graph ?W)) => exact (@G.weight_of W) : typeclass_instances.
+End WeightedViewInstances.

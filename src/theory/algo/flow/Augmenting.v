@@ -41,7 +41,7 @@
 
 From Stdlib Require Import List Bool Lia Permutation.
 Import ListNotations.
-From Fungi.spec Require Import Graph.
+From Fungi.spec Require Import Graph GraphPath.
 From Fungi.model Require Import Sigs.
 From Fungi.algo.path Require Import Walks Johnson.
 From Fungi.algo.traverse Require Import Traversal.
@@ -100,6 +100,21 @@ Inductive rreach {V : Type} (r : V -> list V) (s : V) : V -> Prop :=
 | rr_start : rreach r s s
 | rr_step u v : rreach r s u -> In v (r u) -> rreach r s v.
 #[local] Unset Elimination Schemes.
+
+(** In the spec's words: [rreach r s] is what is [reachable] from [s] in the
+    graph [SGraph vs r] (spec/GraphPath.v), when [s] is one of its
+    vertices. *)
+Lemma rreach_reachable {V : Type} (vs : list V) (r : V -> list V) s v :
+  rgraph_ok vs r -> In s vs -> rreach r s v <-> reachable (SGraph vs r) [s] v.
+Proof.
+  intros Hr Hs. split.
+  - assert (Hin : forall x, rreach r s x -> In x vs).
+    { intros x Hx. induction Hx as [| u x _ IH Hx]; [exact Hs | exact (proj2 (Hr u IH) x Hx)]. }
+    intro H. induction H as [| u x Hu IH Hx]; [apply reach_start; left; reflexivity |].
+    apply reach_edge with u; [exact IH |]. split; [exact (Hin u Hu) | exact Hx].
+  - intro H. induction H as [x [E | []] | u x _ IH [_ Hx]]; [subst x; constructor |].
+    exact (rr_step r s u x IH Hx).
+Qed.
 
 (** What the proofs need of a traversal ([VisitsLaws] proves it of
     [Reach.visits], for every frontier): from [s], it visits each vertex at
@@ -1273,19 +1288,6 @@ End AugmentingLaws.
 Module VisitsLaws (S : SetSig) (F : LawfulFrontierSig).
   Module L := SearchLaws S F.
 
-  (** The residual graph, as a graph. *)
-  Record rgraph : Type := RGraph { rvs : list S.elt; rsu : S.elt -> list S.elt }.
-
-  #[local] Instance rops : GraphOps S.elt rgraph := { vertices := rvs; succs := rsu }.
-  #[local] Instance rwf : GraphWf rgraph := fun g => NoDup (rvs g) /\ rgraph_ok (rvs g) (rsu g).
-  #[local] Instance rlaws : GraphLaws S.elt rgraph.
-  Proof.
-    constructor.
-    - intros g [H _]. exact H.
-    - intros g u [_ H] Hu. exact (proj1 (H u Hu)).
-    - intros g u v [_ H] Hu Hv. exact (proj2 (H u Hu) v Hv).
-  Qed.
-
   (** What [Search.visits] does, from [s], to the end. *)
   Lemma search_ok vs r s : NoDup vs -> rgraph_ok vs r -> In s vs ->
     NoDup (map snd (L.visits vs r [s])) /\
@@ -1293,20 +1295,15 @@ Module VisitsLaws (S : SetSig) (F : LawfulFrontierSig).
        match p with None => v = s | Some u => In u (map snd l1) /\ In v (r u) end) /\
     (forall v, In v (map snd (L.visits vs r [s])) <-> rreach r s v).
   Proof.
-    intros Hvs Hr Hs. set (g := RGraph vs r).
+    intros Hvs Hr Hs. set (g := SGraph vs r).
     assert (Hwf : wf g) by (split; assumption).
     assert (Hst : incl [s] (vertices g)) by (intros x [<- | []]; exact Hs).
     split; [exact (L.visits_nodup g [s]) |]. split.
     - intros l1 p v l2 E. pose proof (L.visits_parent g [s] l1 p v l2 E) as H.
       destruct p as [u |]; [exact H | destruct H as [<- | []]; reflexivity].
-    - intro v. split.
-      + intro Hv. pose proof (L.visits_reachable g [s] Hwf Hst v Hv) as H. clear Hv.
-        induction H as [x [<- | []] | u x _ IH [_ Hx]]; [constructor |]. exact (rr_step r s u x IH Hx).
-      + intro H. apply (L.visits_complete g [s] Hwf Hst).
-        assert (Hin : forall x, rreach r s x -> In x vs).
-        { intros x Hx. induction Hx as [| u x _ IH Hx]; [exact Hs | exact (proj2 (Hr u IH) x Hx)]. }
-        induction H as [| u x Hu IH Hx]; [apply reach_start; left; reflexivity |].
-        apply reach_edge with u; [exact IH |]. split; [exact (Hin u Hu) | exact Hx].
+    - intro v. rewrite (rreach_reachable vs r s v Hr Hs). split.
+      + exact (L.visits_reachable g [s] Hwf Hst v).
+      + exact (L.visits_complete g [s] Hwf Hst v).
   Qed.
 
   (** *** Stopping at the sink *)
@@ -1350,7 +1347,7 @@ Module VisitsLaws (S : SetSig) (F : LawfulFrontierSig).
   Lemma reach_upto vs r s t : R.visits vs r s t = upto t (L.visits vs r [s]).
   Proof.
     transitivity (rev (L.steps (stopper t) (L.visits vs r [s]) [])).
-    - unfold R.visits. f_equal. exact (L.fold_until_spec (RGraph vs r) [s] (stopper t) []).
+    - unfold R.visits. f_equal. exact (L.fold_until_spec (SGraph vs r) [s] (stopper t) []).
     - rewrite steps_upto, app_nil_r, rev_involutive. reflexivity.
   Qed.
 

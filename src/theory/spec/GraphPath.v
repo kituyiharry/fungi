@@ -21,7 +21,20 @@
 
     What can be reached depends on the edges and nothing else: [walk_mono],
     [reachable_mono], and [walk_gequiv] and [reachable_gequiv] for the same
-    graph in two representations. *)
+    graph in two representations.
+
+    From one start, [reachable_one] says that [reachable g [x] y] is
+    [clos_refl_trans (edge g) x y], what Strong.v calls [reaches]; it is
+    transitive ([reachable_trans]), and symmetric when the edges go both ways
+    ([reachable_sym]).
+
+    [SGraph vs r] is the graph with the vertices [vs] and, from each, the
+    successors [r]: a graph given by a successor function, as the flow
+    algorithms have their residual graphs. Their own words for walks and
+    reaching are these ones over it: [rreach_reachable] (Augmenting.v) and
+    [rwalk_walk] (Layers.v). The other algorithms with notions of their own
+    say how they meet these: [reaches_reachable] (Strong.v),
+    [walk_to_reachable] (Walks.v), [conn_reachable] (Edges.v). *)
 
 From Stdlib Require Import List Relation_Operators.
 Import ListNotations.
@@ -174,3 +187,59 @@ Theorem reachable_gequiv {V G1 G2 : Type} `{GraphOps V G1} `{GraphOps V G2}
 Proof.
   intros [_ He]. split; apply reachable_mono; try (intros x y; apply He); apply incl_refl.
 Qed.
+
+(** ** From one vertex *)
+
+Section One.
+  Context {V G : Type} `{GraphOps V G}.
+  Implicit Types (g : G) (x y z : V).
+
+  (** From one start, [reachable] is [clos_refl_trans] of [edge]. *)
+  Lemma reachable_one g x y : reachable g [x] y <-> clos_refl_trans V (edge g) x y.
+  Proof.
+    rewrite reachable_rt. split.
+    - intros (s & [E | []] & Hr). subst s. exact Hr.
+    - intro Hr. exists x. split; [left; reflexivity | exact Hr].
+  Qed.
+
+  Lemma reachable_trans g x y z : reachable g [x] y -> reachable g [y] z -> reachable g [x] z.
+  Proof. rewrite !reachable_one. apply rt_trans. Qed.
+
+  (** When every edge goes both ways, so does reaching. *)
+  Lemma reachable_sym g x y : (forall u v, edge g u v -> edge g v u) ->
+    reachable g [x] y -> reachable g [y] x.
+  Proof.
+    intro Hs. rewrite !reachable_one. induction 1 as [u v He | u | u v w _ IH1 _ IH2].
+    - apply rt_step, Hs, He.
+    - apply rt_refl.
+    - exact (rt_trans _ _ _ _ _ IH2 IH1).
+  Qed.
+End One.
+
+(** ** A graph given by its successors *)
+
+(** [SGraph vs r]: the vertices [vs], and an edge from each [u] of them to
+    each vertex of [r u]. *)
+Record sgraph (V : Type) : Type := SGraph { svs : list V; ssu : V -> list V }.
+Arguments SGraph {V} svs ssu.
+Arguments svs {V} s.
+Arguments ssu {V} s _.
+
+#[export] Instance sgraph_ops {V : Type} : GraphOps V (sgraph V) := { vertices := svs; succs := ssu }.
+
+(** It is a graph when its vertices are there once each, and so are the
+    successors of each, which are among the vertices. *)
+#[export] Instance sgraph_wf {V : Type} : GraphWf (sgraph V) :=
+  fun g => NoDup (svs g) /\ forall u, In u (svs g) -> NoDup (ssu g u) /\ forall v, In v (ssu g u) -> In v (svs g).
+
+#[export] Instance sgraph_laws {V : Type} : GraphLaws V (sgraph V).
+Proof.
+  constructor.
+  - intros g [H _]. exact H.
+  - intros g u [_ H] Hu. exact (proj1 (H u Hu)).
+  - intros g u v [_ H] Hu Hv. exact (proj2 (H u Hu) v Hv).
+Qed.
+
+Lemma edge_sgraph {V : Type} (vs : list V) (r : V -> list V) u v :
+  edge (SGraph vs r) u v <-> In u vs /\ In v (r u).
+Proof. reflexivity. Qed.

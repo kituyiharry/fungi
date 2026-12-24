@@ -20,7 +20,9 @@
     - [PrimLaws] proves it, for every undirected graph [g] that keeps the
       laws of its view, and every vertex [s] of [g] ([prim_msf]): [prim g s]
       is a minimum spanning forest of the edges of [g] that [s] can reach
-      ([component], Forest.v). It is a tree: it joins [s] to every vertex that
+      ([component], Forest.v): when every edge has a weight, those that
+      leave a vertex [reachable] from [s] ([component_reachable]). It is a
+      tree: it joins [s] to every vertex that
       the edges of [g] join it to, and to no other ([prim_conn]). If [g] is
       connected, it is a minimum spanning tree of [g]
       ([prim_msf_connected]). [prim_missing]: from a vertex that [g] does

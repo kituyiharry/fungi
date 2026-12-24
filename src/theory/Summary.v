@@ -19,8 +19,9 @@
 From Stdlib Require Import List ZArith.
 From Fungi.impl Require Import ListImpl.
 
-(* the spec's classes for the directed and the undirected view (View.v) *)
-Import NatCycles.I NatUndirectedCliques.I.
+(* the spec's classes for the directed and the undirected view, with their
+   weights (View.v) *)
+Import NatCycles.I NatUndirectedCliques.I ZPaths.I NatPrim.VE.I.
 
 (** ** Cycles (algo/acyclic) *)
 
@@ -87,6 +88,17 @@ Example kosaraju_gives_the_components {W : Type} (g : NatView.graph W) :
   NatView.inv g -> Strong.components g (NatComponents.kosaraju g).
 Proof. exact (NatComponents.kosaraju_spec g). Qed.
 
+(** Which is to say: two vertices are in the same component exactly when
+    each is reachable from the other. *)
+Example components_reach_each_other {W : Type} (g : NatView.graph W) x y :
+  NatView.inv g -> In x (NatView.vertices_of g) ->
+  Strong.same_comp (NatComponents.tarjan g) x y <->
+  GraphPath.reachable g (x :: nil) y /\ GraphPath.reachable g (y :: nil) x.
+Proof.
+  intros Hg Hx. rewrite <- Strong.strong_reachable.
+  exact (Strong.components_spec g _ x y (NatComponents.tarjan_spec g Hg) Hx).
+Qed.
+
 (** ** Traversals (algo/traverse) *)
 
 (** A breadth-first traversal visits exactly what can be reached from where
@@ -110,6 +122,14 @@ Example prim_is_minimum (g : NatUndirectedView.graph nat) s :
   NatPrim.MF.msf (@Forest.component _ _ NatPrim.vdec (NatPrim.wedges_of g) s) (NatPrim.prim g s).
 Proof. intros Hg Hs. exact (NatPrim.prim_msf g Hg s Hs eq_refl). Qed.
 
+(** The part that [s] is in: when every edge has a weight, the edges that
+    leave a vertex reachable from [s]. *)
+Example prim_component_is_reachable (g : NatUndirectedView.graph nat) s e :
+  NatUndirectedView.inv g -> GraphWeight.all_weighted g ->
+  In e (@Forest.component _ _ NatPrim.vdec (NatPrim.wedges_of g) s) <->
+  In e (NatPrim.wedges_of g) /\ GraphPath.reachable g (s :: nil) (Forest.src e).
+Proof. intros Hg. exact (NatPrim.component_reachable g Hg s eq_refl e). Qed.
+
 (** ** Matchings (algo/matching, algo/flow/FlowMatching.v) *)
 
 (** Hall's theorem: the vertices [ls] can all be matched exactly when every
@@ -128,7 +148,8 @@ Proof. exact (NatStable.stable_spec g ps accs). Qed.
 (** ** Shortest paths (algo/path) *)
 
 (** Dijkstra's algorithm, when it runs (no weight is below zero), gives
-    shortest walks, and one to every vertex that has a walk from [s]. *)
+    shortest walks, and one to every vertex that has a walk from [s]: when
+    every edge has a weight, to every vertex reachable from [s]. *)
 Example dijkstra_paths_are_shortest (g : NatView.graph Z) s r t q c :
   NatView.inv g -> ZPaths.dijkstra g s = inl r -> ZPaths.path r t = Some (q, c) ->
   ZPaths.DL.WK.shortest (NatView.weight_of g) s t q c.
@@ -139,6 +160,11 @@ Example dijkstra_reaches_what_it_can (g : NatView.graph Z) s r t :
   (exists q c, ZPaths.path r t = Some (q, c)) <->
   (exists q c, ZPaths.DL.WK.walk (NatView.weight_of g) s t q c).
 Proof. intros Hg. exact (ZPaths.dijkstra_reach g Hg s r t). Qed.
+
+Example dijkstra_reaches_what_is_reachable (g : NatView.graph Z) s r t :
+  NatView.inv g -> GraphWeight.all_weighted g -> ZPaths.dijkstra g s = inl r ->
+  (exists q c, ZPaths.path r t = Some (q, c)) <-> GraphPath.reachable g (s :: nil) t.
+Proof. intros Hg. exact (ZPaths.dijkstra_reachable g Hg s r t). Qed.
 
 (** Bellman-Ford fails exactly when a closed walk of negative cost can be
     reached from [s]. *)
