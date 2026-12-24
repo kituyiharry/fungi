@@ -487,13 +487,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`flow_upper`), a matching that saturates them gives a flow worth that
   many (`matching_flow`), and such a flow gives Hall's condition
   (`flow_hall`); with Hall's theorem, Hall's condition holds exactly when a
-  maximum flow is worth that many (`hall_flow`, `hall_max_flow`). From
+  maximum flow is worth that many (`hall_flow`, `hall_max_flow`). It
+  goes the other way too: any flow of the unit network gives a matching,
+  its pairs where the flow joins the copies, with as many pairs as the flow
+  is worth (`flow_matching`), and any matching a flow worth its pairs from
+  the vertices to match (`matching_value`), so a maximum flow gives a
+  maximum matching (`max_flow_matching`). `FlowMatching.v` runs it:
+  `max_matching` builds the unit network, with sets and maps of its nodes
+  made of those of the vertices (`NodeSet`, `NodeMap`) and capacities `one`
+  in weights it takes (`UnitGroupSig`), finds a maximum flow by
+  Edmonds-Karp, with the rounds that are proved enough, and reads the
+  matching off; it is a matching, from the vertices to match, with as many
+  pairs as any (`max_matching_spec`), which saturates them exactly when
+  Hall's condition holds (`max_matching_hall`, `max_matching_saturates`).
+  From OCaml it is `Matching.Bipartite.maximum`. From
   OCaml, `Flow.Make (G) (W)` gives `edmonds_karp` and `ford_fulkerson`, with
   `?initial`, a flow to start from, and `?max_rounds` (by default
   `V * (2E + 1)` for Edmonds-Karp, proved to be enough), and a result with the flow, its value and a minimum
   cut, or why there is none; and `empty`, `of_list`, `to_list`,
   `flow_on`, `is_flow` and `value`. Extracted to `maxflow.ml`. `ListImpl.v`
-  instantiates them (`ZFlow`, `ZUndirectedFlow`, `NatHallFlow`), and
+  instantiates them (`ZFlow`, `ZUndirectedFlow`, `NatHallFlow`,
+  `NatFlowMatching`), and
   `Examples.v` runs them on a small network and proves that no flow of it is
   worth more. `test/graph/flow_tests.ml` checks, on random networks, the
   value against the least cut by brute force, the flow, the cut and its
@@ -501,9 +515,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   graph, the agreement with the legacy `Graph.Flow`, which found the bugs
   below (see Fixed), and, on random bipartite graphs, that a maximum flow of
   the unit network pairs every vertex exactly when `Matching.Bipartite.hall`
-  says so. `examples/flow/pipes.ml` sends water through pipes, and pairs
-  students with mentors as a flow, and the `flow/` benchmarks compare the
-  verified code with the legacy.
+  says so; `test/graph/matching_tests.ml` checks that `maximum` gives a
+  matching as large as any, by brute force. `examples/flow/pipes.ml` sends
+  water through pipes, and pairs students with mentors as a flow and by
+  `maximum`, and the `flow/` benchmarks compare the verified code with the
+  legacy, and `maximum` with the flow of the unit network built by hand.
 - **Clusters in `Serde`.** A document's statements can be subgraphs:
   `Group (name, attrs, stmts)`. `to_doc`, `to_dot` and `write` take
   `~clusters:(vertex -> int option)`, with `~cluster_name` (`cluster_%d` by

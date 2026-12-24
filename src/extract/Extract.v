@@ -100,8 +100,10 @@
     - [Flow.Flow] -> [maxflow.ml]: maximum flows and minimum cuts, by
       Edmonds-Karp and Ford-Fulkerson, as a functor over the weights, which
       can be subtracted ([PathGroupSig]), a set of vertices, a map from them
-      and the view of a graph with its weights, the capacities. [Flow]
-      (algorithms/flow/flow.ml) applies it to OCaml's sets and maps.
+      and the view of a graph with its weights, the capacities; and
+      [FlowMatching.FlowMatching], maximum matchings by maximum flows, as a
+      functor over a set of vertices and a map from them. [Flow]
+      (algorithms/flow/flow.ml) applies them to OCaml's sets and maps.
     - [GraphSerde.Make] and [GraphSerde.MakeUndirected] -> [graphserde.ml]:
       a graph as the statements of a DOT file and back, as functors over the
       labels of the vertices and of the weights ([LabelSig]) and a directed
@@ -155,7 +157,7 @@ From Fungi.algo.serde Require GraphSerde.
 From Fungi.support Require FibHeap UnionFind.
 From Fungi.algo.span Require Edges Kruskal Prim.
 From Fungi.algo.path Require Relax Single All.
-From Fungi.algo.flow Require Flow.
+From Fungi.algo.flow Require Flow FlowMatching.
 
 (** ** Rocq's list functions as OCaml's [List]
 
@@ -230,7 +232,10 @@ Extraction "singlesource.ml" Relax.QOrder Single.SingleSource.
 Extraction "allpairs.ml" All.AllPairs.
 (* After the [sum] above: [saturate] gives an [Either.t]. *)
 Extraction "marriage.ml" Matching.Hall Matching.Stable.
-Extraction "maxflow.ml" Flow.Flow.
+(* [Init.Nat.mul], for the number of rounds that is enough in [FlowMatching],
+   would be extracted as a recursion on the predecessors. *)
+Extract Inlined Constant Init.Nat.mul => "( * )".
+Extraction "maxflow.ml" Flow.Flow FlowMatching.FlowMatching.
 
 (* From here on, a cell of a matrix is the type in src/applic/matrix.ml, so that
    [Matrix] is a matrix of the Laplacian's functor. It comes after

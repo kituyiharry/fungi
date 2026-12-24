@@ -10,6 +10,8 @@ two paths depth first: 5 litres a second so far
 who can mentor whom:
   3 of 4 paired: ada - mo, cy - nia, dee - oz
   Hall's condition: false, and every student paired: false
+  Matching.Bipartite.maximum: 3 paired: ada - mo, cy - nia, dee - oz
 with ben able to work with oz:
   4 of 4 paired: ada - mo, ben - oz, cy - nia, dee - pat
   Hall's condition: true, and every student paired: true
+  Matching.Bipartite.maximum: 4 paired: ada - mo, ben - oz, cy - nia, dee - pat

@@ -4,6 +4,8 @@
       of its own, if there is one. If there is none, Hall's theorem says
       why, and {!module-type-Bipartite.saturate} gives the reason: some vertices of
       that side have fewer neighbours between them than they are.
+      {!module-type-Bipartite.maximum} gives a matching with as many pairs as
+      any, by a maximum flow, whether it saturates the side or not.
     - {!module-Stable}: a stable matching of proposers with acceptors, by the
       Gale-Shapley algorithm, each liking the others as much as the
       weights of its edges to them: no proposer and acceptor would both
@@ -51,6 +53,24 @@
     paired, and their partners, with that vertex, are one more than them,
     and have no successor that the search did not see: they are the
     [group], and the successors it saw are the [successors].
+
+    {1 Maximum matchings}
+
+    When no matching saturates [ls], {!module-type-Bipartite.maximum} still
+    gives one with as many pairs as any:
+
+    {[
+      let ms = B.maximum g ["ann"; "bob"; "cat"]
+      (* [("ann", "drive"); ("bob", "cook")]: two of the three, which is
+         as many as there can be *)
+    ]}
+
+    It finds a maximum flow of the {e unit network} (see {!Flow}): a source,
+    a sink, a left and a right copy of each vertex, and pairs of capacity
+    [1]: from the source to the left copy of each vertex of [ls], from the
+    left copy of [l] to the right copy of [r] for each edge [l -> r], and
+    from the right copy of each vertex to the sink. The pairs [(l, r)]
+    whose copies the flow joins are the matching.
 
     {1 Stable matchings}
 
@@ -111,6 +131,13 @@
       twice, holds every successor of each vertex of [group], and is
       shorter. So no matching saturates [ls].
     - {b [hall] decides Hall's condition.}
+    - {b [maximum] gives a maximum matching}: its pairs are edges, with
+      their left vertex in [ls], no vertex is twice on either side, and no
+      matching with its left vertices in [ls] has more pairs. It has one
+      pair for each vertex of [ls] exactly when Hall's condition holds.
+      This is [src/theory/algo/flow/FlowMatching.v], over the maximum flows
+      of [src/theory/algo/flow], with a number of rounds that is proved
+      enough.
     - {b [stable] gives a stable matching}, for weights in a total order:
       each pair is a proposer and an acceptor that rate each other, no
       vertex is twice on either side, and no pair blocks it.
@@ -164,6 +191,14 @@ module type Bipartite = sig
         either side. Or [Error d]: some vertices of [ls] have fewer
         successors between them, so no such matching exists. *)
     val saturate : 'w graph -> elt list -> ((elt * elt) list, elt deficiency) result
+
+    (** [maximum g ls]: a matching of [g] with as many pairs as any whose
+        left vertices are in [ls]: each pair [(l, r)] is along an edge
+        [l -> r], with [l] in [ls], and no vertex is twice on either side.
+        It saturates [ls] exactly when {!hall} holds. A vertex of [ls] that
+        is not one of [g], or that is there a second time, is left out. The
+        pairs are in the order of [ls]. *)
+    val maximum : 'w graph -> elt list -> (elt * elt) list
 
     (** [hall g ls]: whether Hall's condition holds on [ls]: any [k]
         vertices of [ls] have at least [k] successors between them. Then a

@@ -60,6 +60,22 @@ let is_deficiency ~directed x ls { Matching.group; successors } =
     && List.for_all (fun l -> List.for_all (fun r -> List.mem r successors) (succs ~directed x l)) group
     && List.length successors < List.length group
 
+(* the most pairs that a matching with its left vertices in [ls] can have,
+   by trying every assignment *)
+let max_brute ~directed x ls =
+    let rec go used = function
+        | [] -> 0
+        | l :: rest ->
+            List.fold_left (fun best r -> if List.mem r used then best else max best (1 + go (r :: used) rest))
+              (go used rest) (succs ~directed x l) in
+    go [] (undup ls)
+
+(* [ms] is a matching of the graph, with its left vertices in [ls] *)
+let is_partial ~directed x ls ms =
+    List.for_all (fun (l, r) -> List.mem r (succs ~directed x l)) ms
+    && nodup (List.map fst ms) && nodup (List.map snd ms)
+    && List.for_all (fun (l, _) -> List.mem l ls) ms
+
 (* what [saturate] gives is right, and it gives a matching exactly when one exists *)
 let saturate_right ~directed x ls r =
     match r with
@@ -94,6 +110,16 @@ let doc_hall () =
         (Bj.saturate g' [ "ann"; "bob"; "cat" ]);
     check bool "hall'" true (Bj.hall g' [ "ann"; "bob"; "cat" ])
 
+(* the example of maximum in matching.mli *)
+let doc_maximum () =
+    let g = Jobs.(empty |> add_vertex "ann" |> add_vertex "bob" |> add_vertex "cat"
+                  |> add_vertex "cook" |> add_vertex "drive"
+                  |> add_edge "ann" "cook" |> add_edge "ann" "drive"
+                  |> add_edge "bob" "cook" |> add_edge "cat" "cook") in
+    check strings "two of three" [ ("ann", "drive"); ("bob", "cook") ] (Bj.maximum g [ "ann"; "bob"; "cat" ]);
+    let g' = Jobs.(g |> add_vertex "wash" |> add_edge "cat" "wash") in
+    check int "all three" 3 (List.length (Bj.maximum g' [ "ann"; "bob"; "cat" ]))
+
 let ints = list (pair int int)
 let ires = result ints (testable (fun f { Matching.group; successors } ->
     Format.fprintf f "{group = [%s]; successors = [%s]}"
@@ -127,6 +153,17 @@ let long_chain () =
         check int "every left vertex" k (List.length ms);
         check bool "each to its own" true (List.for_all (fun (l, r) -> r = k + l) ms)
     | Error _ -> fail "no matching"
+
+(* more left vertices than right ones: each of the [n] on the left has two
+   of the [n / 2] on the right, so a maximum matching pairs all those *)
+let maximum_large () =
+    let n = 1000 in
+    let m = n / 2 in
+    let es = List.concat (List.init n (fun i -> [ (i, n + (i mod m)); (i, n + ((i + 1) mod m)) ])) in
+    let x = (n + m, es) in
+    let ms = B.maximum (adj x) (List.init n Fun.id) in
+    check int "every right vertex" m (List.length ms);
+    check bool "a matching" true (is_partial ~directed:true x (List.init n Fun.id) ms)
 
 let complete () =
     let n = 300 in
@@ -312,6 +349,18 @@ let bipartite_undirected = hall_right ~directed:false (fun x -> Ub.saturate (uad
 let general_directed = hall_right ~directed:true (fun x -> B.saturate (adj x)) (fun x -> B.hall (adj x))
 let general_undirected = hall_right ~directed:false (fun x -> Ub.saturate (uadj x)) (fun x -> Ub.hall (uadj x))
 let arc_lists = hall_right ~directed:true (fun x -> Ab.saturate (arc x)) (fun x -> Ab.hall (arc x))
+(* [maximum] gives a matching from [ls], as large as any, which saturates
+   [ls] exactly when Hall's condition holds *)
+let maximum_right ~directed maxi hall (x, ls) =
+    let ms = maxi x ls in
+    is_partial ~directed x ls ms
+    && List.length ms = max_brute ~directed x ls
+    && (List.length ms = List.length (undup ls)) = hall x ls
+
+let maximum_directed = maximum_right ~directed:true (fun x -> B.maximum (adj x)) (fun x -> B.hall (adj x))
+let maximum_undirected = maximum_right ~directed:false (fun x -> Ub.maximum (uadj x)) (fun x -> Ub.hall (uadj x))
+let maximum_arcs = maximum_right ~directed:true (fun x -> Ab.maximum (arc x)) (fun x -> Ab.hall (arc x))
+
 let legacy_hall (x, ls) = Old.Matching.hall (old x) (Old.AdjSet.of_list ls) = B.hall (adj x) ls
 
 (* An instance: each proposer and acceptor rates some of the other side.
@@ -353,6 +402,10 @@ let () =
             test_case "a long augmenting path" `Quick long_chain;
             test_case "a complete bipartite graph" `Quick complete;
         ];
+        "maximum", [
+            test_case "matching.mli" `Quick doc_maximum;
+            test_case "a large graph" `Quick maximum_large;
+        ];
         "stable", [
             test_case "matching.mli" `Quick doc_stable;
             test_case "small graphs" `Quick stable_examples;
@@ -367,6 +420,13 @@ let () =
             prop "any graph, undirected" general general_undirected;
             prop "arc lists" general arc_lists;
             prop ~count:300 "legacy hall: the same answer" bipartite legacy_hall;
+        ];
+        "maximum properties", [
+            prop "bipartite: as large as any" bipartite maximum_directed;
+            prop "bipartite, undirected" bipartite maximum_undirected;
+            prop "any graph, any list" general maximum_directed;
+            prop "any graph, undirected" general maximum_undirected;
+            prop "arc lists" general maximum_arcs;
         ];
         "stable properties", [
             prop "stable, with ties" (instance ~distinct:false ~directed:true) directed_stable;

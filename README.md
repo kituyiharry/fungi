@@ -329,7 +329,11 @@ vertices that have too few successors, which show that there is none:
     Net_match.saturate g ["A"];;          (* Ok [("A", "B")] *)
     Net_match.saturate g ["A"; "B"];;     (* Error {group = ["B"]; successors = []} *)
     Net_match.hall g ["A"; "B"];;         (* false *)
+    Net_match.maximum g ["A"; "B"];;      (* [("A", "B")] *)
 ```
+
+`maximum` gives a matching with as many pairs as any, saturating or not, by
+a maximum flow (see `Flow` below), with a proof that none has more.
 
 `Matching.Stable` finds a stable matching of proposers with acceptors, by the
 Gale-Shapley algorithm, each liking the others as much as the weights of its
@@ -372,7 +376,9 @@ improved; and that Edmonds-Karp, taking shortest paths, needs at most
 
 `src/theory/algo/flow/HallFlow.v` proves that a matching problem is a flow
 problem: Hall's condition holds exactly when a maximum flow of the unit
-network is worth one per vertex to match. The legacy `Graph.Flow` used to take
+network is worth one per vertex to match, and `FlowMatching.v` reads a
+maximum matching off a maximum flow: that is `Matching.Bipartite.maximum`.
+The legacy `Graph.Flow` used to take
 too many rounds, ignore `maxit`, lose a given flow and return the increase
 instead of the value; it is fixed, and the tests check it against these.
 

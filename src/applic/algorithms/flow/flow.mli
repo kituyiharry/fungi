@@ -64,7 +64,10 @@
     maximum matching has, and the edges between the sides that it uses are
     such a matching. [examples/flow] does this; [src/theory/algo/flow/HallFlow.v]
     proves that the flow is worth one per vertex of the side exactly when
-    Hall's condition holds on it, as {!Matching.module-type-Bipartite.hall} decides.
+    Hall's condition holds on it, as {!Matching.module-type-Bipartite.hall} decides,
+    and that a maximum flow gives a maximum matching.
+    {!Matching.module-type-Bipartite.maximum} builds the network and does
+    it, with that proof ([src/theory/algo/flow/FlowMatching.v]).
 
     {1 What is proved}
 

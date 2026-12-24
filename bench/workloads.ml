@@ -605,6 +605,13 @@ let all = [
       prepare = (fun n -> flow_verified (fun g s t -> Flows.edmonds_karp g ~source:s ~sink:t)
                             (2 * n + 2) (unit_flow_edges n) (2 * n) (2 * n + 1)) };
 
+    { name = "flow/unit-maximum-matching-verified";
+      doc = "Matching.Bipartite.maximum on the graph of matching/hall, by a maximum flow of its unit network";
+      sizes = flow_small_sizes; profile = 1_000;
+      prepare = (fun n ->
+          let g = adj (2 * n) (hall_edges n) and ls = List.init n Fun.id in
+          fun () -> ignore (Pairs.maximum g ls)) };
+
     { name = "flow/unit-edmonds-karp-legacy"; doc = "legacy Graph.Flow.edmondskarp on the same network";
       sizes = flow_small_sizes; profile = 1_000;
       prepare = (fun n -> flow_legacy (fun c -> Old_flow.edmondskarp c) (2 * n + 2) (unit_flow_edges n) (2 * n) (2 * n + 1)) };

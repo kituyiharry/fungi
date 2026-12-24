@@ -14,7 +14,9 @@
    Last, students and mentors: who can mentor whom is a network too, from a
    source to each student, along each pair, and from each mentor to a sink,
    each with room for one. A maximum flow pairs as many as can be; it pairs
-   every student exactly when Hall's condition holds, as Matching says. *)
+   every student exactly when Hall's condition holds, as Matching says.
+   Matching.Bipartite.maximum does the same from the graph of who can
+   mentor whom, and is proved to: it builds such a network itself. *)
 
 open Fungi
 
@@ -85,7 +87,10 @@ let pair_up title pairs =
         Printf.printf "  %d of %d paired: %s\n" r.F.value (List.length students)
             (String.concat ", " (List.map (fun (s, m, _) -> s ^ " - " ^ m) ms));
         Printf.printf "  Hall's condition: %b, and every student paired: %b\n"
-            (B.hall can students) (r.F.value = List.length students)
+            (B.hall can students) (r.F.value = List.length students);
+        let ms' = B.maximum can students in
+        Printf.printf "  Matching.Bipartite.maximum: %d paired: %s\n" (List.length ms')
+            (String.concat ", " (List.map (fun (s, m) -> s ^ " - " ^ m) ms'))
     | Error _ -> Printf.printf "  no flow\n"
 
 let () =

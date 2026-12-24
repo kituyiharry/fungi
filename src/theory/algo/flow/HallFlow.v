@@ -20,6 +20,13 @@
       source, the left copies of [s], the right copies of [t]. Its capacity
       is [length ls - length s + length t] at most, and no flow is worth
       more ([weak_duality]).
+    - [flow_matching]: a flow gives a matching, from [ls], with as many
+      pairs as the flow is worth: the pairs [(l, r)] with a unit of flow
+      along [Lft l -> Rgt r] ([fms]). The capacities are [0] and [1], so
+      each flow is too, and what comes into [Rgt r], or leaves [Lft l], is
+      [1] at most. [matching_value]: a matching gives a flow worth its
+      pairs from [ls]. So a maximum flow gives a maximum matching
+      ([max_flow_matching]); FlowMatching.v runs it.
     - [HallFlow], with Hall's theorem (matching/Augment.v): Hall's condition
       holds on [ls] exactly when some flow is worth [length ls]
       ([hall_flow]), so exactly when a maximum flow, such as the one that
@@ -165,6 +172,8 @@ End Sums.
 
 (** ** The unit network *)
 
+(** The nodes of the unit network: the source, the sink, and a left and a
+    right copy of each vertex. *)
 Inductive node (V : Type) : Type :=
 | Src
 | Snk
@@ -279,7 +288,7 @@ Section Unit.
 
   Section FromMatching.
     Variable ms : list (V * V).
-    Hypotheses (Hm : matching g ms) (Hsat : saturates ms ls).
+    Hypothesis Hm : matching g ms.
 
     (** The pairs of [ms] with their left vertex in [ls]. *)
     Definition ms' : list (V * V) := filter (fun p => mem (fst p) ls) ms.
@@ -317,10 +326,13 @@ Section Unit.
     Lemma ms'_edge l r : In (l, r) ms' -> edge g l r.
     Proof. intro H'. apply in_ms' in H' as [H' _]. exact (match_edge _ _ Hm l r H'). Qed.
 
+    Lemma ms'_vertex l : In l (map fst ms') -> In l vs.
+    Proof. intro H'. apply in_map_iff in H' as ([a b] & E & Hab). cbn in E. subst a. exact (proj1 (ms'_edge l b Hab)). Qed.
+
     (** One unit along each pair. *)
     Definition mflow (u v : node V) : Z :=
       match u, v with
-      | Src, Lft l   => ind (mem l ls)
+      | Src, Lft l   => ind (mem l (map fst ms'))
       | Lft l, Rgt r => ind (pmem l r)
       | Rgt r, Snk   => ind (mem r (map snd ms'))
       | _, _         => 0
@@ -331,7 +343,8 @@ Section Unit.
       constructor.
       - intros [| | l | r] [| | l' | r']; cbn -[ind mem pmem]; try reflexivity; apply Z.leb_le; apply ind_nonneg.
       - intros [| | l | r] [| | l' | r']; cbn -[ind mem pmem]; try reflexivity; apply Z.leb_le.
-        + apply ind_le. tauto.
+        + apply ind_le. intro E. apply mem_spec in E. apply mem_spec.
+          apply in_map_iff in E as ([a b] & E & Hab). cbn in E. subst a. exact (proj2 (proj1 (in_ms' l' b) Hab)).
         + apply ind_le. intro E. apply pmem_spec, ms'_edge, edge_cap in E. exact E.
         + apply ind_le. intro E. apply mem_spec in E. apply in_map_iff in E as ([l r0] & E & Hin).
           cbn in E. subst r0. apply ms'_edge in Hin as [Hl Hr]. apply mem_spec.
@@ -339,16 +352,15 @@ Section Unit.
       - intros [| | l | r] Hv Hs Ht; [congruence | congruence | |].
         + apply lft_in in Hv. unfold N.outflow, N.inflow. rewrite !sum_nodes. cbn -[N.sum ind mem pmem].
           rewrite !(sum_zero vs (fun _ => 0)) by reflexivity.
-          destruct (mem l ls) eqn:E.
-          * apply mem_spec in E. destruct (Hsat l E) as [r0 Hr0].
-            assert (Hp0 : In (l, r0) ms') by (apply in_ms'; split; assumption).
+          destruct (mem l (map fst ms')) eqn:E.
+          * apply mem_spec, in_map_iff in E as ([l1 r0] & E & Hp0). cbn in E. subst l1.
             rewrite (sum_ind_one vs (pmem l) r0 vs_nodup).
             -- cbn. lia.
             -- destruct (ms'_edge l r0 Hp0) as [Hl Hr]. exact (succs_closed g l r0 Hwf Hl Hr).
             -- apply pmem_spec, Hp0.
             -- intros r _ Er. apply pmem_spec in Er. exact (nodup_fst_pair ms' l r r0 ms'_fst Er Hp0).
           * rewrite sum_ind_none; [cbn; lia |]. intros r _. apply not_true_iff_false. intro Er.
-            apply pmem_spec, in_ms' in Er as [_ Hl]. apply mem_false in E. contradiction.
+            apply pmem_spec in Er. apply mem_false in E. apply E. apply in_map_iff. exists (l, r). auto.
         + apply rgt_in in Hv. unfold N.outflow, N.inflow. rewrite !sum_nodes. cbn -[N.sum ind mem pmem].
           rewrite !(sum_zero vs (fun _ => 0)) by reflexivity.
           destruct (mem r (map snd ms')) eqn:E.
@@ -362,17 +374,28 @@ Section Unit.
             apply pmem_spec in El. apply mem_false in E. apply E. apply in_map_iff. exists (l, r). auto.
     Qed.
 
-    Lemma mflow_value : value mflow = Z.of_nat (length ls).
+    Lemma mflow_value : value mflow = Z.of_nat (length ms').
     Proof.
       unfold N.value, N.outflow, N.inflow. rewrite !sum_nodes. cbn -[N.sum ind mem pmem].
       rewrite !(sum_zero vs (fun _ => 0)) by reflexivity.
-      rewrite (count_mem vs ls vs_nodup Hls Hlsv). unfold ZGroup.sub. lia.
+      rewrite (count_mem vs (map fst ms') vs_nodup ms'_fst ms'_vertex), length_map. unfold ZGroup.sub. lia.
     Qed.
   End FromMatching.
 
+  (** A matching gives a flow worth as many of its pairs as start in [ls]. *)
+  Theorem matching_value ms : matching g ms -> exists f, feasible f /\ value f = Z.of_nat (length (ms' ms)).
+  Proof. intros Hm. exists (mflow ms). split; [exact (mflow_feasible ms Hm) | exact (mflow_value ms Hm)]. Qed.
+
   Theorem matching_flow ms : matching g ms -> saturates ms ls ->
     exists f, feasible f /\ value f = Z.of_nat (length ls).
-  Proof. intros Hm Hs. exists (mflow ms). split; [exact (mflow_feasible ms Hm Hs) | apply mflow_value]. Qed.
+  Proof.
+    intros Hm Hs. destruct (matching_value ms Hm) as (f & Hf & Hv). exists f. split; [exact Hf |]. rewrite Hv.
+    f_equal. rewrite <- (length_map fst). apply Nat.le_antisymm.
+    - apply NoDup_incl_length; [exact (ms'_fst ms Hm) |]. intros l Hl.
+      apply in_map_iff in Hl as ([a b] & E & Hab). cbn in E. subst a. exact (proj2 (proj1 (in_ms' ms l b) Hab)).
+    - apply NoDup_incl_length; [exact Hls |]. intros l Hl. destruct (Hs l Hl) as [r Hr].
+      apply in_map_iff. exists (l, r). split; [reflexivity |]. apply in_ms'. split; assumption.
+  Qed.
 
   (** *** A flow worth [length ls] gives Hall's condition *)
 
@@ -425,6 +448,198 @@ Section Unit.
       destruct (mem r t), (mem r vs); cbn; lia. }
     lia.
   Qed.
+  (** *** A flow gives a matching *)
+
+  Lemma one_le {A : Type} (l : list A) (h : A -> Z) y :
+    (forall z, 0 <= h z) -> In y l -> h y <= N.sum l h.
+  Proof.
+    intros Hh. induction l as [| z l IH]; [intros [] |]. rewrite sum_cons. intros [<- | Hy].
+    - pose proof (N.sum_nonneg l h ltac:(intros x _; apply Z.leb_le, Hh)) as Hs. apply Z.leb_le in Hs.
+      change ZGroup.zero with 0 in Hs. lia.
+    - specialize (IH Hy). specialize (Hh z). lia.
+  Qed.
+
+  Lemma two_le {A : Type} (l : list A) (h : A -> Z) x y :
+    (forall z, 0 <= h z) -> In x l -> In y l -> x <> y -> h x + h y <= N.sum l h.
+  Proof.
+    intros Hh. induction l as [| z l IH]; [intros [] |]. rewrite sum_cons. intros Hx Hy Hxy.
+    destruct Hx as [<- | Hx], Hy as [<- | Hy].
+    - contradiction.
+    - pose proof (one_le l h y Hh Hy). lia.
+    - pose proof (one_le l h x Hh Hx). lia.
+    - specialize (IH Hx Hy Hxy). specialize (Hh z). lia.
+  Qed.
+
+  Lemma nodup_unique (k : V * V -> V) (L : list (V * V)) :
+    NoDup L -> (forall p q, In p L -> In q L -> k p = k q -> p = q) -> NoDup (map k L).
+  Proof.
+    induction 1 as [| p L Hp _ IH]; intros Hu; cbn; constructor.
+    - intro Hin. apply in_map_iff in Hin as (q & E & Hq).
+      rewrite (Hu q p (or_intror Hq) (or_introl eq_refl) E) in Hq. contradiction.
+    - apply IH. intros a b Ha Hb. apply Hu; right; assumption.
+  Qed.
+
+  Lemma nodup_flat_pairs (l : list V) (h : V -> list V) :
+    NoDup l -> (forall x, In x l -> NoDup (h x)) -> NoDup (flat_map (fun x => map (fun r => (x, r)) (h x)) l).
+  Proof.
+    induction 1 as [| x l Hx _ IH]; intros Hh; cbn; [constructor |]. apply NoDup_app.
+    - apply (nodup_map_inj (fun r => (x, r))); [intros a b E; injection E; tauto | apply Hh; left; reflexivity].
+    - apply IH. intros y Hy. apply Hh. right. exact Hy.
+    - intros [a b] Hq1 Hq2. apply in_map_iff in Hq1 as (r & E & _). injection E as Ea Eb. subst a.
+      apply in_flat_map in Hq2 as (y & Hy & Hq2). apply in_map_iff in Hq2 as (r' & E & _). injection E as Ey _.
+      subst y. exact (Hx Hy).
+  Qed.
+
+  Lemma length_flat_pairs (l : list V) (h : V -> list V) :
+    Z.of_nat (length (flat_map (fun x => map (fun r => (x, r)) (h x)) l)) = N.sum l (fun x => Z.of_nat (length (h x))).
+  Proof.
+    induction l as [| x l IH]; [reflexivity |]. cbn [flat_map]. rewrite length_app, Nat2Z.inj_add, IH, sum_cons, length_map.
+    reflexivity.
+  Qed.
+
+  Lemma ucap_le1 u v : ucap u v <= 1.
+  Proof. destruct u, v; cbn -[ind]; try lia; destruct (_ : bool); cbn; lia. Qed.
+
+  Section ToMatching.
+    Variable f : node V -> node V -> Z.
+    Hypothesis Hf : feasible f.
+
+    Lemma f_nonneg u v : 0 <= f u v.
+    Proof. apply Z.leb_le. exact (N.feasible_nonneg _ _ _ _ _ Hf u v). Qed.
+
+    Lemma f_cap u v : f u v <= ucap u v.
+    Proof. apply Z.leb_le. exact (N.feasible_cap _ _ _ _ _ Hf u v). Qed.
+
+    Lemma f_off u v : ucap u v = 0 -> f u v = 0.
+    Proof. intro E. pose proof (f_nonneg u v). pose proof (f_cap u v). lia. Qed.
+
+    (** With capacities [0] and [1], each flow is [0] or [1]. *)
+    Lemma f_ind u v : f u v = ind (Z.eqb (f u v) 1).
+    Proof.
+      pose proof (f_nonneg u v). pose proof (f_cap u v). pose proof (ucap_le1 u v).
+      destruct (Z.eqb_spec (f u v) 1); cbn; lia.
+    Qed.
+
+    Lemma kept_at x : In x nodes -> x <> Src -> x <> Snk -> N.sum nodes (fun y => f x y) = N.sum nodes (fun y => f y x).
+    Proof. intros Hx Hs Ht. exact (N.feasible_kept _ _ _ _ _ Hf x Hx Hs Ht). Qed.
+
+    Lemma lft_node l : In l vs -> In (Lft l) nodes.
+    Proof. intro Hl. right. right. apply in_or_app. left. apply in_map. exact Hl. Qed.
+
+    Lemma rgt_node r : In r vs -> In (Rgt r) nodes.
+    Proof. intro Hr. right. right. apply in_or_app. right. apply in_map. exact Hr. Qed.
+
+    (** What leaves [Lft l] came from the source. *)
+    Lemma out_lft l : In l vs -> N.sum vs (fun r => f (Lft l) (Rgt r)) = f Src (Lft l).
+    Proof.
+      intro Hl. pose proof (kept_at (Lft l) (lft_node l Hl) ltac:(discriminate) ltac:(discriminate)) as K.
+      rewrite !sum_nodes in K.
+      rewrite (f_off (Lft l) Src eq_refl), (f_off (Lft l) Snk eq_refl), (f_off Snk (Lft l) eq_refl) in K.
+      rewrite (sum_zero vs (fun v => f (Lft l) (Lft v))) in K by (intros v _; apply f_off; reflexivity).
+      rewrite (sum_zero vs (fun v => f (Lft v) (Lft l))) in K by (intros v _; apply f_off; reflexivity).
+      rewrite (sum_zero vs (fun v => f (Rgt v) (Lft l))) in K by (intros v _; apply f_off; reflexivity).
+      lia.
+    Qed.
+
+    (** What comes into [Rgt r] goes to the sink. *)
+    Lemma in_rgt r : In r vs -> N.sum vs (fun l => f (Lft l) (Rgt r)) = f (Rgt r) Snk.
+    Proof.
+      intro Hr. pose proof (kept_at (Rgt r) (rgt_node r Hr) ltac:(discriminate) ltac:(discriminate)) as K.
+      rewrite !sum_nodes in K.
+      rewrite (f_off (Rgt r) Src eq_refl), (f_off Src (Rgt r) eq_refl), (f_off Snk (Rgt r) eq_refl) in K.
+      rewrite (sum_zero vs (fun v => f (Rgt r) (Lft v))) in K by (intros v _; apply f_off; reflexivity).
+      rewrite (sum_zero vs (fun v => f (Rgt r) (Rgt v))) in K by (intros v _; apply f_off; reflexivity).
+      rewrite (sum_zero vs (fun v => f (Rgt v) (Rgt r))) in K by (intros v _; apply f_off; reflexivity).
+      lia.
+    Qed.
+
+    Lemma one_edge l r : f (Lft l) (Rgt r) = 1 -> In l vs /\ In r (succs g l).
+    Proof.
+      intro E. pose proof (f_cap (Lft l) (Rgt r)) as C. rewrite E in C. cbn -[ind mem] in C.
+      destruct (mem l vs && mem r (succs g l)) eqn:B; cbn in C; [| lia].
+      apply andb_true_iff in B as [B1 B2]. apply mem_spec in B1, B2. split; assumption.
+    Qed.
+
+    (** The pairs [(l, r)] with a unit of flow along [Lft l -> Rgt r]. *)
+    Definition fms : list (V * V) :=
+      flat_map (fun l => map (fun r => (l, r)) (filter (fun r => Z.eqb (f (Lft l) (Rgt r)) 1) (succs g l))) ls.
+
+    Lemma in_fms l r : In (l, r) fms <-> In l ls /\ f (Lft l) (Rgt r) = 1.
+    Proof.
+      unfold fms. rewrite in_flat_map. split.
+      - intros (l' & Hl' & H'). apply in_map_iff in H' as (r' & E & H'). injection E as <- <-.
+        apply filter_In in H' as [_ E]. apply Z.eqb_eq in E. split; assumption.
+      - intros [Hl E]. exists l. split; [exact Hl |]. apply in_map_iff. exists r. split; [reflexivity |].
+        apply filter_In. split; [exact (proj2 (one_edge l r E)) | apply Z.eqb_eq, E].
+    Qed.
+
+    Lemma fms_nodup : NoDup fms.
+    Proof.
+      apply nodup_flat_pairs; [exact Hls |]. intros l Hl. apply NoDup_filter.
+      exact (succs_nodup g l Hwf (Hlsv l Hl)).
+    Qed.
+
+    Lemma fms_matching : matching g fms.
+    Proof.
+      constructor.
+      - intros l r H'. apply in_fms in H' as [_ E]. exact (one_edge l r E).
+      - apply nodup_unique; [exact fms_nodup |]. intros [l r1] [l' r2] Hq1 Hq2 El. cbn in El. subst l'.
+        apply in_fms in Hq1 as [Hl E1], Hq2 as [_ E2].
+        destruct (dec_eq r1 r2) as [-> | Ne]; [reflexivity | exfalso].
+        destruct (one_edge l r1 E1) as [Hlv Hr1], (one_edge l r2 E2) as [_ Hr2].
+        pose proof (two_le vs (fun r => f (Lft l) (Rgt r)) r1 r2 (fun z => f_nonneg _ _)
+                      (succs_closed g l r1 Hwf Hlv Hr1) (succs_closed g l r2 Hwf Hlv Hr2) Ne) as T.
+        cbn beta in T. rewrite E1, E2, out_lft in T by exact Hlv.
+        pose proof (f_cap Src (Lft l)) as C. pose proof (ucap_le1 Src (Lft l)). lia.
+      - apply nodup_unique; [exact fms_nodup |]. intros [l1 r] [l2 r'] Hq1 Hq2 Er. cbn in Er. subst r'.
+        apply in_fms in Hq1 as [_ E1], Hq2 as [_ E2].
+        destruct (dec_eq l1 l2) as [-> | Ne]; [reflexivity | exfalso].
+        destruct (one_edge l1 r E1) as [Hl1 Hr], (one_edge l2 r E2) as [Hl2 _].
+        pose proof (two_le vs (fun l => f (Lft l) (Rgt r)) l1 l2 (fun z => f_nonneg _ _) Hl1 Hl2 Ne) as T.
+        cbn beta in T. rewrite E1, E2, in_rgt in T by exact (succs_closed g l1 r Hwf Hl1 Hr).
+        pose proof (f_cap (Rgt r) Snk) as C. pose proof (ucap_le1 (Rgt r) Snk). lia.
+    Qed.
+
+    Lemma fms_value : value f = Z.of_nat (length fms).
+    Proof.
+      unfold fms. rewrite length_flat_pairs.
+      rewrite (sum_ext ls _ (fun l => f Src (Lft l))).
+      2: { intros l Hl. pose proof (Hlsv l Hl) as Hlv. rewrite <- sum_ind_length, <- (out_lft l Hlv).
+           rewrite (N.sum_support vs (succs g l) (fun r => f (Lft l) (Rgt r)) vs_nodup (succs_nodup g l Hwf Hlv)).
+           - apply sum_ext. intros r _. rewrite (f_ind (Lft l) (Rgt r)) at 2. reflexivity.
+           - intros r Hr. exact (succs_closed g l r Hwf Hlv Hr).
+           - intros r _ Hr. apply f_off. cbn -[ind mem].
+             destruct (mem l vs && mem r (succs g l)) eqn:B; [| reflexivity].
+             apply andb_true_iff in B as [_ B]. apply mem_spec in B. contradiction. }
+      rewrite <- (N.sum_support vs ls (fun l => f Src (Lft l)) vs_nodup Hls Hlsv).
+      2: { intros l _ Hl. apply f_off. cbn -[ind mem]. apply mem_false in Hl. rewrite Hl. reflexivity. }
+      unfold N.value, N.outflow, N.inflow. rewrite !sum_nodes.
+      rewrite (f_off Src Src eq_refl), (f_off Src Snk eq_refl), (f_off Snk Src eq_refl).
+      rewrite (sum_zero vs (fun v => f Src (Rgt v))) by (intros v _; apply f_off; reflexivity).
+      rewrite (sum_zero vs (fun v => f (Lft v) Src)) by (intros v _; apply f_off; reflexivity).
+      rewrite (sum_zero vs (fun v => f (Rgt v) Src)) by (intros v _; apply f_off; reflexivity).
+      unfold ZGroup.sub. lia.
+    Qed.
+  End ToMatching.
+
+  (** A flow gives a matching, from [ls], with as many pairs as the flow is
+      worth. *)
+  Theorem flow_matching f : feasible f ->
+    matching g (fms f) /\ (forall l r, In (l, r) (fms f) -> In l ls) /\ value f = Z.of_nat (length (fms f)).
+  Proof.
+    intro Hf. split; [exact (fms_matching f Hf) |]. split; [| exact (fms_value f Hf)].
+    intros l r H'. exact (proj1 (proj1 (in_fms f Hf l r) H')).
+  Qed.
+
+  (** So a maximum flow gives a maximum matching: no matching has more
+      pairs from [ls]. *)
+  Theorem max_flow_matching f : feasible f -> (forall f', feasible f' -> value f' <= value f) ->
+    matching g (fms f) /\ (forall l r, In (l, r) (fms f) -> In l ls) /\
+    forall ms, matching g ms -> (length (ms' ms) <= length (fms f))%nat.
+  Proof.
+    intros Hf Hmax. destruct (flow_matching f Hf) as (Hq1 & Hq2 & Hq3). split; [exact Hq1 |]. split; [exact Hq2 |].
+    intros ms Hm. destruct (matching_value ms Hm) as (f' & Hf' & Hv). pose proof (Hmax f' Hf') as L. lia.
+  Qed.
 End Unit.
 
 (** ** With Hall's theorem *)
@@ -447,7 +662,7 @@ Module HallFlow (S : SetSig) (M : MapSig with Definition key := S.elt).
     Theorem hall_flow : hall_condition g ls <-> exists f, feasible f /\ value f = Z.of_nat (length ls).
     Proof.
       rewrite (AL.hall_theorem g Hwf ls). split.
-      - intros (ms & Hm & Hs). exact (matching_flow g ls Hwf Hls Hlsv ms Hm Hs).
+      - intros (ms & Hm & Hs). exact (matching_flow g ls Hwf Hls ms Hm Hs).
       - intros (f & Hf & Hv). apply (AL.hall_theorem g Hwf ls). exact (flow_hall g ls Hwf Hls Hlsv f Hf Hv).
     Qed.
 

@@ -197,6 +197,15 @@ capacity up in, where the legacy code has a mutable table. Fewer rounds
 for next. `heavy` shows why Edmonds-Karp is the default: a
 thousand times fewer rounds.
 
+`unit-maximum-matching-verified` is `Matching.Bipartite.maximum` on the
+`matching/hall` graph itself: it builds the unit network, with sets and maps
+of its nodes made of those of the vertices, runs the same Edmonds-Karp, and
+reads the matching off. It took 71 ms at 300 + 300 and 1.0 s at 1000 + 1000,
+as much as the `unit` flow alone, built by hand: the network costs nothing
+that shows. `saturate`, by augmenting paths in the graph itself, takes 9.5 ms
+at 1000 + 1000, but only finds a matching that saturates one side; `maximum`
+finds one as large as any, saturating or not.
+
 ```sh
 dune exec bench/bench.exe -- -only flow/
 ```

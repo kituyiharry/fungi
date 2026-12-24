@@ -92,7 +92,8 @@
     maximum flows and minimum cuts, by Edmonds-Karp and Ford-Fulkerson, in
     the same graphs, the weights as capacities (algo/flow/Flow.v), and
     [NatHallFlow] has Hall's condition as a maximum flow
-    (algo/flow/HallFlow.v).
+    (algo/flow/HallFlow.v), and [NatFlowMatching] maximum matchings by
+    maximum flows (algo/flow/FlowMatching.v).
 
     [NatUGraph] and [NatArcUGraph] are their undirected graphs ([ugraph],
     GraphUndirected.v), with the same check. *)
@@ -119,7 +120,7 @@ From Fungi.spec Require FibHeap.
 From Fungi.support Require FibHeap UnionFind.
 From Fungi.algo.span Require Edges Kruskal Prim.
 From Fungi.algo.path Require Relax Single All.
-From Fungi.algo.flow Require Flow HallFlow.
+From Fungi.algo.flow Require Flow HallFlow FlowMatching.
 
 (** The vertices of the models below: [nat], with its boolean equality. The
     list implementations take any [EqSig]. *)
@@ -737,11 +738,13 @@ Module ZAllPaths := All.AllPairsLaws ZWeight NatEq NatSet NatMap ZDist ZDistHeap
 
 (** Maximum flows and minimum cuts, by Edmonds-Karp and Ford-Fulkerson, with
     integer capacities, over the directed graphs and the undirected ones
-    (algo/flow/Flow.v); and Hall's condition as a maximum flow
-    (algo/flow/HallFlow.v). *)
+    (algo/flow/Flow.v); Hall's condition as a maximum flow
+    (algo/flow/HallFlow.v); and maximum matchings by maximum flows
+    (algo/flow/FlowMatching.v). *)
 Module ZFlow           := Flow.FlowLaws ZWeight NatSet NatMap NatView.
 Module ZUndirectedFlow := Flow.FlowLaws ZWeight NatSet NatMap NatUndirectedView.
 Module NatHallFlow     := HallFlow.HallFlow NatSet NatMap.
+Module NatFlowMatching := FlowMatching.FlowMatchingLaws NatSet NatMap.
 
 (** The two models agree: the same construction script builds equivalent
     graphs with each, by [gequiv_gc_run]. *)
