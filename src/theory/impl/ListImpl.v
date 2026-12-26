@@ -125,6 +125,8 @@ From Fungi.algo.flow Require Flow HallFlow FlowMatching.
 From Fungi.algo.scc Require OnlineConnectivity.
 From Fungi.algo.flow Require OnlineFlow OnlineMatching.
 From Fungi.algo.path Require OnlinePaths.
+From Fungi.algo.span Require OnlineSpanning.
+From Fungi.algo.toposort Require OnlineTopoSort.
 
 (** The vertices of the models below: [nat], with its boolean equality. The
     list implementations take any [EqSig]. *)
@@ -665,6 +667,9 @@ Module NatWeight <: LawfulWeightSig with Definition t := nat.
   Proof. unfold leb. rewrite !Nat.leb_le. lia. Qed.
   Lemma add_leb_mono x y z : leb x y = true -> leb (add x z) (add y z) = true.
   Proof. unfold leb, add. rewrite !Nat.leb_le. lia. Qed.
+  (* the online forest needs it (algo/span/OnlineSpanning.v) *)
+  Lemma add_leb_cancel x y z : leb (add x z) (add y z) = true -> leb x y = true.
+  Proof. unfold leb, add. rewrite !Nat.leb_le. lia. Qed.
 End NatWeight.
 
 (** Kruskal's algorithm over the directed graphs and the undirected ones,
@@ -751,13 +756,16 @@ Module NatHallFlow     := HallFlow.HallFlow NatSet NatMap.
 Module NatFlowMatching := FlowMatching.FlowMatchingLaws NatSet NatMap.
 
 (** The online variants, kept up to date as the graph changes: connectivity
-    over the union-find, and the maximum flows, the maximum matchings and the
-    shortest paths between every two vertices, each over the offline
-    algorithm above that it continues. *)
+    over the union-find, and the maximum flows, the maximum matchings, the
+    shortest paths between every two vertices, the minimum spanning forests
+    and the topological orders, each over the offline algorithm above that
+    it continues. *)
 Module NatConnectivity   := OnlineConnectivity.ConnectivityLaws NatUndirected NatEq NatUnionFind NatSet NatMap.
 Module ZOnlineFlow       := OnlineFlow.OnlineFlowLaws ZWeight NatSet NatMap NatGraph.
 Module NatOnlineMatching := OnlineMatching.OnlineMatchingLaws NatSet NatMap NatUndirected.
 Module ZOnlinePaths      := OnlinePaths.OnlinePathsLaws ZWeight NatEq NatSet NatMap ZDist ZDistHeap NatGraph.
+Module NatOnlineSpanning := OnlineSpanning.OnlineSpanningLaws NatWeight NatEq NatUnionFind NatEdge NatEdgeHeap NatUndirected.
+Module NatOnlineTopo     := OnlineTopoSort.OnlineTopoSortLaws NatSet NatGraph.
 
 (** With integer capacities, Ford-Fulkerson ends: [fuel] more than the
     capacity out of [s], less the value of [f], is enough. *)

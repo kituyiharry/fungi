@@ -16,8 +16,10 @@
    ../../../theory/model/Sigs.v
    ../../../theory/model/View.v
    ../../../theory/algo/acyclic/FindCycle.v
+   ../../../theory/model/Directed.v
+   ../../../theory/algo/toposort/OnlineTopoSort.v
    ../../../theory/algo/toposort/TopoSort.v))
  (action
   (run ../../../../scripts/extract_docs.exe -shared %{sigs} -from
-   "src/theory/algo/toposort/TopoSort.v"
+   "src/theory/algo/toposort/TopoSort.v and OnlineTopoSort.v"
    -pair %{targets} %{ml} %{src})))

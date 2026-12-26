@@ -13,6 +13,9 @@
       spec/FibHeap.v), and the view of a graph with its weights
       ([WeightedViewSig], View.v). So the union-find and the heap can be any
       that keep their laws.
+      [kruskal_edges vs es] runs it on a list of edges [es] between the
+      vertices [vs]: [kruskal g] on those of a graph [g], and the online
+      forest (OnlineSpanning.v) on its forest and a new edge.
     - [KruskalLaws] proves it, for every graph [g] that keeps the laws of its
       view ([kruskal_msf]): [kruskal g] is a minimum spanning forest of the
       weighted edges of [g] ([msf], Forest.v). That is:
@@ -20,6 +23,8 @@
       - [kruskal_forest]: it has no cycle;
       - [kruskal_conn]: it joins the vertices that the edges of [g] join;
       - [kruskal_min]: no other such forest costs less.
+      [kruskal_edges_msf] is the same for [kruskal_edges vs es], for any
+      edges [es] whose ends are in [vs].
       With [conn_wedges] (Edges.v), if every edge of [g] has a weight, the
       vertices it joins are those that [g] joins.
 
@@ -83,13 +88,20 @@ Module Kruskal (W : LawfulWeightSig) (V : EqSig) (U : spec.UnionFind.UnionFindOf
       end
     end.
 
+  (** [kruskal_edges vs es]: a minimum spanning forest of the edges [es],
+      whose ends are among the vertices [vs], in the order in which they were
+      chosen, the lightest first. [kruskal] runs it on the edges of a graph;
+      the online forest (OnlineSpanning.v) on those of its forest and the
+      new ones. *)
+  Definition kruskal_edges (vs : list V.t) (es : list edge) : list edge :=
+    rev (choose (length es) (fold_left (fun h e => H.insert e h) es H.empty)
+                (singletons vs) []).
+
   (** [kruskal g]: a minimum spanning forest of [g], as its edges [(u, v, w)],
       in the order in which they were chosen, the lightest first. Each is an
       edge [u -> v] of [g] of weight [w]. *)
   Definition kruskal (g : G.graph W.t) : list edge :=
-    let es := wedges_of g in
-    rev (choose (length es) (fold_left (fun h e => H.insert e h) es H.empty)
-                (singletons (G.vertices_of g)) []).
+    kruskal_edges (G.vertices_of g) (wedges_of g).
 End Kruskal.
 
 (** ** What is proved *)
@@ -123,19 +135,14 @@ Module KruskalLaws (W : LawfulWeightSig) (V : EqSig) (U : spec.UnionFind.LawfulU
       intros [H | [[<- | Ha] ->]]; auto.
   Qed.
 
-  Section Proofs.
-    Variable g : G.graph W.t.
-    Hypothesis Hg : G.inv g.
+  (** Over any list of edges [E] whose ends are among the vertices [vs]. *)
+  Section Edges.
+    Variable vs : list V.t.
+    Variable E : list edge.
+    Hypothesis ends_vertex : forall e, In e E -> In (src e) vs /\ In (dst e) vs.
 
-    #[local] Notation E  := (wedges_of g).
-    #[local] Notation vs := (G.vertices_of g).
-
-    (* the ends of an edge are vertices *)
-    Lemma ends_vertex e : In e E -> In (src e) vs /\ In (dst e) vs.
-    Proof. apply VE.wedges_vertex, Hg. Qed.
-
-    (** The invariant of [choose]: [h] has edges of [g], [u] holds the trees
-        of the forest [T], the edges of [g] that are not in [h] any more
+    (** The invariant of [choose]: [h] has edges of [E], [u] holds the trees
+        of the forest [T], the edges of [E] that are not in [h] any more
         join vertices that [T] joins, and [T] is a forest that can be grown
         into a minimum one. *)
     Definition ok (h : H.t) (u : U.t) (T : list edge) : Prop :=
@@ -239,16 +246,27 @@ Module KruskalLaws (W : LawfulWeightSig) (V : EqSig) (U : spec.UnionFind.LawfulU
         + apply (ok_done h u T Hok). apply H.delete_min_none, Hd.
     Qed.
 
-    (** [kruskal g] is a minimum spanning forest of the edges of [g]. *)
-    Theorem kruskal_msf : MF.msf E (kruskal g).
+    (** [kruskal_edges vs E] is a minimum spanning forest of [E]. *)
+    Theorem kruskal_edges_msf : MF.msf E (kruskal_edges vs E).
     Proof.
-      unfold kruskal. apply (MF.msf_perm _ (choose (length E)
+      unfold kruskal_edges. apply (MF.msf_perm _ (choose (length E)
         (fold_left (fun h e => H.insert e h) E H.empty) (singletons vs) [])).
       - apply Permutation_rev.
       - apply choose_msf; [exact ok_init |].
         destruct (HF.insert_all E H.empty H.inv_empty) as [_ Hp].
         rewrite H.elements_empty, app_nil_r in Hp. symmetry. apply Permutation_length, Hp.
     Qed.
+  End Edges.
+
+  Section Proofs.
+    Variable g : G.graph W.t.
+    Hypothesis Hg : G.inv g.
+
+    #[local] Notation E  := (wedges_of g).
+
+    (** [kruskal g] is a minimum spanning forest of the edges of [g]. *)
+    Theorem kruskal_msf : MF.msf E (kruskal g).
+    Proof. apply kruskal_edges_msf. intros e He. apply VE.wedges_vertex; assumption. Qed.
 
     (** Its edges are edges of [g]. *)
     Corollary kruskal_sub e : In e (kruskal g) -> In e E.

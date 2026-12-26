@@ -81,3 +81,57 @@ module Make (G : View.Weighted) (W : Weight) = struct
 
     include Make_with (G) (W) (Disjoint.Make (Vertex) (Map.Make (Vertex)) (Parray)) (Fibheap.Make)
 end
+
+module type Online = sig
+    type elt
+    type weight
+    type 'w graph
+    type edge = (elt * elt) * weight
+    type t
+    val empty : t
+    val of_graph : weight graph -> t
+    val graph : t -> weight graph
+    val add_vertex : elt -> t -> t
+    val add_edge : elt -> elt -> t -> t
+    val add_weight : weight -> elt -> elt -> t -> t
+    val remove_vertex : elt -> t -> t
+    val remove_edge : elt -> elt -> t -> t
+    val forest : t -> edge list
+    val cost : t -> weight
+end
+
+module Online (G : Sigs.UndirectedSig) (Ord : Set.OrderedType with type t = G.elt) (W : Weight) = struct
+    type elt = G.elt
+    type weight = W.t
+    type 'w graph = 'w G.graph
+    type edge = (elt * elt) * weight
+
+    module Vertex = struct
+        type t = G.elt
+        let compare = Ord.compare
+        let equal x y = Ord.compare x y = 0
+    end
+
+    (* the Kruskal's algorithm of Make, over the view of G with the order
+       Ord, which the online forest runs on its edges *)
+    module Wt = Weight.Monoid (W)
+    module E = Spanning.EdgeOrder (Wt) (Vertex)
+    module Q = Fibheap.Make (E)
+    module Uf = Disjoint.Make (Vertex) (Map.Make (Vertex)) (Parray)
+    module Vw = View.With_weights (View.Of_undirected (G) (Ord)) (G)
+    module K = Spanning.Kruskal (Wt) (Vertex) (Uf) (E) (Q) (Vw)
+    module O = Spanning.OnlineSpanning (Wt) (Vertex) (G) (K)
+
+    type t = O.t
+
+    let empty = O.empty
+    let of_graph = O.of_graph
+    let graph (m : t) = m.O.graph
+    let add_vertex = O.add_vertex
+    let add_edge = O.add_edge
+    let add_weight = O.add_weight
+    let remove_vertex = O.remove_vertex
+    let remove_edge = O.remove_edge
+    let forest (m : t) = m.O.forest
+    let cost = O.cost
+end

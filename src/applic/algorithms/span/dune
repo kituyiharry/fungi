@@ -19,8 +19,10 @@
    ../../../theory/spec/UnionFind.v
    ../../../theory/algo/span/Edges.v
    ../../../theory/algo/span/Kruskal.v
+   ../../../theory/model/UGraph.v
+   ../../../theory/algo/span/OnlineSpanning.v
    ../../../theory/algo/span/Prim.v))
  (action
   (run ../../../../scripts/extract_docs.exe -shared %{sigs} -from
-   "src/theory/algo/span/Edges.v, Kruskal.v and Prim.v"
+   "src/theory/algo/span/Edges.v, Kruskal.v, Prim.v and OnlineSpanning.v"
    -pair %{targets} %{ml} %{src})))

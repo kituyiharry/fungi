@@ -210,3 +210,97 @@ module Make_with
     ]} *)
 module Make (G : View.Weighted) (W : Weight)
     : S with type elt = G.elt and type weight = W.t and type 'w graph = 'w G.graph
+
+(** {1 Online} *)
+
+(** A minimum spanning forest kept up to date as the graph changes, as
+    {!module-Online} gives. Adding an edge, or making one lighter, runs Kruskal's
+    algorithm on the forest and that edge alone, at most [V] edges, where
+    {!S.kruskal} would take all [E] of them again: [O(V log V)]. Adding a
+    vertex, or an edge with no weight, keeps the forest. So does removing an
+    edge or a vertex that the forest does not use, in [O(V)]. Removing one
+    that it uses, or making an edge heavier, runs Kruskal's algorithm on the
+    whole graph again.
+
+    {b What is proved} ([src/theory/algo/span/OnlineSpanning.v]): after
+    every change, the forest is a minimum spanning forest of the weighted
+    edges of the graph, as {!S.kruskal}'s is, and costs the same as the one
+    that {!S.kruskal} gives on the same graph. It rests on the {e cycle
+    property}: an edge that the forest leaves out is no lighter than the
+    edges of the forest on the way between its ends, so it is not needed
+    when an edge is added. That needs weights whose sums can be cancelled:
+    [x + z <= y + z] only if [x <= y]. [Int] (with no overflow), Zarith's
+    [Z] and [Q] are such weights; [Float] is, up to rounding. *)
+module type Online = sig
+    (** The vertices. *)
+    type elt
+
+    (** The weights. *)
+    type weight
+
+    (** The graphs, with weights of type ['w]. *)
+    type 'w graph
+
+    (** An edge [((u, v), w)]: between [u] and [v], of weight [w]. *)
+    type edge = (elt * elt) * weight
+
+    (** A graph, and a minimum spanning forest of it. *)
+    type t
+
+    (** The graph with no vertices. *)
+    val empty : t
+
+    (** [of_graph g]: [g], with a minimum spanning forest, by Kruskal's
+        algorithm. *)
+    val of_graph : weight graph -> t
+
+    (** The graph. *)
+    val graph : t -> weight graph
+
+    (** [add_vertex v m]: [m] with the vertex [v]; the forest stays. *)
+    val add_vertex : elt -> t -> t
+
+    (** [add_edge u v m]: [m] with the edge [u - v], with no weight, which
+        no forest uses: the forest stays. *)
+    val add_edge : elt -> elt -> t -> t
+
+    (** [add_weight w u v m]: [m] with the weight [w] on the edge [u - v].
+        New or lighter: the forest grows with it. The same: the forest stays.
+        Heavier: Kruskal's algorithm again. Nothing changes if [u] or [v] is
+        not a vertex. *)
+    val add_weight : weight -> elt -> elt -> t -> t
+
+    (** [remove_vertex v m]: [m] without [v] and its edges. *)
+    val remove_vertex : elt -> t -> t
+
+    (** [remove_edge u v m]: [m] without the edge [u - v]. *)
+    val remove_edge : elt -> elt -> t -> t
+
+    (** [forest m]: a minimum spanning forest of the graph: each of its
+        edges is an edge of the graph, in one of its directions. *)
+    val forest : t -> edge list
+
+    (** [cost m]: the sum of the weights of [forest m]. *)
+    val cost : t -> weight
+end
+
+(** The minimum spanning forest of the graphs of [G], kept up to date. The
+    graph is any verified undirected one, with the order [Ord] on its
+    vertices, as {!View.Of_undirected} takes them; [Ord] must be a total
+    order whose [compare] is [0] only for equal vertices. It uses the
+    union-find and the heap of {!Make}:
+
+    {[
+      module Roads = Ordgraph.Make_undirected (String)
+      module M     = Span.Online (Roads) (String) (Int)
+
+      let m = M.(empty |> add_vertex "a" |> add_vertex "b" |> add_vertex "c"
+                 |> add_weight 3 "a" "b" |> add_weight 1 "b" "c")
+      let m = M.add_weight 1 "c" "a" m   (* a - c joins them for less *)
+      let f = M.forest m                 (* b - c and a - c, each one way *)
+      let c = M.cost m                   (* 2 *)
+
+      module M' = Span.Online (Ugraph.Make (Arcgraph.Make (String))) (String) (Int)
+    ]} *)
+module Online (G : Sigs.UndirectedSig) (Ord : Set.OrderedType with type t = G.elt) (W : Weight)
+    : Online with type elt = G.elt and type weight = W.t and type 'w graph = 'w G.graph

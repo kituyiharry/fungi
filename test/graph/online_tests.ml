@@ -1,9 +1,11 @@
-(* The online algorithms (Scc.Online, Flow.Online, Matching.Online and
-   Shortest.All.Online), against the offline ones on the same
-   graph, after each change of random sequences of changes: connectivity
-   against reachability by brute force, maximum flows against Flow's
-   Dinitz, maximum matchings against Matching.Bipartite, and the shortest
-   paths between every two vertices against Floyd-Warshall (Shortest.All). *)
+(* The online algorithms (Scc.Online, Flow.Online, Matching.Online,
+   Shortest.All.Online, Span.Online and Toposort.Online), against the
+   offline ones on the same graph, after each change of random sequences of
+   changes: connectivity against reachability by brute force, maximum flows
+   against Flow's Dinitz, maximum matchings against Matching.Bipartite, the
+   shortest paths between every two vertices against Floyd-Warshall
+   (Shortest.All), minimum spanning forests against Span's Kruskal, and
+   topological orders against Toposort's sort. *)
 
 open Fungi
 open Alcotest
@@ -245,6 +247,131 @@ let paths_unit () =
     check bool "gone" true (P.negative_cycle p = None);
     check (option int) "back" (Some 5) (P.distance p 1 3)
 
+(* ** Minimum spanning forests *)
+
+module S = Span.Online (U) (Int) (Int)
+module K = Span.Make (U) (Int)
+
+let span_apply m = function
+    | Add_vertex v -> S.add_vertex v m
+    | Add_edge (u, v) -> S.add_edge u v m
+    | Add_weight (u, v, w) -> S.add_weight w u v m
+    | Remove_vertex v -> S.remove_vertex v m
+    | Remove_edge (u, v) -> S.remove_edge u v m
+    | Add_left _ | Remove_left _ -> m
+
+(* whether the edges [es], either way, join [x] and [y] *)
+let joins es x y =
+    let next v = List.concat_map (fun ((a, b), _) -> if a = v then [b] else if b = v then [a] else []) es in
+    let rec go seen = function
+        | [] -> List.mem y seen
+        | v :: rest ->
+            let n = List.filter (fun w -> not (List.mem w seen)) (next v) in
+            go (n @ seen) (n @ rest) in
+    x = y || go [x] [x]
+
+(* edges of the graph, with their weights, no cycle, joining what the graph
+   joins, and costing what Kruskal's forest does *)
+let span_agrees m =
+    let g = S.graph m in
+    let f = S.forest m in
+    let vs = List.init 6 Fun.id in
+    let rec acyclic seen = function
+        | [] -> true
+        | (((u, v), _) as e) :: rest -> not (joins seen u v) && acyclic (e :: seen) rest in
+    List.for_all (fun ((u, v), w) -> U.weight_of g u v = Some w) f
+    && acyclic [] f
+    && List.for_all (fun x -> List.for_all (fun y -> joins f x y = joins (K.edges g) x y) vs) vs
+    && S.cost m = K.cost (K.kruskal g)
+
+let span_prop ops =
+    let rec go m = function
+        | [] -> true
+        | op :: rest -> let m = span_apply m op in span_agrees m && go m rest in
+    go S.empty ops
+
+module Roads = Ordgraph.Make_undirected (String)
+module R = Span.Online (Roads) (String) (Int)
+
+let span_unit () =
+    let m = S.(empty |> add_vertex 1 |> add_vertex 2 |> add_vertex 3 |> add_weight 3 1 2 |> add_weight 1 2 3) in
+    check int "two edges" 4 (S.cost m);
+    let m = S.add_weight 1 3 1 m in
+    check int "a lighter way" 2 (S.cost m);
+    let m = S.add_weight 5 2 3 m in
+    check int "heavier: again" 4 (S.cost m);
+    let m = S.remove_edge 1 3 m in
+    check int "without it" 8 (S.cost m);
+    let m = S.remove_vertex 2 m in
+    check int "nothing joined" 0 (S.cost m);
+    (* the example of span.mli *)
+    let r = R.(empty |> add_vertex "a" |> add_vertex "b" |> add_vertex "c"
+               |> add_weight 3 "a" "b" |> add_weight 1 "b" "c") in
+    let r = R.add_weight 1 "c" "a" r in
+    check int "the example" 2 (R.cost r);
+    check int "two edges" 2 (List.length (R.forest r))
+
+(* ** Topological orders *)
+
+module T = Toposort.Online (N) (Int)
+module TS = Toposort.Make (N)
+
+let topo_apply o = function
+    | Add_vertex v -> T.add_vertex v o
+    | Add_edge (u, v) -> T.add_edge u v o
+    | Add_weight (u, v, w) -> T.add_weight w u v o
+    | Remove_vertex v -> T.remove_vertex v o
+    | Remove_edge (u, v) -> T.remove_edge u v o
+    | Add_left _ | Remove_left _ -> o
+
+(* [l] lists each vertex of [g] once, every edge going forward *)
+let is_order g l =
+    let rec pos x i = function [] -> -1 | y :: l -> if y = x then i else pos x (i + 1) l in
+    List.sort compare l = List.sort compare (N.vertices_of g)
+    && List.length (List.sort_uniq compare l) = List.length l
+    && List.for_all (fun u -> List.for_all (fun v -> pos u 0 l < pos v 0 l) (N.succs_of g u)) l
+
+(* [c] is a cycle of [g]: each vertex once, an edge from each to the next,
+   and from the last to the first *)
+let is_cycle g c =
+    let rec edges = function
+        | x :: (y :: _ as l) -> N.has_edge g x y && edges l
+        | _ -> true in
+    c <> [] && List.length (List.sort_uniq compare c) = List.length c
+    && edges (c @ [List.hd c])
+
+let topo_agrees o =
+    let g = T.graph o in
+    let vs = List.init 6 Fun.id in
+    (match T.sort o with Ok l -> is_order g l | Error c -> is_cycle g c)
+    && T.is_dag o = TS.is_dag g
+    && List.for_all (fun u -> List.for_all (fun v ->
+         Option.is_none (T.try_add_edge u v o) = not (TS.is_dag (N.add_edge u v g))) vs) vs
+
+let topo_prop ops =
+    let rec go o = function
+        | [] -> true
+        | op :: rest -> let o = topo_apply o op in topo_agrees o && go o rest in
+    go T.empty ops
+
+module Plan = Ordgraph.Make_ord (String)
+module PL = Toposort.Online (Plan) (String)
+module PS = Toposort.Make (Plan)
+
+let topo_unit () =
+    (* the example of toposort.mli *)
+    let p = PL.(empty |> add_vertex "wake" |> add_vertex "dress" |> add_vertex "shower"
+               |> add_edge "shower" "dress" |> add_edge "wake" "shower") in
+    check (option (list string)) "the order" (Some ["wake"; "shower"; "dress"]) (PL.order p);
+    check bool "refused" true (Option.is_none (PL.try_add_edge "dress" "wake" p));
+    check bool "accepted" true (Option.is_some (PL.try_add_edge "wake" "dress" p));
+    let p = PL.add_edge "dress" "wake" p in
+    check bool "a cycle" false (PL.is_dag p);
+    let p = PL.remove_edge "wake" "shower" p in
+    check bool "gone" true (PL.is_dag p);
+    (* sorted again, by the sort of Toposort.Make *)
+    check (option (list string)) "sorted again" (PS.order (PL.graph p)) (PL.order p)
+
 let () =
     run "Online" [
         "connectivity", [
@@ -270,5 +397,17 @@ let () =
             QCheck_alcotest.to_alcotest
               (QCheck.Test.make ~count:300 ~name:"as Floyd-Warshall, after each change"
                  (ops_arb ~n:6 ~lo:(-2) ~hi:8 ~sides:false) paths_prop);
+        ];
+        "spanning", [
+            test_case "lighter, heavier, removed" `Quick span_unit;
+            QCheck_alcotest.to_alcotest
+              (QCheck.Test.make ~count:300 ~name:"as Kruskal's, after each change"
+                 (ops_arb ~n:6 ~lo:(-3) ~hi:9 ~sides:false) span_prop);
+        ];
+        "toposort", [
+            test_case "reordered, refused, cycle" `Quick topo_unit;
+            QCheck_alcotest.to_alcotest
+              (QCheck.Test.make ~count:300 ~name:"as Toposort, after each change"
+                 (ops_arb ~n:6 ~lo:1 ~hi:3 ~sides:false) topo_prop);
         ];
     ]

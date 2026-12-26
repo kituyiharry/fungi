@@ -33,7 +33,9 @@
     - [FindCycle.Cycles] -> [findcycle.ml]: finding a cycle, as a functor over
       a set of vertices and the view of a graph.
     - [TopoSort.TopoSort] -> [topological.ml]: sorting a graph topologically,
-      as a functor over a set of vertices and the view of a graph.
+      as a functor over a set of vertices and the view of a graph; and
+      [OnlineTopoSort.OnlineTopoSort], the order of a directed graph kept up
+      to date as it changes.
     - [Clique.Cliques] -> [bronkerbosch.ml]: the maximal cliques of a graph,
       as a functor over a set of vertices, a map from them and the view of a
       graph.
@@ -66,8 +68,10 @@
       minimum spanning trees, as functors over the weights ([WeightSig]), an
       equality on the vertices, a union-find of them or a set, the edges
       ordered by weight ([EdgeOrder]) and a heap of them, and the view of a
-      graph with its weights. [Span] (algorithms/span/span.ml) applies them
-      to [Disjoint], [Fibheap] and OCaml's sets.
+      graph with its weights; and [OnlineSpanning.OnlineSpanning], the
+      minimum spanning forest of an undirected graph kept up to date as it
+      changes. [Span] (algorithms/span/span.ml) applies them to [Disjoint],
+      [Fibheap] and OCaml's sets.
     - [Relax.QOrder] and [Single.SingleSource] -> [singlesource.ml]: shortest
       paths from a vertex, by Dijkstra's algorithm and Bellman-Ford, as
       functors over the weights ([WeightSig]), an equality on the vertices, a
@@ -156,6 +160,8 @@ From Fungi.algo.flow Require Flow FlowMatching.
 From Fungi.algo.scc Require OnlineConnectivity.
 From Fungi.algo.flow Require OnlineFlow OnlineMatching.
 From Fungi.algo.path Require OnlinePaths.
+From Fungi.algo.span Require OnlineSpanning.
+From Fungi.algo.toposort Require OnlineTopoSort.
 
 (** ** Rocq's list functions as OCaml's [List]
 
@@ -207,7 +213,7 @@ Extraction "adjarc.ml"   AdjArc.Make.
 Extraction "graphmatrix.ml"
   Matrix.Make GraphMatrix.Conversions UndirectedMatrix.UndirectedConversions.
 Extraction "findcycle.ml" FindCycle.Cycles.
-Extraction "topological.ml" TopoSort.TopoSort.
+Extraction "topological.ml" TopoSort.TopoSort OnlineTopoSort.OnlineTopoSort.
 Extraction "bronkerbosch.ml" Clique.Cliques.
 Extraction "hierholzer.ml" Euler.Trails.
 (* [Init.Nat.min], which Tarjan's algorithm takes of two numbers, would be
@@ -220,7 +226,7 @@ Extraction "disjoint.ml" support.UnionFind.Make.
 (* [wedges_from] is generic over the operations of a view: inlined, each
    algorithm has the loops themselves, over its own view. *)
 Extraction Inline Edges.wedges_from.
-Extraction "spanning.ml" Edges.EdgeOrder Kruskal.Kruskal Prim.Prim.
+Extraction "spanning.ml" Edges.EdgeOrder Kruskal.Kruskal Prim.Prim OnlineSpanning.OnlineSpanning.
 (* From here on, a Rocq [sum] is OCaml's [Either.t], whose constructors are in
    the same order, and [pred] is inlined. They come here, so that the files
    above stay as they were: only singlesource.ml and allpairs.ml have them. *)

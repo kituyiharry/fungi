@@ -99,3 +99,97 @@ module Make (G : View.S) : sig
     (** [is_dag g]: whether [g] has no cycle, following its arcs. *)
     val is_dag : 'w G.graph -> bool
 end
+
+(** {1 Online} *)
+
+(** A topological order kept up to date as the graph changes, as {!module-Online}
+    gives: to build a plan, or a graph of modules, an edge at a time, and
+    know at once when one would close a cycle.
+
+    When an edge [u -> v] is added and [u] comes before [v] already, the
+    order stays. Otherwise only the vertices from [v] to [u] in the order
+    can move, as in the algorithm of Pearce and Kelly: those that [v]
+    reaches go after the others. That reads the edges out of those vertices
+    alone, where {!Make.sort} reads every edge, though moving them in a list
+    takes time [O(V)]. If [v] reaches [u], the edge closes a cycle: {!Make}'s
+    sort runs again, and gives one. Adding a vertex puts it first. Removing a
+    vertex or an edge keeps the order. Once there is a cycle, adding keeps
+    it, and removing sorts again.
+
+    {b What is proved} ([src/theory/algo/toposort/OnlineTopoSort.v]): after
+    every change, [sort] gives a topological order of the graph, or a cycle
+    of it, as {!Make.sort} is proved to; so [is_dag] is true exactly when
+    the graph has no cycle, which is when {!Make.is_dag} is. And
+    [try_add_edge] refuses an edge exactly when it would close a cycle. *)
+module type Online = sig
+    (** The vertices. *)
+    type elt
+
+    (** The graphs, with weights of type ['w]. *)
+    type 'w graph
+
+    (** A graph, and a topological order of it, or a cycle. *)
+    type 'w t
+
+    (** The graph with no vertices. *)
+    val empty : 'w t
+
+    (** [of_graph g]: [g], with what {!Make.sort} gives. *)
+    val of_graph : 'w graph -> 'w t
+
+    (** The graph. *)
+    val graph : 'w t -> 'w graph
+
+    (** [add_vertex v o]: [o] with the vertex [v], first in the order if it
+        is new. *)
+    val add_vertex : elt -> 'w t -> 'w t
+
+    (** [add_edge u v o]: [o] with the edge [u -> v], if both are vertices.
+        If it closes a cycle, [sort] gives one from then on. *)
+    val add_edge : elt -> elt -> 'w t -> 'w t
+
+    (** [add_weight w u v o]: the same, the edge with the weight [w]. *)
+    val add_weight : 'w -> elt -> elt -> 'w t -> 'w t
+
+    (** [try_add_edge u v o]: [Some (add_edge u v o)], or [None] if the
+        edge would close a cycle, or [o] has one already. *)
+    val try_add_edge : elt -> elt -> 'w t -> 'w t option
+
+    (** [remove_vertex v o]: [o] without [v] and its edges. *)
+    val remove_vertex : elt -> 'w t -> 'w t
+
+    (** [remove_edge u v o]: [o] without the edge [u -> v]. *)
+    val remove_edge : elt -> elt -> 'w t -> 'w t
+
+    (** [sort o]: [Ok l], with [l] the vertices of the graph in a
+        topological order, or [Error c], with [c] a cycle of it, as
+        {!Make.sort} gives. The order may not be the one that {!Make.sort}
+        would give. *)
+    val sort : 'w t -> (elt list, elt list) result
+
+    (** [order o]: the order of [sort o]; [None] if the graph has a cycle. *)
+    val order : 'w t -> elt list option
+
+    (** [is_dag o]: whether the graph has no cycle. *)
+    val is_dag : 'w t -> bool
+end
+
+(** The topological order of the graphs of [G], kept up to date. The graph
+    is any verified directed one, with the order [Ord] on its vertices, as
+    {!View.Of_directed} takes them; [Ord] must be a total order whose
+    [compare] is [0] only for equal vertices:
+
+    {[
+      module Plan = Ordgraph.Make_ord (String)
+      module P    = Toposort.Online (Plan) (String)
+
+      let p = P.(empty |> add_vertex "wake" |> add_vertex "dress" |> add_vertex "shower"
+                 |> add_edge "shower" "dress" |> add_edge "wake" "shower")
+      let o = P.order p                     (* Some ["wake"; "shower"; "dress"] *)
+      let r = P.try_add_edge "dress" "wake" p
+      (* None: dress -> wake -> shower -> dress *)
+
+      module P' = Toposort.Online (Arcgraph.Make (String)) (String)
+    ]} *)
+module Online (G : Sigs.DirectedSig) (Ord : Set.OrderedType with type t = G.elt)
+    : Online with type elt = G.elt and type 'w graph = 'w G.graph

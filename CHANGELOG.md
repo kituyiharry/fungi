@@ -32,6 +32,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     negative cycle that it closes, while removals and heavier weights run
     Floyd-Warshall again. The same distances and failures as Floyd-Warshall
     (`online_offline`).
+  - `Span.Online`: a minimum spanning forest of an undirected graph. A new
+    or lighter edge runs Kruskal's algorithm on the forest and that edge
+    alone, at most `V` edges; removing an edge or a vertex that the forest
+    does not use keeps it; removing one that it uses, or a heavier weight,
+    runs Kruskal's algorithm again. Always a minimum spanning forest
+    (`forest_msf`), costing what Kruskal's does (`online_offline`). It rests
+    on the cycle property, proved for any list of weighted edges
+    (`msf_cross`, `msf_union`, OnlineSpanning.v), which needs weights whose
+    sums cancel (`CancelLaws`): `NatWeight` gains `add_leb_cancel`.
+    `Kruskal` gains `kruskal_edges`, Kruskal's algorithm on a list of edges,
+    which `kruskal` now calls (`kruskal_edges_msf`).
+  - `Toposort.Online`: a topological order of a directed graph, or a cycle.
+    A new edge `u -> v` with `u` already first changes nothing; otherwise
+    the vertices from `v` to `u` that `v` reaches move after the others, as
+    in Pearce and Kelly's algorithm, and if `v` reaches `u` the sort runs
+    again to give the cycle. `try_add_edge` refuses an edge exactly when it
+    would close a cycle (`try_add_edge_spec`). Always an order or a cycle,
+    as the sort gives (`order_sorted`, `order_cyclic`), and a cycle exactly
+    when the sort finds one (`online_offline`).
 
   Each takes any verified graph and an order on its vertices, as
   `View.Of_directed` does: `Scc.Online (Ugraph.Make (Arcgraph.Make (String)))
