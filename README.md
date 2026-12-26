@@ -233,6 +233,23 @@ the same way:
     Net_all.distance tb "B" "A";;                      (* None *)
 ```
 
+`Shortest.Algebra` is one algorithm for the path problems that differ only in
+how weights combine, over a semiring you choose: whether a vertex can be
+reached, the length of a shortest walk, how many walks there are, or the width
+of the widest one. It is extracted from Rocq, with a proof that it adds up the
+weights of the walks, and that over booleans this is reachability, over
+`min` and `+` the shortest walk, and over `+` and `*` the number of walks:
+
+```ocaml
+    module Alg = Shortest.Algebra;;
+    module Reach = Alg.Make(Net)(Alg.Boolean);;
+    module Widest = Alg.Make(Net)(Alg.Bottleneck(Float));;
+
+    Reach.get (Reach.closure (fun _ -> true) g "A") "B";;      (* true *)
+    let width = Option.fold ~none:Alg.Bottom ~some:(fun w -> Alg.Value w);;
+    Widest.get (Widest.closure width g "A") "B";;              (* Alg.Value 2. *)
+```
+
 The legacy `Graph.Path` (`dijkstra`, `astar`, `bellmanford`, `floydwarshall`,
 `johnsons`) is not proved, but the tests check it against these on every pair
 of vertices.

@@ -48,6 +48,7 @@ gives the results as OCaml values.
 | `Span` | `algorithms/span/spanning` | `algo/span/Edges.v`, `Kruskal.v`, `Prim.v`, `OnlineSpanning.v` | `span_tests`, `online_tests` | |
 | `Shortest` | `algorithms/shortest/singlesource` | `algo/path/Walks.v` ... `Single.v` (Dijkstra, Bellman-Ford) | `shortest_tests` | |
 | `Shortest.All` | `algorithms/shortest/allpairs` | `algo/path/Floyd.v`, `Johnson.v`, `All.v`, `OnlinePaths.v` | `shortest_tests`, `online_tests` | `examples/matrix` |
+| `Shortest.Algebra` | `algorithms/shortest/algebraic` | `algo/path/PathAlgebra.v`, `Algebraic.v`, `model/Semirings.v` | `algebra_tests` | |
 | `Matching` | `algorithms/matching/marriage`, `algorithms/flow/maxflow` | `algo/matching/Augment.v`, `GaleShapley.v`, `Matching.v`, `algo/flow/OnlineMatching.v` | `matching_tests`, `online_tests` | `examples/matching` |
 | `Flow` | `algorithms/flow/maxflow` | `algo/flow/Augmenting.v`, `Flow.v`, `FlowMatching.v` (Edmonds-Karp, Ford-Fulkerson, Dinitz), `OnlineFlow.v` | `flow_tests`, `online_tests` | `examples/flow` |
 

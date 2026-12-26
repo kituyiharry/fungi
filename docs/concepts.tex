@@ -82,20 +82,21 @@ operations or laws:
 \begin{tikzcd}[column sep=2.2em, row sep=3.2em, cells={nodes={font=\small}}]
 & \text{monoid} \arrow[d] & & \\
 & \text{commutative monoid} \arrow[dl] \arrow[d] \arrow[dr] & & \\
-\text{semiring} & \text{commutative group} & \text{ordered comm.\ monoid} \arrow[d] & \text{total order} \arrow[l] \\
-& & \text{cancellative} \arrow[d] & \\
+\text{semiring} \arrow[d] & \text{commutative group} & \text{ordered comm.\ monoid} \arrow[d] & \text{total order} \arrow[l] \\
+\text{absorbing semiring} & & \text{cancellative} \arrow[d] & \\
 & & \text{ordered abelian group} &
 \end{tikzcd}
 \]
 \begin{center}
 \small
-\begin{tabular}{@{}>{\raggedright}p{2.6cm}>{\raggedright}p{3.8cm}>{\raggedright}p{4cm}>{\raggedright\arraybackslash}p{3.6cm}@{}}
+\begin{tabular}{@{}>{\raggedright}p{2.4cm}>{\raggedright}p{4.4cm}>{\raggedright}p{3.6cm}>{\raggedright\arraybackslash}p{3.6cm}@{}}
 \toprule
 structure & lawful interface & laws & instances, and users \\
 \midrule
 monoid & \code{LawfulMonoidSig} & \code{add} associative, \code{zero} its identity & sums: \code{msum} \\
 commutative monoid & \code{LawfulCommMonoidSig} & and \code{add} commutative & sums over edges \\
-semiring & \code{LawfulSemiringSig} & \code{mul} a monoid, distributes over \code{add}; \code{zero} absorbs & \code{BoolSemiring}, \code{MinPlus}, \code{CountSemiring} \\
+semiring & \code{LawfulSemiringSig} & \code{mul} a monoid, distributes over \code{add}; \code{zero} absorbs & \code{CountSemiring}; path problems: \code{walks}, \code{upto} \\
+absorbing semiring & \code{LawfulAbsorbSemiringSig} & and $1 + x = 1$ & \code{BoolSemiring}, \code{MinPlus}, \code{MaxMin}; and \code{closure} \\
 commutative group & \code{LawfulNumSig} & \code{sub} undoes \code{add} & \code{ZNum}; the Laplacian \\
 total order & \code{LawfulOrderSig} & total, transitive, antisymmetric & \code{NatOrder}; ordered sets and maps \\
 ordered commutative monoid & \code{LawfulWeightSig} & a total order kept by adding & \code{NatWeight}; spanning trees \\
@@ -185,7 +186,7 @@ of a path problem is the sum of the weights of all paths
 \qquad
 \fn{path_sum}\ \mathit{ps} = \sum_{p \in \mathit{ps}} \fn{prod_list}\ p .
 \]
-The semiring chooses the problem (\code{impl/ListImpl.v}):
+The semiring chooses the problem (\code{model/Semirings.v}):
 \begin{center}
 \small
 \begin{tabular}{@{}llllll@{}}
@@ -195,6 +196,7 @@ instance & $\oplus$ (\code{add}) & $\otimes$ (\code{mul}) & \code{zero} & \code{
 \code{BoolSemiring} & or & and & false & true & whether $v$ can be reached \\
 \code{MinPlus} & min & $+$ & $\infty$ (\code{None}) & $0$ & the length of a shortest path \\
 \code{CountSemiring} & $+$ & $\times$ & $0$ & $1$ & the number of paths \\
+\code{MaxMin} & max & min & $0$ & $\infty$ (\code{None}) & the width of a widest path \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -215,10 +217,39 @@ through an edge is the edge plus the shortest path to it. With
 (their order does not matter), \code{path_sum_extend_r} extends on the other
 end.
 
-The algorithms themselves are written over ordered weights
-(\code{LawfulPathWeightSig}), not over \code{SemiringSig}: they need to
-compare, and to stop. The semiring interface says what they compute; the
-ordered one, how.
+\subsection{One algorithm for every semiring}
+
+\code{algo/path/PathAlgebra.v} is written over \code{SemiringSig} alone,
+and does just that: a vector holds, for each vertex, the sum of the walks to
+it so far, and a step multiplies each by the edges out of its vertex, every
+walk extended at once by distributivity. After $k$ steps, the vector is the
+sum over the walks of exactly $k$ edges (\rocq{walks_spec}{algo/path/PathAlgebra.v}),
+and a running sum gives those of at most $k$ (\code{upto_spec}). Both hold in
+any semiring, for any list of those walks, in any order.
+
+The sum over \emph{all} walks needs one more law. With a cycle there are
+infinitely many walks; but if $1 \oplus x = 1$ (\code{AbsorbLaws} in
+\code{model/Sigs.v}), a walk $a \otimes e$ absorbs the walk
+$a \otimes c \otimes e$ that goes round the cycle $c$ on the way:
+\[
+a e \oplus a c e = a (1 \oplus c) e = a e .
+\]
+So the walks with fewer edges than there are vertices are enough: the
+\code{closure} is their sum (\code{closure_spec}), and no walk, however
+long, adds anything to it (\rocq{closure_absorbs}{algo/path/PathAlgebra.v}).
+Booleans have the law, and so do \code{min} and $+$ over weights at least
+zero, and \code{max} and \code{min}; counting does not, and has no closure,
+only \code{walks} and \code{upto}. Over the view of a graph
+(\code{algo/path/Algebraic.v}), three semirings are proved to compute what
+they should, against the spec: \code{closure_reachable} (booleans give
+reachability), \code{closure_shortest} (\code{min} and $+$ give the shortest
+walk) and \code{walks_count} ($+$ and $\times$ count the walks).
+
+The other shortest-path algorithms are written over ordered weights
+(\code{LawfulPathWeightSig}), not over \code{SemiringSig}: they compare, so
+that Dijkstra settles each vertex once and Bellman--Ford detects a negative
+cycle, which no semiring can express. The semiring says what all of them
+compute; the order, how some of them compute it faster.
 
 \begin{reading}
 Sets of paths, as formal sums of words of edges, are the free semiring on

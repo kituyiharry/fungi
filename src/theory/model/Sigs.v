@@ -226,7 +226,8 @@ Module Type LawfulCommMonoidSig := MonoidSig <+ MonoidLaws <+ CommLaws.
       +      *      0       1        the number of paths
       max    min    0       inf      the width of a widest path
 >>
-    ListImpl.v has the first three. *)
+    Semirings.v has all four, and algo/path/PathAlgebra.v the algorithm that
+    computes the [add] of all walks over any of them. *)
 Module Type SemiringSig.
   Include MonoidSig.
   (** The identity of [mul]: the weight of the path with no edges. *)
@@ -250,6 +251,21 @@ Module Type SemiringLaws (Import S : SemiringSig).
 End SemiringLaws.
 
 Module Type LawfulSemiringSig := SemiringSig <+ MonoidLaws <+ CommLaws <+ SemiringLaws.
+
+(** Going round a cycle adds nothing: [add one x = one], so a walk [a * e]
+    absorbs the walk [a * c * e] that goes round [c] on the way. Then the
+    [add] over all the walks, infinitely many with a cycle, is the [add] over
+    those that repeat no vertex, and a path algorithm can stop
+    (algo/path/PathAlgebra.v, [closure]). [or] and [and] have it, and [min]
+    and [+] over weights at least [zero], and [max] and [min]; [+] and [*],
+    which count the walks, do not. With it, [add] is idempotent:
+    [add x x = x]. *)
+Module Type AbsorbLaws (Import S : SemiringSig).
+  Axiom add_1_l : forall x, add one x = one.
+End AbsorbLaws.
+
+Module Type LawfulAbsorbSemiringSig :=
+  SemiringSig <+ MonoidLaws <+ CommLaws <+ SemiringLaws <+ AbsorbLaws.
 
 (** ** Numbers *)
 

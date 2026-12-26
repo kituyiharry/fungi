@@ -1,11 +1,12 @@
 ; Shortest paths from a vertex, by Dijkstra's algorithm and Bellman-Ford, and
-; between every two vertices, by Floyd-Warshall and Johnson's algorithm.
-; singlesource.ml(i) and allpairs.ml(i) are extracted from the Rocq theory in
+; between every two vertices, by Floyd-Warshall and Johnson's algorithm; and
+; path problems over any semiring. singlesource.ml(i), allpairs.ml(i) and
+; algebraic.ml(i) are extracted from the Rocq theory in
 ; ../../../theory/algo/path, and Shortest (shortest.ml) is the handwritten
 ; wrapper to use from OCaml.
 ;
 ; The rules are like those in ../../internals/dune, which says how they work.
-; They write singlesource.ml(i) and allpairs.ml(i) here at each build: edit the
+; They write singlesource.ml(i), allpairs.ml(i) and algebraic.ml(i) here at each build: edit the
 ; Rocq files, not these. The modules that allpairs.ml has the same as
 ; singlesource.ml, Dijkstra and BellmanFord, are made those of Singlesource
 ; (-alias, ../../../../scripts/extract_docs.ml).
@@ -56,4 +57,21 @@
  (action
   (run ../../../../scripts/extract_docs.exe -shared %{sigs} -alias Singlesource %{sml} -from
    "src/theory/algo/path/Walks.v, Relax.v, Dijkstra.v, BellmanFord.v, Floyd.v, Johnson.v, All.v and OnlinePaths.v"
+   -pair %{targets} %{ml} %{src})))
+
+(rule
+ (targets algebraic.ml algebraic.mli)
+ (mode promote)
+ (deps
+  (:ml  ../../../extract/algebraic.ml)
+  (:mli ../../../extract/algebraic.mli)
+  (:sigs ../../../applic/sigs/sigs.raw)
+  (:src
+   ../../../theory/model/Sigs.v
+   ../../../theory/model/View.v
+   ../../../theory/algo/path/PathAlgebra.v
+   ../../../theory/algo/path/Algebraic.v))
+ (action
+  (run ../../../../scripts/extract_docs.exe -shared %{sigs} -from
+   "src/theory/algo/path/PathAlgebra.v and Algebraic.v"
    -pair %{targets} %{ml} %{src})))

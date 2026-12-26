@@ -166,3 +166,109 @@ module All = struct
         let negative_cycle = O.negative_cycle
     end
 end
+
+module Algebra = struct
+    module type Semiring = sig
+        type t
+        val zero : t
+        val one : t
+        val add : t -> t -> t
+        val mul : t -> t -> t
+    end
+
+    module type S = sig
+        type elt
+        type value
+        type 'w graph
+        type vec
+        type table
+        val get : vec -> elt -> value
+        val bindings : vec -> (elt * value) list
+        val walks : ('w option -> value) -> 'w graph -> int -> elt -> vec
+        val upto : ('w option -> value) -> 'w graph -> int -> elt -> vec
+        val closure : ('w option -> value) -> 'w graph -> elt -> vec
+        val closures : ('w option -> value) -> 'w graph -> table
+        val entry : table -> elt -> elt -> value
+    end
+
+    module Make (G : View.Weighted) (R : Semiring) = struct
+        type elt = G.elt
+        type value = R.t
+        type 'w graph = 'w G.graph
+
+        module V = struct
+            type t = G.elt
+            let equal x y = G.compare x y = 0
+        end
+
+        module M = View.Vmap (G)
+        module A = Algebraic.Algebraic (R) (V) (M) (G)
+
+        type vec = A.vec
+        type table = vec M.t
+
+        let get = A.get
+        let bindings (x : vec) = M.bindings x
+        let walks lift g k s = A.walks lift g k s
+        let upto lift g k s = A.upto lift g k s
+        let closure lift g s = A.closure lift g s
+        let closures lift g = A.closures lift g
+
+        let entry (tb : table) s t =
+            match M.find_opt s tb with
+            | Some x -> A.get x t
+            | None -> if G.compare s t = 0 then R.one else R.zero
+    end
+
+    module Boolean = struct
+        type t = bool
+        let zero = false
+        let one = true
+        let add = ( || )
+        let mul = ( && )
+    end
+
+    module Counting = struct
+        type t = int
+        let zero = 0
+        let one = 1
+        let add = ( + )
+        let mul = ( * )
+    end
+
+    module Tropical (W : Weight.S) = struct
+        type t = W.t option
+        let zero = None
+        let one = Some W.zero
+
+        let add x y =
+            match x, y with
+            | None, z | z, None -> z
+            | Some a, Some b -> if W.compare a b <= 0 then x else y
+
+        let mul x y =
+            match x, y with
+            | Some a, Some b -> Some (W.add a b)
+            | _ -> None
+    end
+
+    type 'a bound = Bottom | Value of 'a | Top
+
+    module Bottleneck (W : Weight.Ordered) = struct
+        type t = W.t bound
+        let zero = Bottom
+        let one = Top
+
+        let add x y =
+            match x, y with
+            | Top, _ | _, Top -> Top
+            | Bottom, z | z, Bottom -> z
+            | Value a, Value b -> if W.compare a b >= 0 then x else y
+
+        let mul x y =
+            match x, y with
+            | Bottom, _ | _, Bottom -> Bottom
+            | Top, z | z, Top -> z
+            | Value a, Value b -> if W.compare a b <= 0 then x else y
+    end
+end

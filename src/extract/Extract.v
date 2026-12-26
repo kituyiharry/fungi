@@ -85,6 +85,12 @@
       and [OnlinePaths.OnlinePaths], the same kept up to date as a graph
       changes, over Floyd-Warshall. [Shortest.All] applies them as
       [Shortest] does [singlesource.ml].
+    - [Algebraic.Algebraic] -> [algebraic.ml]: path problems over a semiring
+      ([SemiringSig]): the [add] over the walks from a vertex of the [mul] of
+      the weights of their edges, for walks of [k] edges, of at most [k], or
+      all of them where [one] absorbs, as a functor over the semiring, an
+      equality on the vertices, a map of them and the view of a graph with
+      its weights. [Shortest.Algebra] applies it to OCaml's maps.
     - [Matching.Hall] and [Matching.Stable] -> [marriage.ml]: matchings, as
       functors over a set of vertices, a map from them and the view of a
       graph: one that saturates a list of vertices, by augmenting paths, or
@@ -160,6 +166,7 @@ From Fungi.algo.flow Require Flow FlowMatching.
 From Fungi.algo.scc Require OnlineConnectivity.
 From Fungi.algo.flow Require OnlineFlow OnlineMatching.
 From Fungi.algo.path Require OnlinePaths.
+From Fungi.algo.path Require Algebraic.
 From Fungi.algo.span Require OnlineSpanning.
 From Fungi.algo.toposort Require OnlineTopoSort.
 
@@ -234,6 +241,7 @@ Extract Inductive sum => "Either.t" [ "Either.Left" "Either.Right" ].
 Extract Inlined Constant Init.Nat.pred => "(fun n -> Stdlib.max 0 (n - 1))".
 Extraction "singlesource.ml" Relax.QOrder Single.SingleSource.
 Extraction "allpairs.ml" All.AllPairs OnlinePaths.OnlinePaths.
+Extraction "algebraic.ml" Algebraic.Algebraic.
 (* After the [sum] above: [saturate] gives an [Either.t]. *)
 Extraction "marriage.ml" Matching.Hall Matching.Stable.
 (* [Init.Nat.mul], for the number of rounds that is enough in [FlowMatching],

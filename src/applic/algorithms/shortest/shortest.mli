@@ -414,3 +414,161 @@ module All : sig
     module Online (G : Sigs.DirectedSig) (Ord : Set.OrderedType with type t = G.elt) (W : Weight)
         : Online with type elt = G.elt and type weight = W.t and type 'w graph = 'w G.graph
 end
+
+(** {1 Over any semiring}
+
+    Many path problems are one: the weight of a walk combines the weights of
+    its edges, in order, with [mul], and the answer combines the weights of
+    all the walks from [s] to [t] with [add]. The semiring chooses the
+    problem:
+
+    {v
+      semiring       add  mul  zero   one    the walks from s to t give
+      Boolean        ||   &&   false  true   whether t can be reached
+      Tropical (W)   min  +    None   zero   the length of a shortest walk
+      Counting       +    *    0      1      how many walks there are
+      Bottleneck (W) max  min  Bottom Top    the width of a widest walk
+    v}
+
+    {[
+      module B = Shortest.Algebra.Make (Roads) (Shortest.Algebra.Boolean)
+      module T = Shortest.Algebra.Make (Roads) (Shortest.Algebra.Tropical (Int))
+      module C = Shortest.Algebra.Make (Roads) (Shortest.Algebra.Counting)
+
+      let r = B.get (B.closure (fun _ -> true) g "a") "d"      (* true *)
+      let d = T.get (T.closure (fun w -> w) g "a") "d"         (* Some 1, g as above *)
+      let n = C.get (C.walks (fun _ -> 1) g 3 "a") "d"         (* 1: a, c, b, d *)
+    ]}
+
+    Each edge [u -> v] weighs [lift (weight_of g u v)]: [lift] says how the
+    weights of the graph count, and an edge with no weight gives
+    [lift None]. An edge that weighs [zero] counts as no edge.
+
+    - {!Algebra.S.walks}[ lift g k s]: for each vertex [t], the [add] of
+      the weights of the walks from [s] to [t] of exactly [k] edges;
+    - {!Algebra.S.upto}: of at most [k] edges;
+    - {!Algebra.S.closure}: of all the walks, which is right only where going
+      round a cycle adds nothing: [add one x = one] for every [x]. Boolean
+      has it, Bottleneck too, and Tropical where no weight is below [zero];
+      Counting does not, as with a cycle there are infinitely many walks. It
+      is {!Algebra.S.upto} with one edge fewer than there are vertices.
+    - {!Algebra.S.closures}: the closure from every vertex.
+
+    Each step takes every walk found one edge further at once, in time
+    [O(n + m)] for [n] vertices and [m] edges, times the [log n] of the
+    [Map]: [walks] and [upto] take [k] steps, [closure] [n - 1], and
+    [closures] [n] closures.
+
+    {1 What is proved}
+
+    From Rocq ([src/theory/algo/path/PathAlgebra.v], [Algebraic.v]), for
+    every graph whose {!View.Weighted} keeps its laws, and every semiring
+    that keeps the laws of a semiring: [add] associative and commutative
+    with [zero], [mul] associative with [one], [mul] distributing over
+    [add] on both sides, and [zero] absorbing [mul].
+
+    - {b [walks] and [upto] are the sums over the walks}: for every list of
+      the walks from [s] to [t] of [k] edges (of at most [k]), each once, in
+      any order, the value at [t] is the [add] of their weights.
+    - {b The closure absorbs every walk}, where [add one x = one]: however
+      long a walk from [s] to [t], adding its weight to the closure at [t]
+      leaves it as it is. And it is the sum over the walks with at most one
+      edge fewer than there are vertices, so no more than the walks give.
+    - {b Over Boolean, the closure is reachability}: with every edge [true],
+      it is [true] at [t] exactly when [t] is reachable from [s].
+    - {b Over Tropical, the closure is the shortest walk}: over weights in
+      [nat], it is [Some d] at [t] exactly when some walk from [s] to [t]
+      weighs [d], and none less.
+    - {b Over Counting, [walks] counts the walks}: with every edge [1], it
+      is the number of walks of [k] edges.
+
+    The four semirings here are written in OCaml, and their laws are those
+    of the Rocq ones ([src/theory/model/Semirings.v]) for [Int], over which
+    [Counting] is right modulo [2{^ 63}]. [Tropical] and [Bottleneck] take
+    the order and sum of any {!module-Weight}: their laws are those of [W].
+    [test/graph/algebra_tests.ml] checks each against the other
+    algorithms. *)
+module Algebra : sig
+    (** The operations of a semiring. *)
+    module type Semiring = sig
+        (** The values. *)
+        type t
+
+        (** The weight of no walk: what [add] starts from. *)
+        val zero : t
+
+        (** The weight of the walk with no edges. *)
+        val one : t
+
+        (** [add x y]: [x] and [y] together, of two sets of walks. *)
+        val add : t -> t -> t
+
+        (** [mul x y]: [x], then [y], along a walk. *)
+        val mul : t -> t -> t
+    end
+
+    (** What {!Make} gives. *)
+    module type S = sig
+        (** The vertices. *)
+        type elt
+
+        (** The values of the semiring. *)
+        type value
+
+        (** The graphs, with weights of type ['w]. *)
+        type 'w graph
+
+        (** A value for each vertex. *)
+        type vec
+
+        (** A [vec] from each vertex. *)
+        type table
+
+        (** [get x t]: the value of [t] in [x]; [zero] if it has none. *)
+        val get : vec -> elt -> value
+
+        (** The vertices that have a value in [x], with it, in their
+            order. *)
+        val bindings : vec -> (elt * value) list
+
+        (** [walks lift g k s]: at each vertex [t], the [add] of the weights
+            of the walks from [s] to [t] of exactly [k] edges. *)
+        val walks : ('w option -> value) -> 'w graph -> int -> elt -> vec
+
+        (** [upto lift g k s]: of at most [k] edges. *)
+        val upto : ('w option -> value) -> 'w graph -> int -> elt -> vec
+
+        (** [closure lift g s]: of all the walks from [s], where
+            [add one x = one]. *)
+        val closure : ('w option -> value) -> 'w graph -> elt -> vec
+
+        (** [closures lift g]: the closure from every vertex. *)
+        val closures : ('w option -> value) -> 'w graph -> table
+
+        (** [entry tb s t]: the closure from [s] at [t]; for an [s] that is
+            not a vertex, [one] if [t] is [s], and [zero] if not. *)
+        val entry : table -> elt -> elt -> value
+    end
+
+    (** The algorithms over the graphs of [G], in the semiring [R]. *)
+    module Make (G : View.Weighted) (R : Semiring)
+        : S with type elt = G.elt and type value = R.t and type 'w graph = 'w G.graph
+
+    (** [||] and [&&]: whether a walk reaches a vertex. *)
+    module Boolean : Semiring with type t = bool
+
+    (** [+] and [*]: how many walks. *)
+    module Counting : Semiring with type t = int
+
+    (** [min] and [+], with [None] for infinity: the length of a shortest
+        walk. *)
+    module Tropical (W : Weight.S) : Semiring with type t = W.t option
+
+    (** A value, or below or above all of them. *)
+    type 'a bound = Bottom | Value of 'a | Top
+
+    (** [max] and [min], with [Bottom] for no walk and [Top] for the walk
+        with no edges: the width of a widest walk, the most that can go
+        through each of its edges. *)
+    module Bottleneck (W : Weight.Ordered) : Semiring with type t = W.t bound
+end

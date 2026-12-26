@@ -16,5 +16,5 @@
  (prelude Extract)
  (extracted_modules adjgraph arcgraph ugraph adjarc graphmatrix findcycle topological bronkerbosch hierholzer
   components traversal graphlaplacian graphserde fibheap disjoint spanning singlesource
-  allpairs marriage maxflow)
+  allpairs algebraic marriage maxflow)
  (theories Stdlib Fungi))

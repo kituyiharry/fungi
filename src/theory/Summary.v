@@ -185,6 +185,25 @@ Example johnson_agrees_with_floyd_warshall (g : NatView.graph Z) tb1 tb2 s t :
   ZAllPaths.distance tb1 s t = ZAllPaths.distance tb2 s t.
 Proof. intros Hg. exact (ZAllPaths.agree g Hg tb1 tb2 s t). Qed.
 
+(** ** Path problems over a semiring (algo/path/Algebraic.v) *)
+
+(** One algorithm, over booleans, finds what can be reached: with every edge
+    [true], its closure from [s] is [true] at [t] exactly when [t] is
+    reachable from [s]. *)
+Example closure_is_reachability {W : Type} (g : NatView.graph W) s t :
+  NatView.inv g ->
+  NatReach.get (NatReach.closure (fun _ => true) g s) t = true <-> GraphPath.reachable g (s :: nil) t.
+Proof. exact (NatReach.closure_reachable g s t). Qed.
+
+(** Over [min] and [+], the closure is [Some d] at [t] exactly when some walk
+    from [s] to [t] weighs [d], and none weighs less. *)
+Example closure_is_shortest (g : NatView.graph nat) s t d :
+  NatView.inv g ->
+  NatShortest.get (NatShortest.closure (fun w => w) g s) t = Some d <->
+  (exists j p, NatShortest.walk_of (fun w => w) g s t j p /\ NatShortest.wval (fun w => w) g p = Some d) /\
+  (forall j p d', NatShortest.walk_of (fun w => w) g s t j p -> NatShortest.wval (fun w => w) g p = Some d' -> d <= d').
+Proof. exact (NatShortest.closure_shortest g s t d). Qed.
+
 (** ** Maximum flows (algo/flow) *)
 
 (** When Dinitz's algorithm gives [Maximum f' cut], [f'] is a flow from [s]

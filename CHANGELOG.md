@@ -9,6 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`Shortest.Algebra`: path problems over any semiring.** One algorithm,
+  extracted from Rocq (`algo/path/PathAlgebra.v`, `Algebraic.v`), computes
+  from a vertex the `add` over walks of the `mul` of their edge weights:
+  `walks` (exactly `k` edges), `upto` (at most `k`), `closure` (all of them)
+  and `closures` (from every vertex). Each edge weighs `lift` of its weight
+  in the graph. Proved over any lawful semiring against an explicit sum over
+  the walks, listed in any order; `closure` is proved for semirings where
+  going round a cycle adds nothing, a new law, `AbsorbLaws` (`add one x =
+  one`), in `model/Sigs.v`. Over three semirings it is proved to compute what
+  it should, against the spec: booleans give reachability
+  (`closure_reachable`), `min` and `+` the shortest walk
+  (`closure_shortest`), `+` and `*` the number of walks (`walks_count`). The
+  OCaml side has `Boolean`, `Counting`, `Tropical (W)` and `Bottleneck (W)`
+  (widest paths); `algebra_tests` checks each against reachability,
+  Floyd-Warshall, a count by another recursion and every simple path.
+- **`model/Semirings.v`.** `BoolSemiring`, `MinPlus` and `CountSemiring` move
+  here from `impl/ListImpl.v` (which keeps the names), so that the algorithms
+  can use them; `BoolSemiring` and `MinPlus` are proved absorbing, and
+  `MaxMin`, widest paths, is new.
 - **`docs/diagrams.tex`: the proofs as commutative diagrams.** Conversions
   between adjacency sets, arc lists and matrices that commute with every
   operation, and their round trips; construction scripts, which name the
