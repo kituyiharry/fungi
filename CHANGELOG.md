@@ -9,6 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`dune build @views`: three graphs of the theory.**
+  `scripts/views_graph.ml` writes them as DOT to `_build/default/scripts`,
+  and Graphviz renders them into `docs/assets/views.svg`, `weights.svg` and
+  `spec.svg`, which are committed. Only `@views` needs Graphviz. They are
+  built with the library: an `Ordgraph` weighted by the
+  relation, written by `Serde` with clusters.
+  - `views.dot`: which view or graph signature includes which, which functor
+    implements or takes which, the view each algorithm runs on and the lawful
+    view its laws are proved over, and how each online variant is proved
+    against its offline algorithm, in Rocq and in OCaml.
+  - `weights.dot`: the weight signatures (monoids, orders, path weights,
+    groups, numbers, semirings), what each includes, the laws each needs,
+    and every functor that takes one or module that implements one: which
+    weights each algorithm accepts.
+  - `spec.dot`: the spec classes (`GraphOps`, `GraphLaws`, `GraphCons`, ...),
+    what each requires, and the modules and signatures that provide or state
+    them, as a transitive reduction (computed with `Traverse.Bfs`).
+
+  `weights.dot` and `spec.dot` are read from the Rocq sources, so they follow
+  them; `views.dot` is written by hand.
 - **Online variants: algorithms kept up to date as a graph changes.** Each
   keeps a graph with what an offline algorithm finds in it, updates it on
   each change, and is proved against the offline algorithm on the same graph.

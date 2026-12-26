@@ -3,7 +3,43 @@
 ; in ../src/applic/algorithms.
 
 (executable
- (name extract_docs))
+ (name extract_docs)
+ (modules extract_docs))
+
+; dune build @views writes three graphs of the theory, in DOT: views.dot, the
+; views and graph signatures and what uses each; weights.dot, the weight
+; signatures and what needs each; and spec.dot, the spec classes and what
+; provides each. The last two are read from the Rocq sources. See
+; views_graph.ml. @views also renders them with Graphviz, into SVGs in
+; ../docs/assets, to commit (see ../docs/assets/dune). Only @views writes them: the default alias below builds the executables, so
+; the generator still compiles in every build, but not the graphs.
+
+(executable
+ (name views_graph)
+ (modules views_graph)
+ (libraries fungi))
+
+(rule
+ (targets views.dot)
+ (action (with-stdout-to views.dot (run ./views_graph.exe views))))
+
+(rule
+ (targets weights.dot)
+ (deps (glob_files_rec ../src/theory/*.v))
+ (action (with-stdout-to weights.dot (run ./views_graph.exe weights %{deps}))))
+
+(rule
+ (targets spec.dot)
+ (deps (glob_files_rec ../src/theory/*.v))
+ (action (with-stdout-to spec.dot (run ./views_graph.exe spec %{deps}))))
+
+(alias
+ (name views)
+ (deps views.dot weights.dot spec.dot))
+
+(alias
+ (name default)
+ (deps extract_docs.exe views_graph.exe))
 
 ; dune build @clean-extract runs clean_extract.sh, which removes what stepping
 ; through src/extract/Extract.v in an editor leaves in src/extract. It runs

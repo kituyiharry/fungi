@@ -20,7 +20,7 @@ their own.
 | `src/legacy` | `fungi.legacy`: the older `Graph` and its structures, not verified |
 | `src/sexp` | `fungi.sexp`: labels from sexplib, for `Serde` |
 | `test/graph`, `test/structures`, `test/rocq` | Alcotest and QCheck tests, and QuickChick properties of the theory |
-| `bench`, `examples`, `scripts` | benchmarks and profiles, small programs whose output `dune test` checks, and the tools (`extract_docs`, `theory_stats.py`, `profile.py`, `coverage.sh`) |
+| `bench`, `examples`, `scripts` | benchmarks and profiles, small programs whose output `dune test` checks, and the tools (`extract_docs`, `theory_stats.py`, `profile.py`, `coverage.sh`, and `views_graph`, whose `dune build @views` draws three DOT graphs: the views and what runs on each, the weight signatures and what needs each, and the spec classes and what provides each) |
 
 ## The extracted modules
 
@@ -73,7 +73,14 @@ equal to the offline one on the same graph (`connected_tarjan`, and
 
 `Sigs` (`src/applic/sigs`) holds the signatures that two or more of these
 share. `View` (`src/applic/algorithms/view.ml`) is the view of a graph that the
-wrappers take, and `Weight` the signatures of the weights.
+wrappers take, and `Weight` the signatures of the weights. `dune build @views` draws three
+graphs, rendered with Graphviz into `docs/assets`:
+[`views.svg`](assets/views.svg), the views and signatures, Rocq and OCaml,
+and the algorithms that run on each; [`weights.svg`](assets/weights.svg), the
+weight signatures and the functors that need each; and
+[`spec.svg`](assets/spec.svg), the spec classes and the modules that provide
+them. The last two are read from the Rocq sources; run `dune build @views`
+again when the theory changes, and commit the SVGs.
 
 `Ready` (`src/applic/ready.ml`) applies every wrapper at once:
 `Ready.Directed (V) (W)` is `Ordgraph.Make_ord (V)` with each algorithm as a

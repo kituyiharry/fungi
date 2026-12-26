@@ -1,0 +1,27 @@
+; dune build @views renders the graphs that ../../scripts/views_graph.ml
+; writes into this directory, with Graphviz: views.svg, weights.svg and
+; spec.svg. They are promoted into the source tree, to be committed and
+; linked from the docs; rebuild them with dune build @views when the theory
+; changes. Only @views writes them: the default alias below is empty, so
+; other builds do not need Graphviz.
+
+(rule
+ (alias views)
+ (mode promote)
+ (targets views.svg)
+ (action (with-stdout-to views.svg (run dot -Tsvg %{dep:../../scripts/views.dot}))))
+
+(rule
+ (alias views)
+ (mode promote)
+ (targets weights.svg)
+ (action (with-stdout-to weights.svg (run dot -Tsvg %{dep:../../scripts/weights.dot}))))
+
+(rule
+ (alias views)
+ (mode promote)
+ (targets spec.svg)
+ (action (with-stdout-to spec.svg (run dot -Tsvg %{dep:../../scripts/spec.dot}))))
+
+(alias
+ (name default))
