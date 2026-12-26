@@ -6,10 +6,12 @@
  (name extract_docs)
  (modules extract_docs))
 
-; dune build @views writes three graphs of the theory, in DOT: views.dot, the
+; dune build @views writes four graphs of the theory, in DOT: views.dot, the
 ; views and graph signatures and what uses each; weights.dot, the weight
-; signatures and what needs each; and spec.dot, the spec classes and what
-; provides each. The last two are read from the Rocq sources. See
+; signatures and what needs each; spec.dot, the spec classes and what
+; provides each; and containers.dot, the signatures of sets, maps, queues and
+; the like, and what implements and takes each. The last three are read from
+; the Rocq sources. See
 ; views_graph.ml. @views also renders them with Graphviz, into SVGs in
 ; ../docs/assets, to commit (see ../docs/assets/dune). Only @views writes them: the default alias below builds the executables, so
 ; the generator still compiles in every build, but not the graphs.
@@ -33,9 +35,14 @@
  (deps (glob_files_rec ../src/theory/*.v))
  (action (with-stdout-to spec.dot (run ./views_graph.exe spec %{deps}))))
 
+(rule
+ (targets containers.dot)
+ (deps (glob_files_rec ../src/theory/*.v))
+ (action (with-stdout-to containers.dot (run ./views_graph.exe containers %{deps}))))
+
 (alias
  (name views)
- (deps views.dot weights.dot spec.dot))
+ (deps views.dot weights.dot spec.dot containers.dot))
 
 (alias
  (name default)

@@ -1,4 +1,4 @@
-(* views_graph prints, in DOT, three graphs of how the theory is put
+(* views_graph prints, in DOT, four graphs of how the theory is put
    together. Arrows go from a module to what it depends on, and each is
    labelled with the relation. They are built with the library itself: an
    Ordgraph over strings, weighted by the relation, written by Serde with a
@@ -17,9 +17,15 @@
      requires, the modules that give exported instances or hints of it, and
      the module types whose axioms state it. Drawn as a transitive
      reduction: an arrow that a longer path implies is left out.
+   - containers: the signatures of sets, maps, arrays, union-finds, priority
+     queues and their elements, frontiers, labels, vectors and matrices, what
+     each includes, the modules that implement one (ListImpl, FibHeap,
+     UnionFind, ...), and what the functors of each directory take. Those
+     are drawn by directory, as almost every algorithm takes a set or a map.
 
-     dune build @views          writes views.dot, weights.dot and spec.dot
-                                in _build/default/scripts, and renders
+     dune build @views          writes views.dot, weights.dot, spec.dot and
+                                containers.dot in _build/default/scripts,
+                                and renders
                                 them with Graphviz into docs/assets
 
    The views graph is written by hand below, from the module headers in
@@ -29,7 +35,7 @@
    Laws module; the kernels that take functions rather than a view are left
    out, but for FlowMatching, which OnlineMatching is proved against.
 
-   The weights and spec graphs are read from the Rocq sources, which dune
+   The weights, spec and containers graphs are read from the Rocq sources, which dune
    passes on the command line, so they follow them. The reader knows only
    enough Rocq to find declarations: see Reading the Rocq sources. *)
 
@@ -440,6 +446,62 @@ let weights decls =
     if stdlib v || Hashtbl.mem alg v then "box" else "ellipse" in
   draw "weights" groups (List.rev !edges) shape
 
+(* ---------- The containers: which sets, maps and queues each module takes ---------- *)
+
+let containers decls =
+  let mtypes = List.filter_map (function Mtype d -> Some (d.name, d) | _ -> None) decls in
+  let ends_with suffix n =
+    let k = String.length suffix and l = String.length n in
+    l >= k && String.sub n (l - k) k = suffix in
+  (* the containers: these, what includes one, and laws over them *)
+  let con = Hashtbl.create 32 in
+  List.iter (fun n -> Hashtbl.replace con n ())
+    ["EqSig"; "SetSig"; "MapSig"; "PArraySig"; "VecSig"; "MatSig"; "ElemSig"; "PQueueOf";
+     "FibHeapOf"; "UnionFindOf"; "FrontierSig"; "LabelSig"; "FiniteSig"];
+  let is_con q = Hashtbl.mem con (base q) in
+  let changed = ref true in
+  while !changed do
+    changed := false;
+    List.iter (fun (n, (d : mtype)) ->
+      if not (Hashtbl.mem con n)
+         && (List.exists is_con d.incl
+             || (ends_with "Laws" n && d.h.params <> [] && List.for_all is_con d.h.params)) then
+        (Hashtbl.replace con n (); changed := true)) mtypes
+  done;
+  let pairs = ref [] and edges = ref [] in
+  let add c v = pairs := (c, v) :: !pairs in
+  List.iter (fun (n, (d : mtype)) -> if Hashtbl.mem con n then begin
+      add ("Signatures: " ^ area d.file ^ "/" ^ Filename.basename d.file) n;
+      List.iter (fun q -> if is_con q then edges := (n, base q, "includes") :: !edges) d.incl;
+      List.iter (fun q -> if is_con q then edges := (n, base q, "over") :: !edges) d.h.params
+    end) mtypes;
+  (* a module that implements a container is drawn on its own; the others
+     that take one, by directory, as almost every algorithm takes a set or a
+     map: [algo/path (9 files)] needs what any functor of those files takes *)
+  let takers = List.filter_map (function
+    | Modl m when not (List.exists is_con m.mh.ascribed) && List.exists is_con m.mh.params ->
+      Some (area m.mfile, m.mfile, List.filter is_con m.mh.params)
+    | _ -> None) decls in
+  let dir a =
+    let n = List.length (List.sort_uniq compare (List.filter_map (fun (a', f, _) -> if a = a' then Some f else None) takers)) in
+    Printf.sprintf "%s (%d file%s)" a n (if n = 1 then "" else "s") in
+  let dirs = ref [] in
+  List.iter (function
+    | Modl m when List.exists is_con m.mh.ascribed ->
+      add ("Implementations: " ^ area m.mfile) m.path;
+      List.iter (fun q -> if is_con q then edges := (m.path, base q, "implements") :: !edges) m.mh.ascribed;
+      List.iter (fun q -> if is_con q then edges := (m.path, base q, "takes") :: !edges) m.mh.params
+    | _ -> ()) decls;
+  List.iter (fun (a, _, qs) ->
+      let d = dir a in
+      add "Taken by the functors in" d;
+      if not (List.mem d !dirs) then dirs := d :: !dirs;
+      List.iter (fun q -> edges := (d, base q, "needs") :: !edges) qs) takers;
+  let groups = clusters (List.rev !pairs) in
+  let shape v =
+    if Hashtbl.mem con v then "box" else if List.mem v !dirs then "folder" else "ellipse" in
+  draw "containers" groups (List.rev !edges) shape
+
 (* ---------- The spec classes: what a graph provides ---------- *)
 
 let spec decls =
@@ -472,4 +534,5 @@ let () =
   | [] | ["views"] -> print_string (views ())
   | "weights" :: files -> print_string (weights (List.concat_map scan files))
   | "spec" :: files -> print_string (spec (List.concat_map scan files))
-  | _ -> prerr_endline "usage: views_graph [views | weights FILES | spec FILES]"; exit 2
+  | "containers" :: files -> print_string (containers (List.concat_map scan files))
+  | _ -> prerr_endline "usage: views_graph [views | weights FILES | spec FILES | containers FILES]"; exit 2

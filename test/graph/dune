@@ -20,7 +20,8 @@
   graph_tests algorithms_tests serialize_tests view_tests ordgraph_tests
   ugraph_tests convert_tests matrix_tests acyclic_tests traverse_tests
   laplacian_tests span_tests toposort_tests clique_tests euler_tests
-  shortest_tests scc_tests matching_tests flow_tests online_tests ready_tests)
+  shortest_tests scc_tests matching_tests flow_tests online_tests ready_tests
+  view_check_tests)
  (modules :standard \ fixtures serde_tests)
  (libraries fungi fungi.legacy fixtures alcotest qcheck-core qcheck-alcotest zarith)
  (flags (:standard -alert -legacy)))

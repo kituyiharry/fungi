@@ -9,10 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **`dune build @views`: three graphs of the theory.**
+- **`View.Check` and `View.Check_weighted`: test a view of your own.**
+  OCaml checks only the types of a view; the proofs also assume laws
+  (`LawfulViewSig`, `LawfulWeightedViewSig`). `violations g` lists each way
+  a graph breaks one, as a `View.violation`: `Bad_compare`,
+  `Duplicate_vertex`, `Duplicate_successor`, `Not_a_vertex`, `One_way`,
+  `Weight_without_edge` or `Weight_one_way`, with the vertices where;
+  `ok g` is whether there is none, and `View.violation_to_string` puts one
+  in words. Meant for tests. `view_check_tests` checks the verified graphs
+  keep the laws, that a view breaking each one is caught, and that on random
+  tables the violations are exactly those of the laws.
+- **`dune build @views`: four graphs of the theory.**
   `scripts/views_graph.ml` writes them as DOT to `_build/default/scripts`,
-  and Graphviz renders them into `docs/assets/views.svg`, `weights.svg` and
-  `spec.svg`, which are committed. Only `@views` needs Graphviz. They are
+  and Graphviz renders them into `docs/assets/views.svg`, `weights.svg`,
+  `spec.svg` and `containers.svg`, which are committed. Only `@views` needs Graphviz. They are
   built with the library: an `Ordgraph` weighted by the
   relation, written by `Serde` with clusters.
   - `views.dot`: which view or graph signature includes which, which functor
@@ -26,9 +36,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `spec.dot`: the spec classes (`GraphOps`, `GraphLaws`, `GraphCons`, ...),
     what each requires, and the modules and signatures that provide or state
     them, as a transitive reduction (computed with `Traverse.Bfs`).
+  - `containers.dot`: the signatures of sets, maps, arrays, union-finds,
+    priority queues and their elements, frontiers, labels, vectors and
+    matrices, the modules that implement each (`ListImpl`, `FibHeap`,
+    `UnionFind`, ...), and what the functors of each directory take.
 
-  `weights.dot` and `spec.dot` are read from the Rocq sources, so they follow
-  them; `views.dot` is written by hand.
+  `weights.dot`, `spec.dot` and `containers.dot` are read from the Rocq
+  sources, so they follow them; `views.dot` is written by hand.
 - **Online variants: algorithms kept up to date as a graph changes.** Each
   keeps a graph with what an offline algorithm finds in it, updates it on
   each change, and is proved against the offline algorithm on the same graph.

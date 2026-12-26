@@ -58,6 +58,8 @@
     In Rocq these are the laws of [LawfulViewSig] and
     [LawfulWeightedViewSig], in [src/theory/model/View.v], which also proves
     them for the verified graphs.
+    For a view of your own, {!Check} and {!Check_weighted} test a graph
+    against them, and say where it breaks one.
 
     This is not [Fungi_legacy.Graph.View], which is for the algorithms in [Fungi_legacy.Graph]. They are
     not verified. *)
@@ -193,3 +195,140 @@ module Vertices (G : S) : Set.S with type elt = G.elt =
     ]} *)
 module Vmap (G : S) : Map.S with type key = G.elt =
     Map.Make (struct type t = G.elt let compare = G.compare end)
+
+(** {1 Checking a view}
+
+    OCaml checks only the types of a view: {!Check} tests the rest on a
+    graph, for a view of your own. It is meant for tests, on small graphs:
+
+    {[
+      module Table_check = View.Check (Table)
+
+      let () = assert (Table_check.ok [ (1, [ 2 ]); (2, []) ])
+      let v  = Table_check.violations [ (1, [ 2; 2 ]) ]
+      (* [Duplicate_successor (1, 2); Not_a_vertex (1, 2)]: 1 lists 2 twice,
+         and 2 is not a vertex *)
+    ]}
+
+    The verified graphs never break the laws (the proofs say so), so these
+    are for the views that are not proved. A view that cleans up what it
+    returns (lists each vertex once, and drops repeated or missing
+    successors) keeps them on every value. *)
+
+(** A way in which a view breaks what the proofs assume, and where. *)
+type 'v violation =
+    | Bad_compare of 'v * 'v
+        (** [compare] is not a total order whose [0] is [=]: it gives [0] for
+            two different vertices, does not give [0] for a vertex and itself
+            ([(v, v)]), or gives the same sign both ways. *)
+    | Duplicate_vertex of 'v
+        (** [vertices_of] lists the vertex more than once. *)
+    | Duplicate_successor of 'v * 'v
+        (** [(u, v)]: [succs_of g u] lists [v] more than once. *)
+    | Not_a_vertex of 'v * 'v
+        (** [(u, v)]: [succs_of g u] lists [v], which is not a vertex. *)
+    | One_way of 'v * 'v
+        (** [(u, v)]: the view is undirected, and [u] lists [v] as a
+            neighbour, but [v] does not list [u]. *)
+    | Weight_without_edge of 'v * 'v
+        (** [(u, v)]: [weight_of g u v] is a weight, but [u -> v] is not an
+            edge. *)
+    | Weight_one_way of 'v * 'v
+        (** [(u, v)]: the view is undirected, and [weight_of g u v] and
+            [weight_of g v u] differ. *)
+
+(** [violation_to_string show v]: [v] in words, with [show] for the
+    vertices. *)
+let violation_to_string show = function
+    | Bad_compare (u, v) when u == v ->
+        Printf.sprintf "compare %s %s is not 0" (show u) (show v)
+    | Bad_compare (u, v) ->
+        Printf.sprintf "compare is not a total order whose 0 is (=), at %s and %s" (show u) (show v)
+    | Duplicate_vertex v -> Printf.sprintf "vertices_of lists %s more than once" (show v)
+    | Duplicate_successor (u, v) ->
+        Printf.sprintf "succs_of %s lists %s more than once" (show u) (show v)
+    | Not_a_vertex (u, v) ->
+        Printf.sprintf "succs_of %s lists %s, which is not a vertex" (show u) (show v)
+    | One_way (u, v) ->
+        Printf.sprintf "undirected, but %s lists %s and %s does not list %s" (show u) (show v) (show v) (show u)
+    | Weight_without_edge (u, v) ->
+        Printf.sprintf "weight_of %s %s is a weight, but there is no such edge" (show u) (show v)
+    | Weight_one_way (u, v) ->
+        Printf.sprintf "undirected, but the weights of %s - %s differ both ways" (show u) (show v)
+
+(* each element once, in the order of their first occurrence *)
+let uniq l = List.rev (List.fold_left (fun acc x -> if List.mem x acc then acc else x :: acc) [] l)
+
+(** The laws of a view [G], tested on a graph. [violations g] is every way in
+    which [g] breaks one, each once, and [ok g] is whether there is none. Of
+    [compare], it tests that it gives [0] for each vertex and itself, and on
+    the vertices and on each list of successors, once sorted, that
+    neighbours are in order both ways, and that [0] means [=]: so a
+    [compare] that is a total preorder but gives [0] for different vertices,
+    such as one on strings that ignores case, is found; one that is not
+    transitive may not be. It compares vertices with [=], as the laws do, so
+    it raises for vertices that contain functions. It takes [O((V + E) log V)]
+    calls of [compare]. *)
+module Check (G : S) : sig
+    val violations : 'w G.graph -> G.elt violation list
+    val ok : 'w G.graph -> bool
+end = struct
+    module M = Map.Make (struct type t = G.elt let compare = G.compare end)
+
+    (* [l] sorted by [compare]: neighbours that it does not order both ways,
+       and those that are the same, as [dup] says *)
+    let sorted dup l =
+        let rec go acc = function
+            | x :: (y :: _ as r) ->
+                let c = G.compare x y and c' = G.compare y x in
+                let acc =
+                    if c > 0 || (c = 0) <> (c' = 0) || (c <> 0 && (c < 0) = (c' < 0)) || (c = 0 && x <> y)
+                    then Bad_compare (x, y) :: acc
+                    else if c = 0 then dup x :: acc
+                    else acc in
+                go acc r
+            | _ -> List.rev acc in
+        go [] (List.stable_sort G.compare l)
+
+    let violations g =
+        let vs = G.vertices_of g in
+        let refl = List.filter_map (fun v -> if G.compare v v <> 0 then Some (Bad_compare (v, v)) else None) vs in
+        let succs = List.fold_left (fun m u -> if M.mem u m then m else M.add u (G.succs_of g u) m) M.empty vs in
+        let lists u v = List.exists (fun w -> G.compare w v = 0) (M.find u succs) in
+        let around (u, ss) =
+            sorted (fun v -> Duplicate_successor (u, v)) ss
+            @ List.concat_map (fun v ->
+                if not (M.mem v succs) then [ Not_a_vertex (u, v) ]
+                else if G.kind = Undirected && not (lists v u) then [ One_way (u, v) ]
+                else []) ss in
+        uniq (refl @ sorted (fun v -> Duplicate_vertex v) vs @ List.concat_map around (M.bindings succs))
+
+    let ok g = violations g = []
+end
+
+(** {!Check}, and the laws of the weights: [weight_of] gives a weight only to
+    an edge, and in an undirected view the same both ways. It calls
+    [weight_of] on every pair of vertices, [V * V] times, and compares
+    weights with [Stdlib.compare], so it raises for weights that contain
+    functions. *)
+module Check_weighted (G : Weighted) : sig
+    val violations : 'w G.graph -> G.elt violation list
+    val ok : 'w G.graph -> bool
+end = struct
+    module C = Check (G)
+
+    let violations g =
+        let vs = List.sort_uniq G.compare (G.vertices_of g) in
+        let weights u =
+            let ss = G.succs_of g u in
+            List.concat_map (fun v ->
+                let w = G.weight_of g u v in
+                let edge = List.exists (fun x -> G.compare x v = 0) ss in
+                if Option.is_some w && not edge then [ Weight_without_edge (u, v) ]
+                else if G.kind = Undirected && edge && G.compare u v < 0
+                        && Stdlib.compare w (G.weight_of g v u) <> 0 then [ Weight_one_way (u, v) ]
+                else []) vs in
+        uniq (C.violations g @ List.concat_map weights vs)
+
+    let ok g = violations g = []
+end
