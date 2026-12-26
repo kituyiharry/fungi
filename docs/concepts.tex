@@ -1,0 +1,508 @@
+% The abstract structures of the Rocq theory (src/theory): the algebra of
+% weights (monoids, semirings, groups, ordered monoids), the interfaces with
+% laws, equivalences, closures and quotients, and how the proved facts read
+% as adjunctions, natural transformations and isomorphisms. What is in the
+% theory names its signature or theorem and file; what is only a way of
+% reading it is marked as such. diagrams.tex has the proofs as diagrams.
+%
+% Build it with: dune build @diagrams   (needs LaTeX, with tikz-cd), which
+% writes _build/default/docs/concepts.pdf.
+
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz-cd}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[hidelinks]{hyperref}
+\sloppy
+
+% a Rocq name, and its file under src/theory
+\newcommand{\rocq}[2]{\texttt{\detokenize{#1}}\ (\texttt{\detokenize{#2}})}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\fn}[1]{\textsf{\detokenize{#1}}}
+
+\definecolor{readbar}{RGB}{120,120,160}
+% what is not stated in the theory, but is a way to read what is
+\newenvironment{reading}
+  {\par\smallskip\noindent\begin{minipage}{\linewidth}\color{black!80}%
+   \leftskip=1.2em\rightskip=1.2em\noindent
+   \textcolor{readbar}{\textsf{\textbf{Reading.}}}\ }
+  {\end{minipage}\par\smallskip}
+
+\title{Fungi: the abstract structures}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\noindent
+The algorithms of the theory are written over interfaces, and proved over
+the laws of those interfaces: a minimum spanning tree over weights that form
+an ordered monoid, a Laplacian over numbers that form a group, a traversal
+over any frontier that gives back what was put in. This document lists those
+structures, where the theory defines them, and what is proved of them.
+
+Some of what is proved has a shape that category theory names: a fold that
+is the unique homomorphism out of a free monoid, a closure that is a
+reflection, a conversion that commutes with every operation and so is a
+natural transformation. The theory does not state these; it proves the facts
+that make them so. Where this document reads a fact that way, it says so in
+a paragraph marked \textsf{\textbf{Reading}}; everything else names its
+signature or theorem, and its file under \code{src/theory}.
+
+A word that means two things: a \emph{functor} in Rocq and OCaml is a module
+parametrised by modules, such as \code{Kruskal}, a functor over the weights
+and the graph. That is not a functor between categories, though it is close
+to one in spirit: it turns any structure with the laws into an algorithm.
+In this document, ``functor'' means the module, and the categorical one is
+always called a functor between categories.
+
+\tableofcontents
+
+\section{Interfaces with laws}
+
+Every structure is two module types (\code{model/Sigs.v}): one with the
+operations, and one with the laws over them, put together with \code{<+}.
+\[
+\code{Module Type LawfulMonoidSig := MonoidSig <+ MonoidLaws.}
+\]
+Code is written over the operations alone, and is what is extracted to
+OCaml; its proofs are over the lawful interface. A module is checked to
+have the laws with \code{<:}, as in \code{Module MinPlus <: LawfulSemiringSig}.
+So the laws are the theory of the structure, an instance is a model of it,
+and every theorem proved over the lawful interface holds in every model.
+
+The algebra of the weights forms this hierarchy, each arrow adding
+operations or laws:
+\[
+\begin{tikzcd}[column sep=2.2em, row sep=3.2em, cells={nodes={font=\small}}]
+& \text{monoid} \arrow[d] & & \\
+& \text{commutative monoid} \arrow[dl] \arrow[d] \arrow[dr] & & \\
+\text{semiring} & \text{commutative group} & \text{ordered comm.\ monoid} \arrow[d] & \text{total order} \arrow[l] \\
+& & \text{cancellative} \arrow[d] & \\
+& & \text{ordered abelian group} &
+\end{tikzcd}
+\]
+\begin{center}
+\small
+\begin{tabular}{@{}>{\raggedright}p{2.6cm}>{\raggedright}p{3.8cm}>{\raggedright}p{4cm}>{\raggedright\arraybackslash}p{3.6cm}@{}}
+\toprule
+structure & lawful interface & laws & instances, and users \\
+\midrule
+monoid & \code{LawfulMonoidSig} & \code{add} associative, \code{zero} its identity & sums: \code{msum} \\
+commutative monoid & \code{LawfulCommMonoidSig} & and \code{add} commutative & sums over edges \\
+semiring & \code{LawfulSemiringSig} & \code{mul} a monoid, distributes over \code{add}; \code{zero} absorbs & \code{BoolSemiring}, \code{MinPlus}, \code{CountSemiring} \\
+commutative group & \code{LawfulNumSig} & \code{sub} undoes \code{add} & \code{ZNum}; the Laplacian \\
+total order & \code{LawfulOrderSig} & total, transitive, antisymmetric & \code{NatOrder}; ordered sets and maps \\
+ordered commutative monoid & \code{LawfulWeightSig} & a total order kept by adding & \code{NatWeight}; spanning trees \\
+cancellative & \code{LawfulPathWeightSig} (\code{path/Walks.v}) & $x + z \le y + z \Rightarrow x \le y$ & shortest paths \\
+ordered abelian group & \code{LawfulPathGroupSig} (\code{path/Johnson.v}) & and $(x - y) + y = x$ & \code{ZGroup}; Johnson, flows \\
+\bottomrule
+\end{tabular}
+\end{center}
+Outside the algebra, the same pattern gives the containers (sets, maps,
+arrays, heaps, union--find; drawn in \code{docs/assets/containers.svg}), the
+frontiers of a traversal (\S\ref{sec:frontier}) and the labels of a file
+(\S\ref{sec:iso}).
+
+\begin{reading}
+A signature with laws is an algebraic theory, and a module with \code{<:} a
+model of it; the hierarchy above is a chain of theories, each a
+forgetful step to the one before. A Rocq functor over a lawful interface is a
+construction uniform in the model, which is why one proof serves
+OCaml's \code{Int}, rationals, and any other weights with the laws.
+\end{reading}
+
+\paragraph{What OCaml's numbers keep.}
+The laws are what the proofs assume of the extracted code's numbers, so the
+comments of \code{model/Sigs.v} say which hold. OCaml's \code{Int} is a
+commutative group even when it overflows (it wraps around), so the
+Laplacian is right modulo $2^{63}$; but its order is no longer kept by
+adding past \code{max_int}, so the ordered laws hold only while no sum
+overflows. \code{Float} rounds, and keeps none exactly.
+
+\section{Monoids and folds}
+\label{sec:monoid}
+
+A sum over a monoid is a fold (\code{model/Algebra.v}):
+$\fn{msum_list}\ [x_1; \dots; x_n] = x_1 + (\cdots + (x_n + 0))$,
+and $\fn{msum}\ n\ f = f(0) + \cdots + f(n-1)$, computed in a loop. They
+are plain functions, not functors, so the extracted algorithms use them as
+they are. Over a commutative monoid, \code{CommMonoidFacts} proves:
+\begin{itemize}
+\item \code{sum_list_app}: the sum of $l_1 \mathbin{+\!\!+} l_2$ is the sum of
+  $l_1$ plus that of $l_2$;
+\item \code{sum_list_perm}: reordering a list does not change its sum;
+\item \code{sum_add}, \code{sum_delta}, \code{sum_nth}, \code{sum_list_filter}:
+  splitting sums, a sum with one non-zero term, and moving between sums by
+  index and sums of lists.
+\end{itemize}
+Why commutativity matters: a graph lists the successors of a vertex in an
+order that belongs to its representation. The degree of a vertex, the cost
+of a forest, the value of a flow are sums over such lists, and it is
+\code{sum_list_perm} that makes them the same in every representation, as
+in \rocq{laplacian_of_wequiv}{algo/laplacian/GraphLaplacian.v}.
+
+\begin{reading}
+Lists are the free monoid: for any monoid $M$, a function $f : A \to M$
+extends to exactly one monoid homomorphism
+$\overline f : \fn{list}\ A \to M$, and $\overline f$ is
+$\fn{msum_list} \circ \fn{map}\ f$. \code{sum_list_app} (with
+$\fn{msum_list}\ [\,] = 0$, by definition) is the statement that it is a
+homomorphism; uniqueness is not stated. This is the adjunction
+$\fn{Free} \dashv \fn{Forget}$ between sets and monoids:
+\[
+\begin{tikzcd}[column sep=large, row sep=large]
+A \arrow[r, "\eta"] \arrow[dr, "f"'] & \fn{list}\ A \arrow[d, dashed, "\fn{msum_list}\,\circ\,\fn{map}\ f"] \\
+& M
+\end{tikzcd}
+\qquad
+\begin{tikzcd}[column sep=huge]
+\mathbf{Set} \arrow[r, bend left, "\fn{list}"{name=F}] &
+\mathbf{Mon} \arrow[l, bend left, "\fn{Forget}"{name=U}]
+\arrow[from=F, to=U, phantom, "\dashv" rotate=-90]
+\end{tikzcd}
+\]
+with $\eta\ x = [x]$. Over a commutative monoid, \code{sum_list_perm} says
+that $\overline f$ factors through multisets, the free commutative monoid:
+lists up to \code{Permutation}.
+\end{reading}
+
+\section{Semirings and paths}
+
+A semiring has two monoids on one set: \code{add}, commutative, to choose
+among paths, and \code{mul} to go along one, with \code{mul} distributing
+over \code{add} and \code{zero} absorbing it (\code{SemiringLaws}). The
+weight of a path is the product of the weights of its edges, and the answer
+of a path problem is the sum of the weights of all paths
+(\code{SemiringFacts} in \code{model/Algebra.v}):
+\[
+\fn{prod_list}\ [w_1; \dots; w_k] = w_1 \cdot \ldots \cdot w_k,
+\qquad
+\fn{path_sum}\ \mathit{ps} = \sum_{p \in \mathit{ps}} \fn{prod_list}\ p .
+\]
+The semiring chooses the problem (\code{impl/ListImpl.v}):
+\begin{center}
+\small
+\begin{tabular}{@{}llllll@{}}
+\toprule
+instance & $\oplus$ (\code{add}) & $\otimes$ (\code{mul}) & \code{zero} & \code{one} & $\fn{path_sum}$ from $u$ to $v$ \\
+\midrule
+\code{BoolSemiring} & or & and & false & true & whether $v$ can be reached \\
+\code{MinPlus} & min & $+$ & $\infty$ (\code{None}) & $0$ & the length of a shortest path \\
+\code{CountSemiring} & $+$ & $\times$ & $0$ & $1$ & the number of paths \\
+\bottomrule
+\end{tabular}
+\end{center}
+\code{MinPlus} is the tropical semiring. \code{examples/Examples.v} computes
+each: the shortest of the paths with weights $[7;1]$ and $[1;1]$ is $2$.
+
+The law every path algorithm uses is distributivity, as
+\rocq{path_sum_extend}{model/Algebra.v}:
+\[
+x \otimes \bigoplus_{p} \fn{prod_list}\ p \;=\; \bigoplus_{p}
+\fn{prod_list}\ (x :: p).
+\]
+To extend every path to $v$ by an edge $u \to v$ of weight $x$, multiply
+their sum by $x$ once. That is the relaxation step of Bellman--Ford,
+Dijkstra and Floyd--Warshall in the min-plus semiring: the shortest path
+through an edge is the edge plus the shortest path to it. With
+\code{path_sum_app} (sums of two sets of paths add) and \code{path_sum_perm}
+(their order does not matter), \code{path_sum_extend_r} extends on the other
+end.
+
+The algorithms themselves are written over ordered weights
+(\code{LawfulPathWeightSig}), not over \code{SemiringSig}: they need to
+compare, and to stop. The semiring interface says what they compute; the
+ordered one, how.
+
+\begin{reading}
+Sets of paths, as formal sums of words of edges, are the free semiring on
+the edges, and $\fn{path_sum}$ is evaluation into $S$: the unique semiring
+homomorphism that sends each edge to its weight. The theory proves the parts
+of this that the algorithms use: additive (\code{path_sum_app}), well
+defined on multisets (\code{path_sum_perm}), multiplicative on words
+(\code{prod_list_app}), and multiplicative by one edge on either side
+(\code{path_sum_extend}, \code{path_sum_extend_r}).
+\end{reading}
+
+\section{Groups: the Laplacian and potentials}
+
+\subsection{The Laplacian}
+
+The Laplacian $L = D - A$ (\code{algo/laplacian/GraphLaplacian.v}) needs
+numbers that can be subtracted: a commutative group (\code{LawfulNumSig}).
+\code{GroupFacts} in \code{model/Algebra.v} proves that negation is a
+homomorphism, $-(x + y) = -x + -y$ (\code{neg_add}), and goes through sums
+(\code{sum_neg}). From them, each row of $L$ sums to zero
+(\rocq{entry_row_sum}{algo/laplacian/GraphLaplacian.v}), and so does each
+column of the Laplacian of a symmetric matrix (\code{entry_col_sum}).
+\begin{reading}
+A row sum of zero says $L\mathbf{1} = 0$: the constant vector is in the
+kernel of $L$, as for every Laplacian.
+\end{reading}
+
+\subsection{Potentials and telescoping}
+
+Johnson's algorithm and the flows need weights that are an ordered abelian
+group (\code{LawfulPathGroupSig}). A potential is a weight $h(v)$ on each
+vertex; it gives each edge the difference
+$(\delta h)(u, v) = h(u) - h(v)$, and along any walk these telescope
+(\rocq{sub_tele}{path/Johnson.v}: $(a - b) + (b - c) = a - c$):
+\[
+\sum_{(u,v) \in p} (\delta h)(u, v) = h(s) - h(t)
+\quad\text{for every walk } p \text{ from } s \text{ to } t .
+\]
+So reweighting by $w' = w + \delta h$ adds $h(s) - h(t)$ to every walk from
+$s$ to $t$ alike, and keeps the shortest ones shortest
+(\rocq{walk_unrw}{path/Johnson.v}). If $h(v) \le h(u) + w$ on every edge
+(\rocq{potential_feasible}{path/Johnson.v}), every $w'$ is at least zero
+(\code{rwt_nonneg}), and Dijkstra applies.
+
+\begin{reading}
+$\delta h$ is a coboundary: an edge function that is the difference of a
+vertex function. Its sum around any closed walk is zero, and its sum along a
+walk depends only on the ends. Reweighting by a coboundary changes no
+comparison between walks with the same ends. A feasible potential is also a
+solution of the dual of the shortest-path linear program. The bound of
+\rocq{potential}{path/Walks.v}, that a walk from $s$ to $t$ costs at least
+$d(t)$ when $d(s) \le 0$ and $d$ is a feasible potential, is weak duality.
+\end{reading}
+
+\subsection{Duality in flows}
+
+No flow is worth more than a cut (\rocq{weak_duality}{flow/Network.v}), and a
+flow and a cut that certify each other have the same value
+(\code{cut_certificate}), so both are optimal (\code{certificate_min_cut}).
+Every flow algorithm returns such a pair (\code{max_flow_spec} in
+\code{flow/Augmenting.v}). The proofs use the group laws through sums
+(\code{Sums} in \code{flow/Network.v}: \code{sum_sub}, \code{sum_swap},
+\code{sum_le}).
+\begin{reading}
+This is linear-programming duality for one problem: weak duality, and strong
+duality witnessed by a certificate.
+\end{reading}
+
+\section{Ordered monoids}
+
+A spanning tree needs only to add weights and compare them, and that adding
+keeps the order (\code{WeightLaws}): $x \le y \Rightarrow x + z \le y + z$
+(\code{add_leb_mono}). That is what makes the greedy choice safe: swapping a
+heavier edge for a lighter one never makes a tree cost more
+(\rocq{cut_property}{span/Forest.v}).
+
+Shortest paths, and the cycle property of the online spanning forest
+(\code{msf_cross} in \code{span/OnlineSpanning.v}), also need the converse,
+cancellation (\code{CancelLaws} in \code{path/Walks.v}):
+$x + z \le y + z \Rightarrow x \le y$. Without it, a walk that is longer
+could cost the same as a shorter one by a sum that is stuck at its largest
+value, and the proofs fail: saturating arithmetic is an ordered monoid that
+does not cancel.
+
+\section{Equivalences, closures and quotients}
+
+\subsection{Equivalent graphs}
+
+$\fn{gequiv}$ and $\fn{wequiv}$ (\code{spec/GraphEquiv.v}) are reflexive,
+symmetric and transitive, across representations (\code{gequiv_refl},
+\code{gequiv_sym}, \code{gequiv_trans}, and the same for \code{wequiv}).
+Every operation keeps them (\code{wequiv_graph_step}), and so does every
+algorithm, through its specification: \code{components_gequiv},
+\code{reachable_gequiv}, \code{walk_gequiv}, \code{laplacian_of_wequiv}.
+\begin{reading}
+A graph is an equivalence class: each representation is a setoid, a type
+with $\simeq$, and the operations and specifications respect $\simeq$, so
+they are defined on the classes. Every result of the theory is about the
+class, not about how a representation lists it.
+\end{reading}
+
+\subsection{Closures}
+
+Three relations of the theory are the least ones closed under some rules:
+\begin{center}
+\small
+\begin{tabular}{@{}>{\raggedright}p{3.4cm}>{\raggedright}p{4.2cm}>{\raggedright\arraybackslash}p{6.4cm}@{}}
+\toprule
+closure & of & in the theory \\
+\midrule
+reflexive--transitive & the edges of a graph & reachability: \rocq{reachable_rt}{spec/GraphPath.v}, with \code{clos_refl_trans} \\
+equivalence & the edges, either way & \code{conn es} (\code{span/Forest.v}), a partition: \code{per_conn} \\
+equivalence, step by step & unions & union--find: \code{part_union} keeps \code{per} (\code{model/UnionFind.v}) \\
+\bottomrule
+\end{tabular}
+\end{center}
+Each is defined inductively, so each is the least relation with its
+rules: induction on the definition is the proof that it is below any other.
+\code{conn_cons} says what one more edge adds to $\fn{conn}$, which is how
+Kruskal and the online connectivity grow it; union--find computes it.
+
+\subsection{Strong components: a quotient}
+
+Two vertices are strongly connected when each reaches the other
+(\code{algo/scc/Strong.v}): reachability both ways, an equivalence whose
+classes are the components. \rocq{components_spec}{algo/scc/Strong.v} and
+\code{components_unique} say that the components an algorithm lists are
+these classes, and \rocq{condense_forward}{algo/scc/Scc.v} that the graph of
+the components, one vertex for each, has every edge going forward in the
+order they are listed: it has no cycle, and the list is a topological order
+of it. A topological order of a graph with no cycle
+(\code{topo_order} in \code{algo/toposort/TopoSort.v}) lists the vertices
+so that everything reachable from $x$ comes after $x$
+(\code{forward_reaches}).
+\[
+\begin{tikzcd}[column sep=4.5em, cells={nodes={font=\small}}]
+\text{a relation} \arrow[r, "\text{refl.--trans.}"] &
+\text{a preorder} \arrow[r, "\text{quotient by}\ \sim"] &
+\text{a partial order} \arrow[r, "\text{topological sort}"] &
+\text{a total order}
+\end{tikzcd}
+\]
+\begin{reading}
+The first two steps are reflections, left adjoints to the inclusions
+$\mathbf{Preord} \hookrightarrow \mathbf{Rel}$ and
+$\mathbf{Poset} \hookrightarrow \mathbf{Preord}$. Closing a relation gives
+the least preorder that contains it; on the relations over one set of
+vertices, that is a closure operator, an idempotent monad on a lattice.
+Quotienting a preorder by its symmetric part gives the universal partial
+order it maps to: every monotone map from it into a partial order goes
+through the quotient. The last step is not a reflection: a partial order has
+many linear extensions, and a topological sort picks one, which is why the
+theory states sorts by a property (\code{topo_order}) and compares
+algorithms by what does not depend on the choice.
+\end{reading}
+
+\section{Adjunctions}
+
+The theory states none, but the readings above give three, each a free or
+closed structure with the map that proves it least or universal:
+\[
+\begin{tikzcd}[column sep=7em, row sep=2.6em, ampersand replacement=\&,
+  cells={nodes={minimum width=4.6em}}]
+\mathbf{Set} \arrow[r, shift left=1.6, "\fn{list}"] \arrow[r, phantom, "\scriptstyle\bot"] \&
+\mathbf{Mon} \arrow[l, shift left=1.6, "\fn{Forget}"] \&[-4em]
+\makebox[11em][l]{lists: the free monoid} \\
+\mathbf{Rel} \arrow[r, shift left=1.6, "\fn{clos_refl_trans}"] \arrow[r, phantom, "\scriptstyle\bot"] \&
+\mathbf{Preord} \arrow[l, shift left=1.6, hook'] \&
+\makebox[11em][l]{reachability} \\
+\mathbf{Preord} \arrow[r, shift left=1.6, "/\!\sim"] \arrow[r, phantom, "\scriptstyle\bot"] \&
+\mathbf{Poset} \arrow[l, shift left=1.6, hook'] \&
+\makebox[11em][l]{strong components}
+\end{tikzcd}
+\]
+each with the upper arrow left adjoint to the lower ($\bot$), and the lower
+arrows the forgetful map and two inclusions. In each, the theory
+proves what the algorithms use: that the free or closed thing has the
+structure (\code{sum_list_app}; \code{reachable_rt}; \code{components_spec},
+\code{condense_forward}) and that it is the least such
+(the induction principle of an inductive definition). The universal
+property, that maps out of it are unique, is not stated: no algorithm needs
+it.
+
+\section{Natural transformations}
+
+\subsection{Scripts act on graphs}
+
+A script is a list of operations (\code{spec/GraphScript.v}), and lists of
+operations form a monoid under $\mathbin{+\!\!+}$. Running a script,
+$\fn{graph_run}$, is a fold, so running $a \mathbin{+\!\!+} b$ is running $a$
+then $b$ (\code{fold_left_app}, from Rocq's library). So every
+representation is acted on by the same monoid of scripts. A conversion
+commutes with every script, up to $\simeq$
+(\rocq{convert_run}{transform/Convert.v}):
+\[
+\begin{tikzcd}[column sep=7em, row sep=3.2em]
+G_1 \arrow[r, "\fn{graph_run}\ \mathit{ops}"] \arrow[d, "\fn{convert}"'] &
+G_1 \arrow[d, "\fn{convert}"] \\
+G_2 \arrow[r, "\fn{graph_run}\ \mathit{ops}"'] \arrow[ur, phantom, "\simeq" description] & G_2
+\end{tikzcd}
+\]
+\begin{reading}
+A monoid $M$ is a category with one object, a representation acted on by
+$M$ is a functor from it to sets (here, to setoids, sets with $\simeq$), and
+a map between two that commutes with every element of $M$ is a natural
+transformation between them. So \code{convert}, \code{adj_to_arc},
+\code{arc_to_adj} and the matrix conversions are natural transformations,
+and \code{convert_run} and its kind (\code{adj_to_arc_run}, \ldots) are
+their naturality squares. That a script \emph{names the same graph} in every
+representation (\code{gequiv_gc_run}) is the statement that the runs from the
+empty graph are related by them. The smaller scripts of
+\code{spec/GraphCons.v} embed in the larger ones by $\fn{map}\
+\fn{of_gc_op}$, a monoid homomorphism, and
+\rocq{graph_run_of_gc_op}{spec/GraphScript.v} is the restriction of the
+action along it.
+\end{reading}
+
+\subsection{Online variants}
+
+An online state has a graph, $\fn{graph}\ n$, which each operation changes
+with the graph's own operation: by definition, $\fn{graph}$ commutes with
+the operations, and is natural in the same sense. Its query is the offline
+algorithm after $\fn{graph}$ (\code{online_offline} in each
+\code{algo/*/Online*.v}); \code{diagrams.tex} draws both.
+\begin{reading}
+The online state is a representation with more in it, $\fn{graph}$ a natural
+transformation that forgets the more, and \code{online_offline} says the
+query factors through it: the extra state changes how fast the answer comes,
+never what it is.
+\end{reading}
+
+\section{Isomorphisms, sections and retractions}
+\label{sec:iso}
+
+\subsection{Representations}
+
+For well-formed graphs, converting there and back is the identity up to $\simeq$
+(\rocq{convert_convert}{transform/Convert.v}, \code{adj_to_arc_to_adj},
+\code{arc_to_adj_to_arc}, \code{of_to_matrix} and \code{to_of_matrix}). So
+every two representations are isomorphic, as setoids, and the isomorphisms
+commute with the operations: they are the same graphs, stored differently.
+Undirected graphs and matrices are isomorphic onto the symmetric
+well-formed matrices only: \code{of_matrix} is partial, defined exactly
+there (\rocq{of_matrix_some}{transform/UndirectedMatrix.v}).
+
+\subsection{Labels and files}
+
+A label writes a value as text and reads it back
+(\code{LabelSig} in \code{algo/serde/GraphSerde.v}), with the one law
+\code{of_to_label}: $\fn{of_label}\ (\fn{to_label}\ x) = \fn{Some}\ x$.
+\[
+\begin{tikzcd}[column sep=large]
+T \arrow[r, "\fn{to_label}"] \arrow[rr, bend right=25, "\fn{Some}"'] &
+\fn{string} \arrow[r, "\fn{of_label}"] & \fn{option}\ T
+\end{tikzcd}
+\]
+So \code{to_label} is a section and \code{of_label} a retraction: no two
+values are written the same, and that is all the law asks; \code{of_label}
+may read other strings as well, or as nothing. The same
+holds one level up, for a whole graph written as a document, up to $\simeq$
+(\code{of_to_doc}). \code{FiniteLabel} makes a label for any finite type by
+its index.
+
+\subsection{Frontiers}
+\label{sec:frontier}
+
+A traversal keeps what it is still to visit in a frontier
+(\code{algo/traverse/Frontier.v}): a stack for depth first, a queue for
+breadth first. Its laws say nothing of the order, only what is in it, by an
+abstraction function $\fn{contents}$ to lists up to \code{Permutation}:
+\begin{align*}
+\fn{contents}\ (\fn{empty}\ ()) &= [\,], \\
+\fn{contents}\ (\fn{push}\ x\ f) &\sim x :: \fn{contents}\ f, \\
+\fn{pop}\ f = \fn{Some}\ (x, f') \;\Rightarrow\; \fn{contents}\ f &\sim x :: \fn{contents}\ f', \\
+\fn{pop}\ f = \fn{None} \;\Rightarrow\; \fn{contents}\ f &= [\,].
+\end{align*}
+The proofs of the traversal use only these, so they hold for every
+frontier, in any order; \code{Lifo} and \code{Fifo} are two models, and
+\code{LifoLaws} and \code{FifoLaws} prove their laws.
+\begin{reading}
+A frontier is a bag: $\fn{contents}$ is a homomorphism to the free
+commutative monoid on the items, multisets, with $\fn{push}$ as adding one.
+Depth first and breadth first are the same algorithm over two models of the
+same theory, which is why one proof covers both.
+\end{reading}
+
+\end{document}

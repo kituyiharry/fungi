@@ -1,0 +1,502 @@
+% The proofs of the Rocq theory (src/theory) that are diagrams: conversions
+% between representations that commute with building a graph, round trips,
+% online algorithms that agree with offline ones, algorithms that agree with
+% each other, and some proofs that are best seen as pictures. Each names the
+% theorem and its file, under src/theory.
+%
+% Build it with: dune build @diagrams   (needs LaTeX, with tikz-cd), which
+% writes _build/default/docs/diagrams.pdf.
+
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz-cd}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,decorations.pathreplacing,fit,backgrounds}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[hidelinks]{hyperref}
+\sloppy
+
+% a Rocq name, and its file under src/theory
+\newcommand{\rocq}[2]{\texttt{\detokenize{#1}}\ (\texttt{\detokenize{#2}})}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\fn}[1]{\textsf{\detokenize{#1}}}
+
+\definecolor{cut}{RGB}{214,234,248}
+\definecolor{edge}{RGB}{40,40,40}
+\definecolor{hot}{RGB}{192,57,43}
+\definecolor{tree}{RGB}{39,119,61}
+
+\title{Fungi: the proofs as diagrams}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\noindent
+Many theorems of the Rocq theory say that two ways of getting somewhere
+give the same result: converting a graph and then adding an edge, or adding
+the edge and then converting; keeping an answer up to date as a graph
+changes, or computing it again; one algorithm, or another. Those are
+commutative diagrams, drawn here. The last section draws some proofs whose
+idea is a picture.
+
+Each diagram names the theorem that proves it and its file, under
+\code{src/theory}. The theorems hold for well-formed graphs (\code{wf} or
+\code{inv}, which every graph built by the operations is); that hypothesis is
+left out of the diagrams.
+
+\tableofcontents
+
+\section{Equivalence}
+
+Two graphs, possibly of different representations, are \emph{equivalent},
+$g \cong h$, when they have the same vertices and the same edges
+(\rocq{gequiv}{spec/GraphEquiv.v}), and \emph{weighted-equivalent},
+$g \simeq h$, when moreover every edge has the same weight in both
+(\rocq{wequiv}{spec/GraphEquiv.v}). Both are equivalence relations. The
+order in which a graph lists its vertices and edges belongs to its
+representation, so results are stated up to $\simeq$, never as equality of
+lists. A diagram \emph{commutes up to $\simeq$} when its two paths give
+weighted-equivalent graphs.
+
+\section{Representations and conversions}
+
+\subsection{Converting commutes with building}
+
+For any two representations $G_1$ and $G_2$ that can be built and read,
+\code{convert} rebuilds a graph of one in the other
+(\code{transform/Convert.v}). Converting and then applying an operation $o$
+(adding or removing a vertex, an edge or a weight) gives the same graph as
+applying $o$ and then converting:
+\[
+\begin{tikzcd}[column sep=large, row sep=large]
+G_1 \arrow[r, "\fn{step}\ o"] \arrow[d, "\fn{convert}"'] &
+G_1 \arrow[d, "\fn{convert}"] \\
+G_2 \arrow[r, "\fn{step}\ o"'] \arrow[ur, phantom, "\simeq" description] & G_2
+\end{tikzcd}
+\]
+This is \rocq{convert_step}{transform/Convert.v}; by induction it extends
+to a whole construction script $\mathit{ops}$, \rocq{convert_run}{transform/Convert.v},
+and the corollaries \code{convert_gc_empty}, \code{convert_gc_vertex},
+\code{convert_gc_edge}, \code{convert_gc_weight}, \code{convert_gr_vertex}
+and \code{convert_gr_edge} are its squares for each operation. Converting
+there and back is the identity, up to $\simeq$
+(\rocq{convert_convert}{transform/Convert.v}):
+\[
+\begin{tikzcd}[column sep=large]
+G_1 \arrow[r, bend left, "\fn{convert}"] \arrow[loop left, "\fn{id}"] &
+G_2 \arrow[l, bend left, "\fn{convert}"]
+\end{tikzcd}
+\qquad \fn{convert} \circ \fn{convert} \simeq \fn{id}.
+\]
+
+\subsection{Adjacency sets and arc lists}
+
+The two models, adjacency sets (\code{model/AdjGraph.v}) and arc lists
+(\code{model/ArcGraph.v}), convert into each other directly
+(\code{transform/AdjArc.v}), and each conversion commutes with every
+operation:
+\[
+\begin{tikzcd}[column sep=huge, row sep=large]
+\fn{Adj} \arrow[r, "o"] \arrow[d, "\fn{adj_to_arc}"'] &
+\fn{Adj} \arrow[d, "\fn{adj_to_arc}"] \\
+\fn{Arc} \arrow[r, "o"'] \arrow[ur, phantom, "\simeq" description] & \fn{Arc}
+\end{tikzcd}
+\]
+for every operation $o$: $\fn{add_vertex}\ v$, $\fn{add_edge}\ u\ v$,
+$\fn{add_weight}\ w\ u\ v$, $\fn{remove_vertex}\ v$ and
+$\fn{remove_edge}\ u\ v$.
+These are \code{adj_to_arc_add_vertex}, \code{adj_to_arc_add_edge},
+\code{adj_to_arc_add_weight}, \code{adj_to_arc_remove_vertex} and
+\code{adj_to_arc_remove_edge}, with \code{adj_to_arc_empty} for the empty
+graph and \code{adj_to_arc_run} for a script; the same holds the other way,
+\code{arc_to_adj_*}. The round trips are the identity up to $\simeq$:
+\code{arc_to_adj_to_arc} and \code{adj_to_arc_to_adj}. And a script run from
+the empty graph gives equivalent graphs in both
+(\rocq{run_agree}{transform/AdjArc.v}):
+\[
+\begin{tikzcd}[column sep=7em, row sep=1.2em]
+& \fn{Adj} \arrow[dd, "\simeq" description, phantom] \\
+\mathit{ops} \arrow[ur, "\fn{graph_run}\ \cdot\ \fn{Adj.empty}"] \arrow[dr, "\fn{graph_run}\ \cdot\ \fn{Arc.empty}"'] & \\
+& \fn{Arc}
+\end{tikzcd}
+\]
+
+\subsection{The triangle of adjacency sets, arc lists and matrices}
+
+A graph also converts to its adjacency matrix and back
+(\code{transform/GraphMatrix.v}): \code{of_to_matrix} and \code{to_of_matrix}
+are the round trips. With the conversions above, the three representations
+form a triangle in which every path between two corners gives the same
+graph, up to $\simeq$ (module \code{AdjArcMatrix}):
+\[
+\begin{tikzcd}[column sep=9em, row sep=8em, cells={nodes={font=\normalsize}}, labels={font=\scriptsize}]
+& \fn{Matrix}
+  \arrow[dl, shift left=1.2, "\fn{matrix_to_adj}"]
+  \arrow[dr, shift left=1.2, "\fn{matrix_to_arc}"] & \\
+\fn{Adj}
+  \arrow[ur, shift left=1.2, "\fn{adj_to_matrix}"]
+  \arrow[rr, shift left=1.2, "\fn{adj_to_arc}"] & &
+\fn{Arc}
+  \arrow[ul, shift left=1.2, "\fn{arc_to_matrix}"]
+  \arrow[ll, shift left=1.2, "\fn{arc_to_adj}"]
+\end{tikzcd}
+\]
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+theorem & says \\
+\midrule
+\code{adj_to_arc_then_arc_to_matrix} & $\fn{arc_to_matrix} \circ \fn{adj_to_arc} \simeq \fn{adj_to_matrix}$ \\
+\code{arc_to_adj_then_adj_to_matrix} & $\fn{adj_to_matrix} \circ \fn{arc_to_adj} \simeq \fn{arc_to_matrix}$ \\
+\code{adj_to_matrix_then_matrix_to_arc} & $\fn{matrix_to_arc} \circ \fn{adj_to_matrix} \simeq \fn{adj_to_arc}$ \\
+\code{arc_to_matrix_then_matrix_to_adj} & $\fn{matrix_to_adj} \circ \fn{arc_to_matrix} \simeq \fn{arc_to_adj}$ \\
+\code{matrix_to_adj_then_adj_to_arc} & $\fn{adj_to_arc} \circ \fn{matrix_to_adj} \simeq \fn{matrix_to_arc}$ \\
+\code{matrix_to_arc_then_arc_to_adj} & $\fn{arc_to_adj} \circ \fn{matrix_to_arc} \simeq \fn{matrix_to_adj}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+For matrices, well-formed means no vertex twice (\code{mat_wf}).
+
+\subsection{Undirected graphs and symmetric matrices}
+
+An undirected graph has a symmetric matrix
+(\rocq{to_matrix_sym}{transform/UndirectedMatrix.v}), and going back is
+partial: \code{of_matrix} gives a graph exactly when the matrix is symmetric
+and well formed (\code{of_matrix_some}). Where it is defined, the two are
+inverse up to $\simeq$ (\code{of_to_matrix}, \code{to_of_matrix}):
+\[
+\begin{tikzcd}[column sep=huge]
+\fn{UGraph} \arrow[r, bend left, "\fn{to_matrix}"] &
+\{\, m \mid m \text{ symmetric},\ \fn{mat_wf}\ m \,\} \arrow[l, bend left, "\fn{of_matrix}"]
+\end{tikzcd}
+\]
+
+\subsection{Construction scripts}
+
+A script is a list of operations applied in order from the empty graph
+(\code{spec/GraphScript.v}). It names \emph{the same graph} in every
+representation: running it in any two that can be built gives equivalent
+graphs (\rocq{gequiv_gc_run}{spec/GraphEquiv.v}), and $\simeq$ is preserved
+by running a script, so equivalent graphs stay equivalent
+(\rocq{wequiv_graph_run}{spec/GraphScript.v}):
+\[
+\begin{tikzcd}[column sep=6em, row sep=3em]
+g_1 \arrow[r, "\fn{graph_run}\ \mathit{ops}"] \arrow[d, phantom, "\simeq" description] &
+g_1' \arrow[d, phantom, "\simeq" description] \\
+g_2 \arrow[r, "\fn{graph_run}\ \mathit{ops}"'] & g_2'
+\end{tikzcd}
+\qquad
+\begin{tikzcd}[column sep=6em, row sep=3em]
+\mathit{ops} \arrow[r, "\fn{map}\ \fn{of_gc_op}"] \arrow[dr, "\fn{gc_run}"'] &
+\mathit{ops}' \arrow[d, "\fn{graph_run}\ \cdot\ \fn{empty}"] \\
+& G
+\end{tikzcd}
+\]
+The triangle on the right says that the smaller scripts of
+\code{spec/GraphCons.v} are a case of the larger ones, with weights and
+removal (\rocq{graph_run_of_gc_op}{spec/GraphScript.v}); it commutes with
+equality.
+
+\section{Serialisation}
+
+A graph is written as a document, the statements of a DOT file, and read
+back (\code{algo/serde/GraphSerde.v}). For labels that read back what they
+write, reading the document of a graph gives an equivalent graph, which is
+well formed (\code{of_to_doc}, for directed and undirected graphs, and
+\code{of_to_doc_clustered} with clusters):
+\[
+\begin{tikzcd}[column sep=large, row sep=large]
+G \arrow[r, "\fn{to_doc}"] \arrow[dr, "\fn{Ok}"'] &
+\fn{Doc} \arrow[d, "\fn{of_doc}"] \\
+& \fn{Result}\ G \arrow[ul, phantom, near start, "\simeq" description]
+\end{tikzcd}
+\]
+Underneath, \rocq{decode_encode}{algo/serde/GraphSerde.v} is the round trip
+of the statements themselves: decoding what \code{encode} wrote gives back
+the vertices and edges. The text of a DOT file is not proved; it is tested
+(\code{serde_tests}). Any document that reads gives a well-formed graph
+(\code{of_doc_inv}).
+
+\section{Online algorithms}
+
+An online variant keeps a graph $g$ with an answer about it, and updates
+both on each change (\code{algo/*/Online*.v}). Its state $n$ has a graph,
+$\fn{graph}\ n$, which each operation $o$ changes with the graph's own
+operation, so the left square below commutes by definition; each operation
+keeps the invariant \code{ok}. The theorem \code{online_offline} of each
+variant makes the right triangle commute: what the state answers is what
+the offline algorithm computes from scratch on its graph.
+\[
+\begin{tikzcd}[column sep=large, row sep=large]
+\fn{State} \arrow[r, "o"] \arrow[d, "\fn{graph}"'] &
+\fn{State} \arrow[d, "\fn{graph}"] \arrow[r, "\fn{query}"] &
+R \\
+G \arrow[r, "o"'] & G \arrow[ur, "\fn{offline}"'] &
+\end{tikzcd}
+\]
+\begin{center}
+\small
+\begin{tabular}{@{}>{\raggedright}p{3.6cm}>{\raggedright}p{2.4cm}>{\raggedright}p{2.7cm}>{\raggedright\arraybackslash}p{5.4cm}@{}}
+\toprule
+variant & query & offline algorithm & theorem (file) \\
+\midrule
+\code{Scc.Online} & \code{connected x y} & same component, Tarjan & \code{connected_tarjan} (\code{scc/OnlineConnectivity.v}) \\
+\code{Flow.Online} & value of the flow & Dinitz & \code{online_offline} (\code{flow/OnlineFlow.v}) \\
+\code{Matching.Online} & size of the matching & maximum matching by flow & \code{online_offline} (\code{flow/OnlineMatching.v}) \\
+\code{Shortest.All.Online} & \code{distance s t}, negative cycle & Floyd--Warshall & \code{online_offline} (\code{path/OnlinePaths.v}) \\
+\code{Span.Online} & \code{cost} & Kruskal & \code{online_offline} (\code{span/OnlineSpanning.v}) \\
+\code{Toposort.Online} & \code{is_dag} & topological sort & \code{online_offline} (\code{toposort/OnlineTopoSort.v}) \\
+\bottomrule
+\end{tabular}
+\end{center}
+Equality of answers is as strong as the answers allow: the flows may differ,
+their values do not; the forests may differ, their costs do not. Each also
+has a direct specification: \code{connected_spec} (reachability),
+\code{matching_spec} (a maximum matching), \code{path_spec} (shortest
+walks), \code{forest_msf} (a minimum spanning forest), \code{order_sorted}
+and \code{order_cyclic} (a topological order, or a cycle). For the online
+topological sort, \code{try_add_edge} refuses exactly the edges that would
+close a cycle (\code{try_add_edge_spec}).
+
+\section{Algorithms that agree}
+
+Where two algorithms solve the same problem, the theory proves they agree,
+on every well-formed graph where both give an answer:
+\[
+\begin{tikzcd}[column sep=large, row sep=small]
+& R_1 \arrow[dd, phantom, "\approx" description] \\
+G \arrow[ur, "A_1"] \arrow[dr, "A_2"'] & \\
+& R_2
+\end{tikzcd}
+\]
+\begin{center}
+\small
+\begin{tabular}{@{}>{\raggedright}p{2.5cm}>{\raggedright}p{2.6cm}>{\raggedright}p{3.6cm}>{\raggedright\arraybackslash}p{4.4cm}@{}}
+\toprule
+$A_1$ & $A_2$ & $\approx$ & theorem (file) \\
+\midrule
+Dijkstra & Bellman--Ford & same \code{distance} to every $t$ & \code{agree} (\code{path/Single.v}) \\
+Floyd--Warshall & Johnson & same \code{distance} for every $s,t$ & \code{agree} (\code{path/All.v}) \\
+Floyd--Warshall & Bellman--Ford from $s$ & same \code{distance} from $s$ & \code{agree_single} (\code{path/All.v}) \\
+Tarjan & Kosaraju & the same components, up to order & \code{agree} (\code{scc/Scc.v}) \\
+Bron--Kerbosch & with a pivot & the same maximal cliques & \code{cliques_pivot_same} (\code{clique/Clique.v}) \\
+\bottomrule
+\end{tabular}
+\end{center}
+Each also has its own specification, against which the agreement is
+proved: for instance \code{tarjan_spec} and \code{kosaraju_spec} both say
+\code{components g}, and the components of a graph are unique up to order.
+The three maximum-flow algorithms (Edmonds--Karp, Ford--Fulkerson, Dinitz)
+are each proved to give a maximum flow (\code{edmonds_karp_spec},
+\code{ford_fulkerson_spec}, \code{dinitz_spec} in \code{flow/Flow.v}), so
+their values agree.
+
+\section{Proofs as pictures}
+
+\subsection{Maximum flow, minimum cut}
+
+A flow $f$ from $s$ to $t$ and a cut $S$ (a set of vertices with $s$ in it
+and $t$ not) are a certificate of each other when every edge out of $S$ is
+saturated and every edge into $S$ is empty. Then the value of $f$ is the
+capacity of $S$ (\rocq{cut_certificate}{flow/Network.v}), and no cut is
+smaller (\rocq{certificate_min_cut}{flow/Network.v}): $f$ is a maximum flow
+and $S$ a minimum cut.
+\begin{center}
+\begin{tikzpicture}[
+  v/.style={circle, draw, minimum size=7mm, inner sep=0pt},
+  e/.style={-{Stealth[length=2.2mm]}, thick, edge},
+  sat/.style={-{Stealth[length=2.2mm]}, very thick, hot},
+  emp/.style={-{Stealth[length=2.2mm]}, thick, dashed, gray}]
+  \node[v] (s) at (0,0) {$s$};
+  \node[v] (a) at (1.8,1.2) {$a$};
+  \node[v] (b) at (1.8,-1.2) {$b$};
+  \node[v] (c) at (4.6,1.2) {$c$};
+  \node[v] (d) at (4.6,-1.2) {$d$};
+  \node[v] (t) at (6.4,0) {$t$};
+  \begin{scope}[on background layer]
+    \node[fill=cut, rounded corners, fit=(s)(a)(b), inner sep=8pt,
+          label={[font=\small]above:$S$}] {};
+  \end{scope}
+  \draw[e] (s) -- node[above left, font=\scriptsize] {3/4} (a);
+  \draw[e] (s) -- node[below left, font=\scriptsize] {2/2} (b);
+  \draw[e] (b) -- node[right, font=\scriptsize] {0/1} (a);
+  \draw[sat] (a) -- node[above, font=\scriptsize] {3/3} (c);
+  \draw[sat] (b) -- node[below, font=\scriptsize] {2/2} (d);
+  \draw[emp] (c) -- node[right, font=\scriptsize] {0/2} (b);
+  \draw[e] (c) -- node[above right, font=\scriptsize] {3/5} (t);
+  \draw[e] (d) -- node[below right, font=\scriptsize] {2/3} (t);
+\end{tikzpicture}
+\end{center}
+Here the edges out of $S$ carry $3 + 2 = 5$, their capacity, and the edge
+$c \to b$ into $S$ carries nothing: the flow has value $5$, the cut capacity
+$5$. Each algorithm returns both, \code{Maximum f cut}, and
+\rocq{max_flow_spec}{flow/Augmenting.v} states all of it: $f$ is feasible,
+$S$ is a cut, value equals capacity, no flow is larger and no cut smaller.
+
+\subsection{The cut property: Kruskal and Prim}
+
+Colour the vertices in two, so that no edge of a promising forest $T$ (one
+that some minimum spanning forest contains) crosses. Then the lightest edge
+$e$ that crosses can be added, and $T + e$ is still promising
+(\rocq{cut_property}{span/Forest.v}). Kruskal and Prim both add only such
+edges.
+\begin{center}
+\begin{tikzpicture}[
+  v/.style={circle, draw, fill=white, minimum size=5mm, inner sep=0pt},
+  t/.style={very thick, tree},
+  cross/.style={thick, gray},
+  best/.style={very thick, hot}]
+  \fill[cut, rounded corners] (-0.6,-1.6) rectangle (2.4,1.6);
+  \node[font=\small] at (0.9,1.9) {$c = \mathit{true}$};
+  \node[font=\small] at (5.1,1.9) {$c = \mathit{false}$};
+  \draw[rounded corners, gray] (3.6,-1.6) rectangle (6.6,1.6);
+  \node[v] (a) at (0,0.8) {}; \node[v] (b) at (1.8,0.9) {}; \node[v] (c) at (0.9,-0.9) {};
+  \node[v] (d) at (4.2,0.9) {}; \node[v] (e) at (6,0.6) {}; \node[v] (f) at (4.8,-0.9) {};
+  \draw[t] (a) -- (b); \draw[t] (a) -- (c);
+  \draw[t] (d) -- (e); \draw[t] (d) -- (f);
+  \draw[cross] (b) -- node[above, font=\scriptsize, black] {7} (d);
+  \draw[best] (c) -- node[below, font=\scriptsize, black] {2: $e$} (f);
+  \draw[cross] (b) -- node[pos=0.3, above, font=\scriptsize, black] {5} (f);
+\end{tikzpicture}
+\end{center}
+Green edges are $T$; the three crossing edges weigh $7$, $5$ and $2$, and
+$e$, of weight $2$, is the one to add.
+
+\subsection{The cycle property: the online minimum spanning forest}
+
+The other side of the same coin: in a minimum spanning forest $T$ of edges
+$E$, every edge $f$ of $E$ that crosses a cut has an edge $t$ of $T$
+crossing the same cut that is no heavier
+(\rocq{msf_cross}{span/OnlineSpanning.v}). It needs weights whose sums
+cancel ($x + z \le y + z \Rightarrow x \le y$); with sums that saturate, it
+is false. From it, \rocq{msf_union}{span/OnlineSpanning.v}: a minimum
+spanning forest of $D \cup T$, for $T$ one of $E$, is one of $D \cup E$. So
+when an edge is added or made lighter, Kruskal on the forest and that edge
+alone gives a minimum spanning forest of the whole graph:
+\[
+\begin{tikzcd}[column sep=large, row sep=large]
+E \arrow[r, "\fn{msf}"] \arrow[d, "D\, \cup"'] & T \arrow[r, "D\, \cup"] & D \cup T \arrow[d, "\fn{msf}"] \\
+D \cup E \arrow[rr, "\fn{msf}"'] & & F
+\end{tikzcd}
+\]
+Both paths reach a minimum spanning forest $F$ of $D \cup E$, but the top
+one runs Kruskal on $|T| + |D|$ edges, at most $|V| - 1 + |D|$, instead of
+$|E| + |D|$.
+
+\subsection{Reordering a topological order: Pearce and Kelly}
+
+When the edge $u \to v$ is added and $v$ comes before $u$ in the order
+$l = a \mathbin{+\!\!+} r \mathbin{+\!\!+} c$, with $r$ the segment from $v$
+to $u$, only $r$ moves. The vertices of $r$ that $v$ reaches are marked;
+if $u$ is marked, the edge closes a cycle. Otherwise the unmarked vertices
+of $r$ go first and the marked ones after, each in their order, and every
+edge, the new one included, goes forward
+(\rocq{reorder}{toposort/OnlineTopoSort.v}).
+\begin{center}
+\begin{tikzpicture}[
+  cell/.style={draw, minimum width=8mm, minimum height=7mm, font=\small},
+  m/.style={cell, fill=hot!25},
+  n/.style={cell, fill=white},
+  ar/.style={-{Stealth[length=2mm]}, thick}]
+  \node[font=\small, anchor=east] at (-0.6,0) {before};
+  \node[cell, fill=gray!15, minimum width=14mm] (a) at (0.2,0) {$a$};
+  \node[m] (v) at (1.3,0) {$v$};
+  \node[n] (x) at (2.1,0) {$x$};
+  \node[m] (y) at (2.9,0) {$y$};
+  \node[n] (z) at (3.7,0) {$z$};
+  \node[n] (u) at (4.5,0) {$u$};
+  \node[cell, fill=gray!15, minimum width=14mm] (c) at (5.6,0) {$c$};
+  \draw[decorate, decoration={brace, amplitude=5pt, mirror}] (0.9,-0.5) -- (4.9,-0.5)
+    node[midway, below=5pt, font=\scriptsize] {$r$, from $v$ to $u$};
+  \draw[ar, hot] (u.north) to[bend right=40] node[above, font=\scriptsize] {new edge} (v.north);
+  \draw[ar] (v.north) to[bend left=50] (y.north);
+
+  \node[font=\small, anchor=east] at (-0.6,-2.2) {after};
+  \node[cell, fill=gray!15, minimum width=14mm] at (0.2,-2.2) {$a$};
+  \node[n] (x2) at (1.3,-2.2) {$x$};
+  \node[n] (z2) at (2.1,-2.2) {$z$};
+  \node[n] (u2) at (2.9,-2.2) {$u$};
+  \node[m] (v2) at (3.7,-2.2) {$v$};
+  \node[m] (y2) at (4.5,-2.2) {$y$};
+  \node[cell, fill=gray!15, minimum width=14mm] at (5.6,-2.2) {$c$};
+  \draw[ar, hot] (u2.south) to[bend right=50] (v2.south);
+  \draw[decorate, decoration={brace, amplitude=5pt, mirror}] (0.9,-2.7) -- (3.3,-2.7)
+    node[midway, below=5pt, font=\scriptsize] {unmarked};
+  \draw[decorate, decoration={brace, amplitude=5pt, mirror}] (3.3,-2.7) -- (4.9,-2.7)
+    node[midway, below=5pt, font=\scriptsize] {marked};
+\end{tikzpicture}
+\end{center}
+Marked vertices are shaded: $v$, and $y$, which $v$ reaches. Edges out of a
+marked vertex stay inside the marked ones (\code{mark_closed}), so moving
+them all after the unmarked ones keeps every old edge forward, and puts $u$
+before $v$.
+
+\subsection{Johnson's reweighting telescopes}
+
+Johnson's algorithm finds a potential $h$ with $h(y) \le h(x) + w$ for every
+edge $x \to y$ of weight $w$ (by Bellman--Ford), and reweighs each edge to
+$w' = w + h(x) - h(y) \ge 0$ (\rocq{rwt_nonneg}{path/Johnson.v}), so that
+Dijkstra applies. Along a walk the potentials cancel in pairs:
+\begin{center}
+\begin{tikzpicture}[
+  scale=0.95, every node/.style={transform shape},
+  v/.style={circle, draw, minimum size=7mm, inner sep=0pt},
+  ar/.style={-{Stealth[length=2mm]}, thick}]
+  \node[v] (x0) at (0,0) {$s$};
+  \node[v] (x1) at (4,0) {$x_1$};
+  \node[v] (x2) at (8,0) {$x_2$};
+  \node[v] (x3) at (12,0) {$t$};
+  \draw[ar] (x0) -- node[above, font=\scriptsize] {$w_1 + h(s) - h(x_1)$} (x1);
+  \draw[ar] (x1) -- node[above, font=\scriptsize] {$w_2 + h(x_1) - h(x_2)$} (x2);
+  \draw[ar] (x2) -- node[above, font=\scriptsize] {$w_3 + h(x_2) - h(t)$} (x3);
+\end{tikzpicture}
+\end{center}
+\[
+\textstyle\sum w' \;=\; \sum w + h(s) - h(t),
+\]
+the same shift for every walk from $s$ to $t$, so the shortest walks are
+the same in both weights, and a distance $d'$ found with $w'$ gives
+$d = d' + h(t) - h(s)$ (\rocq{walk_unrw}{path/Johnson.v}, by
+\code{sub_tele}: $(a - b) + (b - c) = a - c$).
+
+\subsection{Hall's theorem}
+
+A set $L$ of vertices can all be matched, each to its own neighbour, exactly
+when every subset $X \subseteq L$ has at least $|X|$ neighbours
+(\rocq{hall_theorem}{matching/Matching.v}; \code{hall_condition} in
+\code{matching/Bipartite.v} says it as: if the neighbours of $X$ are among
+$Y$, then $|X| \le |Y|$). One way is a picture: a matching gives each
+vertex of $X$ its own neighbour (\code{matching_hall}). The other is the
+augmenting-path argument of \code{matching/Augment.v}, and, by flows,
+\rocq{max_matching_hall}{flow/FlowMatching.v}.
+\begin{center}
+\begin{tikzpicture}[
+  v/.style={circle, draw, minimum size=6mm, inner sep=0pt},
+  mt/.style={very thick, tree},
+  e/.style={thick, gray}]
+  \node[v] (l1) at (0,1.5) {}; \node[v] (l2) at (0,0.5) {};
+  \node[v] (l3) at (0,-0.5) {}; \node[v] (l4) at (0,-1.5) {};
+  \node[v] (r1) at (3,1.5) {}; \node[v] (r2) at (3,0.5) {};
+  \node[v] (r3) at (3,-0.5) {}; \node[v] (r4) at (3,-1.5) {};
+  \begin{scope}[on background layer]
+    \node[fill=cut, rounded corners, fit=(l1)(l2)(l3), inner sep=5pt,
+          label={[font=\small]left:$X$}] {};
+    \node[fill=cut, rounded corners, fit=(r1)(r2)(r3), inner sep=5pt,
+          label={[font=\small]right:$N(X)$}] {};
+  \end{scope}
+  \node[font=\small] at (0,2.3) {$L$};
+  \draw[mt] (l1) -- (r2); \draw[mt] (l2) -- (r1); \draw[mt] (l3) -- (r3); \draw[mt] (l4) -- (r4);
+  \draw[e] (l1) -- (r1); \draw[e] (l2) -- (r3); \draw[e] (l3) -- (r2); \draw[e] (l4) -- (r3);
+\end{tikzpicture}
+\end{center}
+The matching (green) takes each vertex of $X$ to a different vertex of
+$N(X)$, so $|N(X)| \ge |X|$; the theorem says that when this holds for
+every $X$, such a matching exists.
+
+\end{document}

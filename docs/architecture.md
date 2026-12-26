@@ -87,6 +87,24 @@ implement each, and what the functors of each directory take. The last three
 are read from the Rocq sources; run `dune build @views`
 again when the theory changes, and commit the SVGs.
 
+`docs/diagrams.tex` draws the proofs that are diagrams: conversions between
+representations that commute with building a graph, round trips, construction
+scripts, serialisation, the online variants against their offline algorithms,
+the algorithms proved to agree, and some proofs as pictures (maximum flow and
+minimum cut, the cut and cycle properties, Pearce and Kelly's reordering,
+Johnson's reweighting, Hall's theorem). Each names its theorem and file.
+`dune build @diagrams` compiles it to `_build/default/docs/diagrams.pdf`, with
+LaTeX and `tikz-cd`; update it when one of those theorems changes.
+
+`docs/concepts.tex` is its companion, on the abstract structures: the
+interfaces with laws, the algebra of the weights (monoids, semirings,
+commutative and ordered groups, ordered and cancellative monoids, with their
+instances and users), folds, path sums, potentials, duality, equivalences,
+closures and quotients. It also reads some proved facts as adjunctions,
+natural transformations and isomorphisms; the theory states none of those,
+so those paragraphs are marked as readings. The same alias compiles it to
+`_build/default/docs/concepts.pdf`.
+
 `Ready` (`src/applic/ready.ml`) applies every wrapper at once:
 `Ready.Directed (V) (W)` is `Ordgraph.Make_ord (V)` with each algorithm as a
 module of the same name (`Acyclic`, `Shortest`, `Flow`, ...), applied to it

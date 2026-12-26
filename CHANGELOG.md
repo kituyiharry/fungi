@@ -9,6 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`docs/diagrams.tex`: the proofs as commutative diagrams.** Conversions
+  between adjacency sets, arc lists and matrices that commute with every
+  operation, and their round trips; construction scripts, which name the
+  same graph in every representation; serialisation; each online variant
+  against its offline algorithm; the algorithms proved to agree (Dijkstra and
+  Bellman-Ford, Floyd-Warshall and Johnson, Tarjan and Kosaraju, Bron-Kerbosch
+  with and without a pivot); and pictures of maximum flow and minimum cut,
+  the cut and cycle properties, Pearce and Kelly's reordering, Johnson's
+  reweighting and Hall's theorem. Each names its theorem and file.
+  `dune build @diagrams` compiles it, with LaTeX and `tikz-cd`; other builds
+  do not need LaTeX.
+- **`docs/concepts.tex`: the abstract structures.** The interfaces with laws
+  and the hierarchy of the weights (monoid, commutative monoid, semiring,
+  commutative group, ordered, cancellative and group-ordered weights), each
+  with its laws, instances and users; sums as folds, path sums over a
+  semiring, the Laplacian, potentials and telescoping, flow duality,
+  equivalences, closures and the quotient by strong components, frontiers as
+  bags, and labels as sections. Facts that read as adjunctions, natural
+  transformations or isomorphisms are drawn as such, marked as readings, as
+  the theory does not state them. Built by `@diagrams` too.
 - **`View.Check` and `View.Check_weighted`: test a view of your own.**
   OCaml checks only the types of a view; the proofs also assume laws
   (`LawfulViewSig`, `LawfulWeightedViewSig`). `violations g` lists each way
@@ -968,6 +988,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`dune build` no longer runs Graphviz or LaTeX.** With no `dune` file at
+  the root, the root's default alias was every target of the tree, so the
+  empty default aliases of `docs` and `docs/assets` did nothing: every build
+  drew the `@views` SVGs and compiled the `@diagrams` PDFs. A root `dune` now
+  makes the default the default alias of each top-level directory (plus
+  `fungi.opam` and `@install`); a new top-level directory goes in its list.
 - **`Graph.Flow` (legacy): Edmonds-Karp and Ford-Fulkerson.** Edmonds-Karp
   took as bottleneck the least residual capacity of every vertex its search
   dequeued, not of the path: on `s -> a` (1), `s -> b` (1000), `b -> t`

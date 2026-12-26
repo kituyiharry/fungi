@@ -1,0 +1,18 @@
+; What dune build (the default alias) builds: the default alias of each
+; directory. Without this file, the default of the root is every target of
+; the tree, which would run Graphviz for docs/assets (@views) and LaTeX for
+; docs (@diagrams) in every build. Each directory that has no default alias
+; of its own still builds all its targets. A new top-level directory goes
+; in this list.
+
+(alias
+ (name default)
+ (deps
+  fungi.opam
+  (alias_rec install)
+  (alias_rec src/default)
+  (alias_rec test/default)
+  (alias_rec bench/default)
+  (alias_rec examples/default)
+  (alias_rec scripts/default)
+  (alias_rec docs/default)))

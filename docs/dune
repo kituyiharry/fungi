@@ -1,0 +1,25 @@
+; dune build @diagrams compiles diagrams.tex, the proofs of the theory drawn
+; as commutative diagrams and pictures, and concepts.tex, the abstract
+; structures they use, to _build/default/docs/diagrams.pdf and concepts.pdf.
+; It needs LaTeX, with tikz-cd. Only @diagrams runs it: the default alias
+; below is empty, so other builds do not need LaTeX. Their output goes to
+; diagrams.log and concepts.log, beside the PDFs.
+
+(rule
+ (alias diagrams)
+ (targets diagrams.pdf)
+ (deps diagrams.tex)
+ (action
+  (with-stdout-to %{null}
+   (run latexmk -pdf -interaction=nonstopmode -halt-on-error -quiet diagrams.tex))))
+
+(rule
+ (alias diagrams)
+ (targets concepts.pdf)
+ (deps concepts.tex)
+ (action
+  (with-stdout-to %{null}
+   (run latexmk -pdf -interaction=nonstopmode -halt-on-error -quiet concepts.tex))))
+
+(alias
+ (name default))
