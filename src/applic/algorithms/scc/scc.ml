@@ -53,3 +53,47 @@ module Make (G : View.S) = struct
 
     let condensation t = Lazy.force t.dag
 end
+
+module type Online = sig
+    type elt
+    type 'w graph
+    type 'w t
+    val empty : 'w t
+    val of_graph : 'w graph -> 'w t
+    val graph : 'w t -> 'w graph
+    val add_vertex : elt -> 'w t -> 'w t
+    val add_edge : elt -> elt -> 'w t -> 'w t
+    val add_weight : 'w -> elt -> elt -> 'w t -> 'w t
+    val remove_vertex : elt -> 'w t -> 'w t
+    val remove_edge : elt -> elt -> 'w t -> 'w t
+    val connected : 'w t -> elt -> elt -> bool
+    val representative : 'w t -> elt -> elt option
+    val count : 'w t -> int
+end
+
+module Online (G : Sigs.UndirectedSig) (Ord : Set.OrderedType with type t = G.elt) = struct
+    type elt = G.elt
+    type 'w graph = 'w G.graph
+
+    module Vertex = struct
+        type t = G.elt
+        let compare = Ord.compare
+        let equal x y = Ord.compare x y = 0
+    end
+
+    module C = Components.Connectivity (G) (Vertex) (Disjoint.Make (Vertex) (Map.Make (Vertex)) (Parray))
+
+    type 'w t = 'w C.t
+
+    let empty = C.empty
+    let of_graph = C.of_graph
+    let graph (c : 'w t) = c.C.graph
+    let add_vertex = C.add_vertex
+    let add_edge = C.add_edge
+    let add_weight = C.add_weight
+    let remove_vertex = C.remove_vertex
+    let remove_edge = C.remove_edge
+    let connected = C.connected
+    let representative = C.representative
+    let count = C.count
+end

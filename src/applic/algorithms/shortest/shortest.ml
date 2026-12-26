@@ -118,4 +118,51 @@ module All = struct
     end
 
     module Make (G : View.Weighted) (W : Weight) = Make_with (G) (W) (Fibheap.Make)
+    module type Online = sig
+        type elt
+        type weight
+        type 'w graph
+        type t
+        val empty : t
+        val of_graph : weight graph -> t
+        val graph : t -> weight graph
+        val add_vertex : elt -> t -> t
+        val add_edge : elt -> elt -> t -> t
+        val add_weight : weight -> elt -> elt -> t -> t
+        val remove_vertex : elt -> t -> t
+        val remove_edge : elt -> elt -> t -> t
+        val path : t -> elt -> elt -> elt list option
+        val distance : t -> elt -> elt -> weight option
+        val negative_cycle : t -> elt list option
+    end
+
+    module Online (G : Sigs.DirectedSig) (Ord : Set.OrderedType with type t = G.elt) (W : Weight) = struct
+        type elt = G.elt
+        type weight = W.t
+        type 'w graph = 'w G.graph
+
+        module V = struct
+            type t = G.elt
+            let equal x y = Ord.compare x y = 0
+        end
+
+        module Wt = Weight.Path_group (W)
+        module M = Map.Make (Ord)
+        module F = Allpairs.Floyd (Wt) (V) (M)
+        module O = Allpairs.OnlinePaths (Wt) (V) (M) (G) (F)
+
+        type t = O.t
+
+        let empty = O.empty
+        let of_graph = O.of_graph
+        let graph (p : t) = p.O.graph
+        let add_vertex = O.add_vertex
+        let add_edge = O.add_edge
+        let add_weight = O.add_weight
+        let remove_vertex = O.remove_vertex
+        let remove_edge = O.remove_edge
+        let path p s t = Option.map fst (O.path p s t)
+        let distance = O.distance
+        let negative_cycle = O.negative_cycle
+    end
 end

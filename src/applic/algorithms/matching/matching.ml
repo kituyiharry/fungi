@@ -74,3 +74,55 @@ module Stable (G : View.Weighted) (W : Score) = struct
 
     let stable g ~proposers ~acceptors = S.stable g proposers acceptors
 end
+
+module type Online = sig
+    type elt
+    type 'w graph
+    type 'w t
+    val create : 'w graph -> elt list -> 'w t
+    val graph : 'w t -> 'w graph
+    val side : 'w t -> elt list
+    val add_vertex : elt -> 'w t -> 'w t
+    val add_edge : elt -> elt -> 'w t -> 'w t
+    val add_left : elt -> 'w t -> 'w t
+    val remove_vertex : elt -> 'w t -> 'w t
+    val remove_edge : elt -> elt -> 'w t -> 'w t
+    val remove_left : elt -> 'w t -> 'w t
+    val matching : 'w t -> (elt * elt) list
+    val size : 'w t -> int
+end
+
+module Online (G : Sigs.UndirectedSig) (Ord : Set.OrderedType with type t = G.elt) = struct
+    type elt = G.elt
+    type 'w graph = 'w G.graph
+
+    module Vset = Set.Make (Ord)
+    module Vmap = Map.Make (Ord)
+
+    (* The capacities of the unit network, as in Bipartite. *)
+    module Unit = struct
+        type t = int
+        let zero = 0
+        let one = 1
+        let add = ( + )
+        let leb = ( <= )
+        let sub = ( - )
+    end
+
+    module FM = Maxflow.FlowMatching (Unit) (Vset) (Vmap)
+    module O = Maxflow.OnlineMatching (Vset) (G) (FM)
+
+    type 'w t = 'w O.t
+
+    let create = O.create
+    let graph (m : 'w t) = m.O.graph
+    let side (m : 'w t) = Vset.elements m.O.side
+    let add_vertex = O.add_vertex
+    let add_edge = O.add_edge
+    let add_left = O.add_left
+    let remove_vertex = O.remove_vertex
+    let remove_edge = O.remove_edge
+    let remove_left = O.remove_left
+    let matching = O.matching
+    let size m = List.length (O.matching m)
+end

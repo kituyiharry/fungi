@@ -328,4 +328,89 @@ module All : sig
         {!Fibheap}. *)
     module Make (G : View.Weighted) (W : Weight)
         : S with type elt = G.elt and type weight = W.t and type 'w graph = 'w G.graph
+    (** {1 Shortest paths, online}
+
+        A graph and its shortest paths between every two vertices, kept up to
+        date as it changes: a new edge, or a lighter one, updates every distance
+        in [O(V^2)], where {!S.floyd_warshall} would take [O(V^3)] again. The
+        code is extracted from src/theory/algo/path/OnlinePaths.v, where it is
+        proved against Floyd-Warshall. *)
+
+    module type Online = sig
+        (** The vertices. *)
+        type elt
+
+        (** The weights, which can be less than zero. *)
+        type weight
+
+        (** The graphs, with weights of type ['w]. *)
+        type 'w graph
+
+        (** A graph, and its shortest paths; or a closed walk that costs less
+            than zero. *)
+        type t
+
+        (** The graph with no vertices. *)
+        val empty : t
+
+        (** [of_graph g]: [g], with its shortest paths, by Floyd-Warshall
+            ({!S.floyd_warshall}), in time [O(V^3)]. *)
+        val of_graph : weight graph -> t
+
+        (** The graph. *)
+        val graph : t -> weight graph
+
+        (** [add_vertex v p]: [p] with the vertex [v]: no distance changes. *)
+        val add_vertex : elt -> t -> t
+
+        (** [add_edge u v p]: [p] with the edge [u -> v], which no path uses
+            until it has a weight. *)
+        val add_edge : elt -> elt -> t -> t
+
+        (** [add_weight w u v p]: [p] with the weight [w] on [u -> v]. A new
+            edge, or a lighter one, updates every distance in [O(V^2)]: the
+            distance from [i] to [j] is the least of what it was and
+            [d(i, u) + w + d(v, j)]. If the edge closes a walk that costs less
+            than zero, that walk is the {!negative_cycle}. A heavier one runs
+            Floyd-Warshall again. *)
+        val add_weight : weight -> elt -> elt -> t -> t
+
+        (** [remove_vertex v p]: [p] without [v] and its edges; Floyd-Warshall
+            again. *)
+        val remove_vertex : elt -> t -> t
+
+        (** [remove_edge u v p]: [p] without the edge [u -> v]; Floyd-Warshall
+            again. *)
+        val remove_edge : elt -> elt -> t -> t
+
+        (** [path p s t]: a shortest walk from [s] to [t], [s] first; [None] if
+            no walk reaches [t], or if there is a {!negative_cycle}. *)
+        val path : t -> elt -> elt -> elt list option
+
+        (** [distance p s t]: the cost of a shortest walk from [s] to [t]: the
+            one Floyd-Warshall gives, offline, for the same graph
+            ([online_offline], OnlinePaths.v, src/theory/algo/path). *)
+        val distance : t -> elt -> elt -> weight option
+
+        (** A closed walk that costs less than zero, its first vertex again at
+            the end, if there is one: then no distance is given. There is one
+            exactly when Floyd-Warshall finds one. *)
+        val negative_cycle : t -> elt list option
+    end
+
+    (** Shortest paths in the graphs of [G], with weights [W]. The graph is any verified one, [G], with
+        the order [Ord] on its vertices, as {!View.Of_directed} takes them. [Ord]
+        must be a total order whose [compare] is [0] only for equal vertices.
+
+
+        {[
+          module Roads = Ordgraph.Make_ord (String)
+          module P     = Shortest.All.Online (Roads) (String) (Int)
+
+          let p = P.(empty |> add_vertex "a" |> add_vertex "b" |> add_vertex "c"
+                     |> add_weight 5 "a" "c" |> add_weight 1 "a" "b" |> add_weight 1 "b" "c")
+          let _ = P.distance p "a" "c"  (* Some 2 *)
+        ]} *)
+    module Online (G : Sigs.DirectedSig) (Ord : Set.OrderedType with type t = G.elt) (W : Weight)
+        : Online with type elt = G.elt and type weight = W.t and type 'w graph = 'w G.graph
 end

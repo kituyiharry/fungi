@@ -27,8 +27,12 @@
    ../../../theory/algo/flow/Augmenting.v
    ../../../theory/algo/flow/Flow.v
    ../../../theory/algo/flow/HallFlow.v
+   ../../../theory/model/Directed.v
+   ../../../theory/model/UGraph.v
+   ../../../theory/algo/flow/OnlineFlow.v
+   ../../../theory/algo/flow/OnlineMatching.v
    ../../../theory/algo/flow/FlowMatching.v))
  (action
   (run ../../../../scripts/extract_docs.exe -shared %{sigs} -alias Traversal %{tml} -from
-   "src/theory/algo/flow/Augmenting.v, Flow.v and FlowMatching.v"
+   "src/theory/algo/flow/Augmenting.v, Flow.v, FlowMatching.v, OnlineFlow.v and OnlineMatching.v"
    -pair %{targets} %{ml} %{src})))

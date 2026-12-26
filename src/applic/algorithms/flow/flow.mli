@@ -211,3 +211,101 @@ end
     ]} *)
 module Make (G : View.Weighted) (W : Weight)
     : S with type elt = G.elt and type weight = W.t and type 'w graph = 'w G.graph
+
+(** {1 Maximum flows, online}
+
+    A graph, a source and a sink, and a maximum flow, kept up to date as the
+    graph changes: Dinitz's algorithm goes on from the flow it had, where
+    {!Make} would start again from no flow. A new vertex, edge or capacity
+    leaves it a flow, and the algorithm only has to find what the change
+    adds. The code is extracted from src/theory/algo/flow/OnlineFlow.v,
+    where it is proved against {!S.dinitz} from no flow. *)
+
+module type Online = sig
+    (** The vertices. *)
+    type elt
+
+    (** The capacities, and the amounts of a flow. *)
+    type weight
+
+    (** The graphs, with weights of type ['w]. *)
+    type 'w graph
+
+    (** A graph, a source and a sink, and a maximum flow from the one to the
+        other. *)
+    type t
+
+    (** The value of a maximum flow, and a minimum cut: the vertices that the
+        source reaches in its residual graph. *)
+    type maximum = { value : weight; cut : elt list }
+
+    (** Why there is no maximum flow. *)
+    type error =
+        | Same_vertex          (** The source is the sink. *)
+        | Not_a_vertex of elt  (** The source, or the sink, is not a vertex. *)
+
+    (** [create g ~source ~sink]: [g], with a maximum flow, by Dinitz's
+        algorithm ({!S.dinitz}). *)
+    val create : weight graph -> source:elt -> sink:elt -> t
+
+    (** The graph. *)
+    val graph : t -> weight graph
+
+    (** The source. *)
+    val source : t -> elt
+
+    (** The sink. *)
+    val sink : t -> elt
+
+    (** [add_vertex v n]: [n] with the vertex [v]. The flow is still one,
+        and Dinitz's algorithm goes on from it. *)
+    val add_vertex : elt -> t -> t
+
+    (** [add_edge u v n]: [n] with the edge [u -> v], which has no capacity
+        until it has a weight. *)
+    val add_edge : elt -> elt -> t -> t
+
+    (** [add_weight w u v n]: [n] with the capacity [w] on [u -> v]. If that
+        is no less than it was, the flow is still one, and Dinitz's algorithm
+        only looks for what the new capacity adds, which takes as many
+        phases as there are new augmenting paths of different lengths;
+        otherwise it starts from no flow. *)
+    val add_weight : weight -> elt -> elt -> t -> t
+
+    (** [remove_vertex v n]: [n] without [v] and its edges. The flow is used
+        if it is still one, else Dinitz's algorithm starts from no flow. *)
+    val remove_vertex : elt -> t -> t
+
+    (** [remove_edge u v n]: [n] without the edge [u -> v]; the same. *)
+    val remove_edge : elt -> elt -> t -> t
+
+    (** The maximum flow's value and a minimum cut. Its value is the one
+        Dinitz's algorithm gives from no flow ([online_offline],
+        OnlineFlow.v, src/theory/algo/flow). *)
+    val maximum : t -> (maximum, error) result
+
+    (** [flow_on n u v]: what the maximum flow sends along [u -> v]. *)
+    val flow_on : t -> elt -> elt -> weight
+
+    (** Each [(u, v, x)] such that the maximum flow sends [x] along [u -> v],
+        and [x] is not zero, [u] then [v] in the order of the vertices. *)
+    val to_list : t -> (elt * elt * weight) list
+end
+
+(** Maximum flows in the graphs of [G], with capacities [W]. The graph is any verified one, [G], with
+    the order [Ord] on its vertices, as {!View.Of_directed} takes them. [Ord]
+    must be a total order whose [compare] is [0] only for equal vertices.
+
+
+    {[
+      module Net = Ordgraph.Make_ord (String)
+      module F   = Flow.Online (Net) (String) (Int)
+
+      let n = F.create Net.(empty |> add_vertex "s" |> add_vertex "t" |> add_weight 2 "s" "t")
+                ~source:"s" ~sink:"t"
+      let n = F.(n |> add_vertex "a" |> add_weight 3 "s" "a" |> add_weight 1 "a" "t")
+      (* Ok { value = 3; cut = ... } *)
+      let _ = F.maximum n
+    ]} *)
+module Online (G : Sigs.DirectedSig) (Ord : Set.OrderedType with type t = G.elt) (W : Weight)
+    : Online with type elt = G.elt and type weight = W.t and type 'w graph = 'w G.graph

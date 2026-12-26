@@ -42,8 +42,11 @@
       map from them and the view of a graph.
     - [Scc.Components] -> [components.ml]: the strongly connected components
       of a graph, by Tarjan's algorithm and Kosaraju's, as a functor over a
-      set of vertices, a map from them and the view of a graph. [Scc]
-      (algorithms/scc/scc.ml) applies it to OCaml's sets and maps.
+      set of vertices, a map from them and the view of a graph; and
+      [OnlineConnectivity.Connectivity], the connected parts of an
+      undirected graph kept up to date as it changes, over a union-find.
+      [Scc] (algorithms/scc/scc.ml) applies them to OCaml's sets and maps,
+      and the union-find to [Disjoint].
     - [Traversal.Traverse], [Frontier.Fifo] and [Frontier.Lifo] ->
       [traversal.ml]: traversing a graph, as a functor over a set of vertices,
       a frontier and the view of a graph, and the two frontiers made of lists,
@@ -74,8 +77,10 @@
       to [Fibheap] and OCaml's sets and maps.
     - [All.AllPairs] -> [allpairs.ml]: shortest paths between every two
       vertices, by Floyd-Warshall and Johnson's algorithm, as a functor over
-      the same, with weights that can be subtracted too ([PathGroupSig]).
-      [Shortest.All] applies it as [Shortest] does [singlesource.ml].
+      the same, with weights that can be subtracted too ([PathGroupSig]);
+      and [OnlinePaths.OnlinePaths], the same kept up to date as a graph
+      changes, over Floyd-Warshall. [Shortest.All] applies them as
+      [Shortest] does [singlesource.ml].
     - [Matching.Hall] and [Matching.Stable] -> [marriage.ml]: matchings, as
       functors over a set of vertices, a map from them and the view of a
       graph: one that saturates a list of vertices, by augmenting paths, or
@@ -89,8 +94,11 @@
       can be subtracted ([PathGroupSig]), a set of vertices, a map from them
       and the view of a graph with its weights, the capacities; and
       [FlowMatching.FlowMatching], maximum matchings by maximum flows, as a
-      functor over a set of vertices and a map from them. [Flow]
-      (algorithms/flow/flow.ml) applies them to OCaml's sets and maps.
+      functor over a set of vertices and a map from them; and
+      [OnlineFlow.OnlineFlow] and [OnlineMatching.OnlineMatching], the two
+      kept up to date as a graph changes, over the ones above. [Flow]
+      (algorithms/flow/flow.ml) and [Matching] apply them to OCaml's sets and
+      maps.
     - [GraphSerde.Make] and [GraphSerde.MakeUndirected] -> [graphserde.ml]:
       a graph as the statements of a DOT file and back, as functors over the
       labels of the vertices and of the weights ([LabelSig]) and a directed
@@ -145,6 +153,9 @@ From Fungi.support Require FibHeap UnionFind.
 From Fungi.algo.span Require Edges Kruskal Prim.
 From Fungi.algo.path Require Relax Single All.
 From Fungi.algo.flow Require Flow FlowMatching.
+From Fungi.algo.scc Require OnlineConnectivity.
+From Fungi.algo.flow Require OnlineFlow OnlineMatching.
+From Fungi.algo.path Require OnlinePaths.
 
 (** ** Rocq's list functions as OCaml's [List]
 
@@ -202,7 +213,7 @@ Extraction "hierholzer.ml" Euler.Trails.
 (* [Init.Nat.min], which Tarjan's algorithm takes of two numbers, would be
    extracted as a recursion on the predecessors. *)
 Extract Inlined Constant Init.Nat.min => "Stdlib.min".
-Extraction "components.ml" Scc.Components.
+Extraction "components.ml" Scc.Components OnlineConnectivity.Connectivity.
 Extraction "traversal.ml" Frontier.Fifo Frontier.Lifo Traversal.Traverse.
 Extraction "fibheap.ml" support.FibHeap.Make.
 Extraction "disjoint.ml" support.UnionFind.Make.
@@ -216,13 +227,14 @@ Extraction "spanning.ml" Edges.EdgeOrder Kruskal.Kruskal Prim.Prim.
 Extract Inductive sum => "Either.t" [ "Either.Left" "Either.Right" ].
 Extract Inlined Constant Init.Nat.pred => "(fun n -> Stdlib.max 0 (n - 1))".
 Extraction "singlesource.ml" Relax.QOrder Single.SingleSource.
-Extraction "allpairs.ml" All.AllPairs.
+Extraction "allpairs.ml" All.AllPairs OnlinePaths.OnlinePaths.
 (* After the [sum] above: [saturate] gives an [Either.t]. *)
 Extraction "marriage.ml" Matching.Hall Matching.Stable.
 (* [Init.Nat.mul], for the number of rounds that is enough in [FlowMatching],
    would be extracted as a recursion on the predecessors. *)
 Extract Inlined Constant Init.Nat.mul => "( * )".
-Extraction "maxflow.ml" Flow.Flow FlowMatching.FlowMatching.
+Extraction "maxflow.ml" Flow.Flow FlowMatching.FlowMatching OnlineFlow.OnlineFlow
+  OnlineMatching.OnlineMatching.
 
 (* From here on, a cell of a matrix is the type in src/applic/matrix.ml, so that
    [Matrix] is a matrix of the Laplacian's functor. It comes after

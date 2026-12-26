@@ -164,3 +164,89 @@ end
       let strongly_connected g = C.count (C.tarjan g) <= 1
     ]} *)
 module Make (G : View.S) : S with type elt = G.elt and type 'w graph = 'w G.graph
+
+(** {1 Connectivity, online}
+
+    The connected parts of an undirected graph, kept up to date as it
+    changes: by a union-find ({!Disjoint}), each part one of its classes, so
+    that a new vertex or edge costs about one [union], where {!Make} would
+    find the components again. Removing a vertex or an edge can split a
+    part, which a union-find cannot undo: those build it again.
+
+    {[
+      module Roads = Ordgraph.Make_undirected (String)
+      module C     = Scc.Online (Roads) (String)
+
+      let c = C.(empty |> add_vertex "a" |> add_vertex "b" |> add_vertex "c" |> add_edge "a" "b")
+      let _ = C.connected c "a" "b"  (* true *)
+      let _ = C.connected c "a" "c"  (* false *)
+      let _ = C.count c              (* 2 *)
+    ]}
+
+    The code is extracted from src/theory/algo/scc/OnlineConnectivity.v,
+    where it is proved against Tarjan's algorithm. *)
+
+module type Online = sig
+    (** The vertices. *)
+    type elt
+
+    (** The graphs, with weights of type ['w]. *)
+    type 'w graph
+
+    (** A graph, and its connected parts. *)
+    type 'w t
+
+    (** The graph with no vertices. *)
+    val empty : 'w t
+
+    (** [of_graph g]: [g], with its connected parts, in time [O(V + E)] or
+        so. *)
+    val of_graph : 'w graph -> 'w t
+
+    (** The graph. *)
+    val graph : 'w t -> 'w graph
+
+    (** [add_vertex v c]: [c] with the vertex [v], in a part of its own if it
+        is new. *)
+    val add_vertex : elt -> 'w t -> 'w t
+
+    (** [add_edge u v c]: [c] with the edge [u - v], which joins the parts of
+        [u] and [v]: about the time of a union-find's [union]. *)
+    val add_edge : elt -> elt -> 'w t -> 'w t
+
+    (** [add_weight w u v c]: the same, the edge with the weight [w]. *)
+    val add_weight : 'w -> elt -> elt -> 'w t -> 'w t
+
+    (** [remove_vertex v c]: [c] without [v] and its edges. A part can split,
+        which a union-find cannot undo: this is {!of_graph} again. *)
+    val remove_vertex : elt -> 'w t -> 'w t
+
+    (** [remove_edge u v c]: [c] without the edge [u - v]; {!of_graph} again
+        too. *)
+    val remove_edge : elt -> elt -> 'w t -> 'w t
+
+    (** [connected c x y]: whether [x] is a vertex and a walk joins it to
+        [y]: exactly when the strongly connected components that Tarjan's
+        algorithm gives have [x] and [y] in the same one ([connected_spec],
+        [connected_tarjan], OnlineConnectivity.v, src/theory/algo/scc). *)
+    val connected : 'w t -> elt -> elt -> bool
+
+    (** [representative c x]: the vertex that stands for the part of [x];
+        [None] if [x] is not a vertex. *)
+    val representative : 'w t -> elt -> elt option
+
+    (** The number of connected parts. *)
+    val count : 'w t -> int
+end
+
+(** Connectivity in the graphs of [G]. The graph is any verified one, [G], with
+    the order [Ord] on its vertices, as {!View.Of_undirected} takes them. [Ord]
+    must be a total order whose [compare] is [0] only for equal vertices. Any undirected graph will do,
+    over adjacency sets or arc lists:
+
+    {[
+      module C  = Scc.Online (Ordgraph.Make_undirected (Int)) (Int)
+      module C' = Scc.Online (Ugraph.Make (Arcgraph.Make (String))) (String)
+    ]} *)
+module Online (G : Sigs.UndirectedSig) (Ord : Set.OrderedType with type t = G.elt)
+    : Online with type elt = G.elt and type 'w graph = 'w G.graph

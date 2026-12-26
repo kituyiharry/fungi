@@ -42,14 +42,30 @@ gives the results as OCaml values.
 | `Toposort` | `algorithms/toposort/topological` | `algo/toposort/TopoSort.v` | `toposort_tests` | |
 | `Clique` | `algorithms/clique/bronkerbosch` | `algo/clique/Clique.v` | `clique_tests` | |
 | `Euler` | `algorithms/euler/hierholzer` | `algo/euler/Euler.v` | `euler_tests` | |
-| `Scc` | `algorithms/scc/components` | `algo/scc/Scc.v` (Tarjan, Kosaraju) | `scc_tests` | `examples/scc` |
+| `Scc` | `algorithms/scc/components` | `algo/scc/Scc.v` (Tarjan, Kosaraju), `OnlineConnectivity.v` | `scc_tests`, `online_tests` | `examples/scc` |
 | `Laplacian` | `algorithms/laplacian/graphlaplacian` | `algo/laplacian/GraphLaplacian.v` | `laplacian_tests` | |
 | `Serde`, `Dot` | `algorithms/serde/graphserde` | `algo/serde/GraphSerde.v` | `serde_tests` | |
 | `Span` | `algorithms/span/spanning` | `algo/span/Edges.v`, `Kruskal.v`, `Prim.v` | `span_tests` | |
 | `Shortest` | `algorithms/shortest/singlesource` | `algo/path/Walks.v` ... `Single.v` (Dijkstra, Bellman-Ford) | `shortest_tests` | |
-| `Shortest.All` | `algorithms/shortest/allpairs` | `algo/path/Floyd.v`, `Johnson.v`, `All.v` | `shortest_tests` | `examples/matrix` |
-| `Matching` | `algorithms/matching/marriage` | `algo/matching/Augment.v`, `GaleShapley.v`, `Matching.v` | `matching_tests` | `examples/matching` |
-| `Flow` | `algorithms/flow/maxflow` | `algo/flow/Augmenting.v`, `Flow.v`, `FlowMatching.v` (Edmonds-Karp, Ford-Fulkerson, Dinitz) | `flow_tests` | `examples/flow` |
+| `Shortest.All` | `algorithms/shortest/allpairs` | `algo/path/Floyd.v`, `Johnson.v`, `All.v`, `OnlinePaths.v` | `shortest_tests`, `online_tests` | `examples/matrix` |
+| `Matching` | `algorithms/matching/marriage`, `algorithms/flow/maxflow` | `algo/matching/Augment.v`, `GaleShapley.v`, `Matching.v`, `algo/flow/OnlineMatching.v` | `matching_tests`, `online_tests` | `examples/matching` |
+| `Flow` | `algorithms/flow/maxflow` | `algo/flow/Augmenting.v`, `Flow.v`, `FlowMatching.v` (Edmonds-Karp, Ford-Fulkerson, Dinitz), `OnlineFlow.v` | `flow_tests`, `online_tests` | `examples/flow` |
+
+Four of them have an online variant, `Online`, which keeps a graph together
+with what the algorithm finds in it, and updates that with each change instead
+of running the algorithm again: `Scc.Online` (connectivity, by a union-find),
+`Flow.Online` and `Matching.Online` (Dinitz's algorithm, continued from the
+flow it had) and `Shortest.All.Online` (`O(V^2)` for a new or lighter edge).
+Each sits next to its offline counterpart: its Rocq code is an `Online*.v`
+file in the same directory, extracted into the same file. The code stays
+separate from the offline code: each functor takes the offline algorithm as a
+parameter (`MaxFlowOf`, `MatchingFlowOf`, `FloydDefs`) or a union-find, and
+its proofs instantiate it with the offline laws and prove the online answer
+equal to the offline one on the same graph (`connected_tarjan`, and
+`online_offline` in each of the others). They take any verified graph
+(`Sigs.DirectedSig` or `Sigs.UndirectedSig`: `Ordgraph`, or the arc lists of
+`Arcgraph` and `Ugraph.Make`) and an order on its vertices, as
+`View.Of_directed` does.
 
 `Sigs` (`src/applic/sigs`) holds the signatures that two or more of these
 share. `View` (`src/applic/algorithms/view.ml`) is the view of a graph that the

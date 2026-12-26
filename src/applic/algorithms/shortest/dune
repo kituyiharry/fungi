@@ -50,8 +50,10 @@
    ../../../theory/algo/path/BellmanFord.v
    ../../../theory/algo/path/Floyd.v
    ../../../theory/algo/path/Johnson.v
+   ../../../theory/model/Directed.v
+   ../../../theory/algo/path/OnlinePaths.v
    ../../../theory/algo/path/All.v))
  (action
   (run ../../../../scripts/extract_docs.exe -shared %{sigs} -alias Singlesource %{sml} -from
-   "src/theory/algo/path/Walks.v, Relax.v, Dijkstra.v, BellmanFord.v, Floyd.v, Johnson.v and All.v"
+   "src/theory/algo/path/Walks.v, Relax.v, Dijkstra.v, BellmanFord.v, Floyd.v, Johnson.v, All.v and OnlinePaths.v"
    -pair %{targets} %{ml} %{src})))

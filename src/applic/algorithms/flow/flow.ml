@@ -102,3 +102,82 @@ module Make (G : View.Weighted) (W : Weight) = struct
     let dinitz ?initial ?max_rounds g ~source ~sink =
         run F.dinitz (fun g -> List.length (G.vertices_of g)) g source sink initial max_rounds
 end
+
+module type Online = sig
+    type elt
+    type weight
+    type 'w graph
+    type t
+    type maximum = { value : weight; cut : elt list }
+    type error =
+        | Same_vertex
+        | Not_a_vertex of elt
+    val create : weight graph -> source:elt -> sink:elt -> t
+    val graph : t -> weight graph
+    val source : t -> elt
+    val sink : t -> elt
+    val add_vertex : elt -> t -> t
+    val add_edge : elt -> elt -> t -> t
+    val add_weight : weight -> elt -> elt -> t -> t
+    val remove_vertex : elt -> t -> t
+    val remove_edge : elt -> elt -> t -> t
+    val maximum : t -> (maximum, error) result
+    val flow_on : t -> elt -> elt -> weight
+    val to_list : t -> (elt * elt * weight) list
+end
+
+module Online (G : Sigs.DirectedSig) (Ord : Set.OrderedType with type t = G.elt) (W : Weight) = struct
+    type elt = G.elt
+    type weight = W.t
+    type 'w graph = 'w G.graph
+
+    module Wt = Weight.Path_group (W)
+    (* the view of G, with the order Ord *)
+    module V = struct
+        include G
+        let compare = Ord.compare
+        let kind = View.Directed
+    end
+
+    module Vmap = View.Vmap (V)
+    module F = Maxflow.Flow (Wt) (View.Vertices (V)) (Vmap) (V)
+    module O = Maxflow.OnlineFlow (Wt) (View.Vertices (V)) (G) (F)
+
+    type t = O.t
+
+    type maximum = { value : weight; cut : elt list }
+
+    type error =
+        | Same_vertex
+        | Not_a_vertex of elt
+
+    let create g ~source ~sink = O.create g source sink
+    let graph (n : t) = n.O.graph
+    let source (n : t) = n.O.source
+    let sink (n : t) = n.O.sink
+    let add_vertex = O.add_vertex
+    let add_edge = O.add_edge
+    let add_weight = O.add_weight
+    let remove_vertex = O.remove_vertex
+    let remove_edge = O.remove_edge
+
+    (* Rejected only for these, as the result of [solve] is [maximal]
+       (src/theory/algo/flow/OnlineFlow.v): Dinitz's algorithm, from no
+       flow, accepts every flow. Never [Stopped], [phases] being enough. *)
+    let maximum (n : t) = match n.O.result with
+        | Maxflow.Maximum (f, cut) -> Ok { value = F.value n.O.graph f n.O.source; cut }
+        | Maxflow.Rejected ->
+            let mem v = List.exists (fun u -> V.compare u v = 0) (G.vertices_of n.O.graph) in
+            if V.compare n.O.source n.O.sink = 0 then Error Same_vertex
+            else if not (mem n.O.source) then Error (Not_a_vertex n.O.source)
+            else Error (Not_a_vertex n.O.sink)
+        | Maxflow.Stopped _ -> assert false
+
+    let flow_on (n : t) u v = F.flow_of (O.current n.O.result) u v
+
+    let to_list (n : t) =
+        Vmap.fold (fun u m acc ->
+            Vmap.fold (fun v x acc -> if W.compare x W.zero = 0 then acc else (u, v, x) :: acc) m acc)
+          (O.current n.O.result) []
+        |> List.rev
+end

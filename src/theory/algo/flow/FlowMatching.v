@@ -309,15 +309,29 @@ Module FlowMatching (W : UnitGroupSig) (S : SetSig) (M : MapSig with Definition 
   Definition matched (succs : S.elt -> list S.elt) (ls : list S.elt) (f : A.flow) : list (S.elt * S.elt) :=
     flat_map (fun l => map (fun r => (l, r)) (filter (fun r => A.eqw (A.fget f (Lft l) (Rgt r)) W.one) (succs l))) ls.
 
+  (** A flow of the unit network. *)
+  Definition flow : Type := A.flow.
+
+  (** No flow. *)
+  Definition no_flow : flow := NM.empty.
+
+  (** [max_flow_from vs succs ls f]: Dinitz's algorithm on the unit
+      network, from the flow [f], with as many phases as are proved
+      enough. Algorithms that keep a matching up to date as the graph
+      changes (OnlineMatching.v) start it from the flow they
+      had. *)
+  Definition max_flow_from (vs : list S.elt) (succs : S.elt -> list S.elt) (ls : list S.elt) (f : flow)
+      : outcome flow (node S.elt) :=
+    let nodes := unit_nodes vs in
+    A.dinitz Bfs.visits nodes (unit_succs succs ls) (unit_weight (set_of vs) (set_of ls) (adjacency vs succs))
+      Src Snk f (length nodes).
+
   (** [max_matching vs succs ls]: a matching with as many pairs from [ls]
       as any, read off a maximum flow of the unit network. [ls] should be
       vertices, each once. It takes [V] phases of Dinitz's algorithm at
       most, with [O(log V)] more for the sets and maps. *)
   Definition max_matching (vs : list S.elt) (succs : S.elt -> list S.elt) (ls : list S.elt) : list (S.elt * S.elt) :=
-    let nodes := unit_nodes vs in
-    let usuccs := unit_succs succs ls in
-    let wt := unit_weight (set_of vs) (set_of ls) (adjacency vs succs) in
-    match A.dinitz Bfs.visits nodes usuccs wt Src Snk NM.empty (length nodes) with
+    match max_flow_from vs succs ls no_flow with
     | Maximum f _ => matched succs ls f
     | _           => []
     end.
@@ -447,7 +461,7 @@ Module FlowMatchingLaws (S : SetSig) (M : MapSig with Definition key := S.elt).
       - rewrite cap_ucap. exact (H2 u v).
     Qed.
 
-    Lemma no_flow : AL.N.feasible nodes (AL.cap wt) Src Snk (AL.fget NM.empty).
+    Lemma no_flow_feasible : AL.N.feasible nodes (AL.cap wt) Src Snk (AL.fget NM.empty).
     Proof.
       assert (E : forall u v, AL.fget NM.empty u v = 0%Z).
       { intros u v. unfold AL.fget. rewrite NM.find_empty. reflexivity. }
@@ -461,7 +475,7 @@ Module FlowMatchingLaws (S : SetSig) (M : MapSig with Definition key := S.elt).
     Lemma max_matching_flow : exists F, feasible F /\ (forall F', feasible F' -> (value F' <= value F)%Z) /\
       max_matching vs (succs g) ls = HallFlow.fms g ls F.
     Proof.
-      unfold max_matching. cbv zeta.
+      unfold max_matching, max_flow_from, no_flow. cbv zeta.
       pose proof (DZ.dinitz_spec nodes usuccs wt Hnet Bfs.visits Src Snk NM.empty (length nodes)
                     VB.visits_ok_layers VB.levels_ok_layers VB.closer_ok_layers) as Hspec.
       pose proof (DZ.dinitz_total nodes usuccs wt Hnet Bfs.visits Src Snk NM.empty (length nodes)
@@ -483,7 +497,7 @@ Module FlowMatchingLaws (S : SetSig) (M : MapSig with Definition key := S.elt).
         + discriminate.
         + apply E. left. reflexivity.
         + apply E. right. left. reflexivity.
-        + exact (E no_flow).
+        + exact (E no_flow_feasible).
     Qed.
 
     (** What [max_matching] gives is a matching, with its pairs from [ls],

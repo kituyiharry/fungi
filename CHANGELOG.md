@@ -9,6 +9,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Online variants: algorithms kept up to date as a graph changes.** Each
+  keeps a graph with what an offline algorithm finds in it, updates it on
+  each change, and is proved against the offline algorithm on the same graph.
+  Each sits next to its offline counterpart, in Rocq (an `Online*.v` file in
+  the same directory) and in OCaml (an `Online` functor in the same module):
+  - `Scc.Online`: `connected`, `representative` and `count` over a union-find
+    (`Disjoint`); adding a vertex or an edge is a union, removing one
+    rebuilds. `connected` is exactly reachability (`connected_spec`) and
+    Tarjan's components (`connected_tarjan`).
+  - `Flow.Online`: a maximum flow, which Dinitz's algorithm continues from
+    the flow it had (it is still a flow after adding a vertex, an edge or
+    capacity: `warm_add_vertex`, `warm_add_edge`, `warm_add_weight`), or
+    restarts from no flow. Its value is Dinitz's from no flow
+    (`online_offline`).
+  - `Matching.Online`: a maximum matching of a side of an undirected graph,
+    by the same flows, with `add_left` and `remove_left` for the side. As
+    many pairs as `Matching.Bipartite.maximum` (`online_offline`), and the
+    side saturated exactly under Hall's condition (`online_hall`).
+  - `Shortest.All.Online`: the shortest paths between every two vertices; a
+    new edge or a lighter one updates them in `O(V^2)` and reports a
+    negative cycle that it closes, while removals and heavier weights run
+    Floyd-Warshall again. The same distances and failures as Floyd-Warshall
+    (`online_offline`).
+
+  Each takes any verified graph and an order on its vertices, as
+  `View.Of_directed` does: `Scc.Online (Ugraph.Make (Arcgraph.Make (String)))
+  (String)` is one. The offline modules are parameters of the
+  online ones, not copies. `FlowMatching` gains `flow`, `no_flow` and
+  `max_flow_from`, Dinitz's algorithm on the unit network from a given flow,
+  which `max_matching` now calls; its lemma `no_flow` is now `no_flow_feasible`.
 - **`Ready`, `Int_graph` and `String_graph`: graphs with every algorithm
   applied.** `Ready.Directed (V) (W)` is `Ordgraph.Make_ord (V)`, its
   operations at the top, with each algorithm as a module named after the

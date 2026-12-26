@@ -247,3 +247,83 @@ end
     ]} *)
 module Stable (G : View.Weighted) (W : Score)
     : Stable with type elt = G.elt and type score = W.t and type 'w graph = 'w G.graph
+
+(** {1 Maximum matchings, online}
+
+    A graph, the vertices to match, and a maximum matching, kept up to date
+    as either changes: by the flows of {!module-type-Bipartite.maximum}, Dinitz's
+    algorithm going on from the flow it had. A new vertex, edge or vertex to
+    match leaves the matching one, and it grows by one pair at most. The
+    code is extracted from src/theory/algo/flow/OnlineMatching.v, where it
+    is proved against the offline maximum matching. *)
+
+module type Online = sig
+    (** The vertices. *)
+    type elt
+
+    (** The graphs, with weights of type ['w]. *)
+    type 'w graph
+
+    (** A graph, the vertices to match, its {e side}, and a maximum
+        matching. *)
+    type 'w t
+
+    (** [create g ls]: [g], to match the vertices of [ls]. [ls] can have
+        vertices that are not ones of [g] yet: they count once they are. *)
+    val create : 'w graph -> elt list -> 'w t
+
+    (** The graph. *)
+    val graph : 'w t -> 'w graph
+
+    (** The side, each once, in the order of the vertices. *)
+    val side : 'w t -> elt list
+
+    (** [add_vertex v m]: [m] with the vertex [v]. *)
+    val add_vertex : elt -> 'w t -> 'w t
+
+    (** [add_edge u v m]: [m] with the edge [u - v]. The matching grows by
+        one pair at most, which one more search finds. *)
+    val add_edge : elt -> elt -> 'w t -> 'w t
+
+    (** [add_left l m]: [m], with [l] on the side to match. *)
+    val add_left : elt -> 'w t -> 'w t
+
+    (** [remove_vertex v m]: [m] without [v] and its edges. *)
+    val remove_vertex : elt -> 'w t -> 'w t
+
+    (** [remove_edge u v m]: [m] without the edge [u - v]. *)
+    val remove_edge : elt -> elt -> 'w t -> 'w t
+
+    (** [remove_left l m]: [m], with [l] no longer on the side. *)
+    val remove_left : elt -> 'w t -> 'w t
+
+    (** A maximum matching: pairs [(l, r)], [l] on the side and a vertex,
+        [r] a neighbour of it, no vertex twice on the left nor twice on the
+        right (on a bipartite graph with the side one part of it, the usual
+        matchings), and as many as the offline
+        {!module-type-Bipartite.maximum} finds
+        ([online_offline], OnlineMatching.v, src/theory/algo/flow). It has
+        every vertex of the side that is a vertex exactly when Hall's
+        condition holds ([online_hall]). *)
+    val matching : 'w t -> (elt * elt) list
+
+    (** The number of pairs of {!matching}. *)
+    val size : 'w t -> int
+end
+
+(** Maximum matchings in the graphs of [G]. The graph is any verified one, [G], with
+    the order [Ord] on its vertices, as {!View.Of_undirected} takes them. [Ord]
+    must be a total order whose [compare] is [0] only for equal vertices.
+
+
+    {[
+      module Jobs = Ordgraph.Make_undirected (String)
+      module M    = Matching.Online (Jobs) (String)
+
+      let g = Jobs.(empty |> add_vertex "ann" |> add_vertex "cook" |> add_edge "ann" "cook")
+      let m = M.create g ["ann"; "bob"]
+      let m = M.(m |> add_vertex "bob" |> add_vertex "waiter" |> add_edge "bob" "waiter")
+      let _ = M.matching m  (* [("ann", "cook"); ("bob", "waiter")] *)
+    ]} *)
+module Online (G : Sigs.UndirectedSig) (Ord : Set.OrderedType with type t = G.elt)
+    : Online with type elt = G.elt and type 'w graph = 'w G.graph

@@ -18,8 +18,11 @@
    ../../../theory/algo/scc/Strong.v
    ../../../theory/algo/scc/Kosaraju.v
    ../../../theory/algo/scc/Tarjan.v
+   ../../../theory/model/UGraph.v
+   ../../../theory/spec/UnionFind.v
+   ../../../theory/algo/scc/OnlineConnectivity.v
    ../../../theory/algo/scc/Scc.v))
  (action
   (run ../../../../scripts/extract_docs.exe -shared %{sigs} -from
-   "src/theory/algo/scc/Scc.v"
+   "src/theory/algo/scc/Scc.v and OnlineConnectivity.v"
    -pair %{targets} %{ml} %{src})))
