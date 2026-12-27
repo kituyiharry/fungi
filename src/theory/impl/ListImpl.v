@@ -126,7 +126,7 @@ From Fungi.algo.flow Require Flow HallFlow FlowMatching.
 From Fungi.algo.scc Require OnlineConnectivity.
 From Fungi.algo.flow Require OnlineFlow OnlineMatching.
 From Fungi.algo.path Require OnlinePaths Algebraic.
-From Fungi.algo.span Require OnlineSpanning.
+From Fungi.algo.span Require DynForest LinkCutLaws OnlineSpanning.
 From Fungi.algo.toposort Require OnlineTopoSort.
 
 (** The vertices of the models below: [nat], with its boolean equality. The
@@ -701,7 +701,10 @@ Module NatConnectivity   := OnlineConnectivity.ConnectivityLaws NatUndirected Na
 Module ZOnlineFlow       := OnlineFlow.OnlineFlowLaws ZWeight NatSet NatMap NatGraph.
 Module NatOnlineMatching := OnlineMatching.OnlineMatchingLaws NatSet NatMap NatUndirected.
 Module ZOnlinePaths      := OnlinePaths.OnlinePathsLaws ZWeight NatEq NatSet NatMap ZDist ZDistHeap NatGraph.
-Module NatOnlineSpanning := OnlineSpanning.OnlineSpanningLaws NatWeight NatEq NatUnionFind NatEdge NatEdgeHeap NatUndirected.
+Module NatAdjForest      := DynForest.AdjForestLaws NatWeight NatEq NatMap.
+Module NatOnlineSpanning := OnlineSpanning.OnlineSpanningLaws NatWeight NatEq NatUnionFind NatEdge NatEdgeHeap NatUndirected NatAdjForest.
+Module NatLinkCut        := LinkCutLaws.LinkCutLaws NatWeight NatEq NatMap ListArray.
+Module NatLinkSpanning   := OnlineSpanning.OnlineSpanningLaws NatWeight NatEq NatUnionFind NatEdge NatEdgeHeap NatUndirected NatLinkCut.
 Module NatOnlineTopo     := OnlineTopoSort.OnlineTopoSortLaws NatSet NatGraph.
 
 (** With integer capacities, Ford-Fulkerson ends: [fuel] more than the

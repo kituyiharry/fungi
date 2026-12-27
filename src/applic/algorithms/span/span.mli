@@ -214,11 +214,16 @@ module Make (G : View.Weighted) (W : Weight)
 (** {1 Online} *)
 
 (** A minimum spanning forest kept up to date as the graph changes, as
-    {!module-Online} gives. Adding an edge, or making one lighter, runs Kruskal's
-    algorithm on the forest and that edge alone, at most [V] edges, where
-    {!S.kruskal} would take all [E] of them again: [O(V log V)]. Adding a
-    vertex, or an edge with no weight, keeps the forest. So does removing an
-    edge or a vertex that the forest does not use, in [O(V)]. Removing one
+    {!module-Online} gives. Adding an edge, or making one lighter, looks at
+    the forest alone, where {!S.kruskal} would take all [E] edges again: if
+    the forest does not join the ends of the edge, the edge joins their
+    trees; else it takes the place of the heaviest edge on the path between
+    them, if that one is heavier, and else is left out. The forest is a
+    link-cut tree, which finds the heaviest edge on a path, adds an edge and
+    takes one out in [O(log V)] amortized. Adding a vertex, or an edge with
+    no weight, keeps the forest. So does removing an edge or a vertex that
+    the forest does not use, which the forest tells in [O(d + log V)], for
+    [d] edges of the forest at the vertex. Removing one
     that it uses, or making an edge heavier, runs Kruskal's algorithm on the
     whole graph again.
 
@@ -228,7 +233,11 @@ module Make (G : View.Weighted) (W : Weight)
     that {!S.kruskal} gives on the same graph. It rests on the {e cycle
     property}: an edge that the forest leaves out is no lighter than the
     edges of the forest on the way between its ends, so it is not needed
-    when an edge is added. That needs weights whose sums can be cancelled:
+    when an edge is added; and on its converse, that a spanning forest with
+    that property is a minimum one, which makes the swap right. The link-cut
+    tree is proved to find the heaviest edge on the path when there is one,
+    and to keep the forest through each link and cut
+    ([src/theory/algo/span/LinkCutLaws.v]). That needs weights whose sums can be cancelled:
     [x + z <= y + z] only if [x <= y]. [Int] (with no overflow), Zarith's
     [Z] and [Q] are such weights; [Float] is, up to rounding. *)
 module type Online = sig

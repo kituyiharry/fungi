@@ -120,7 +120,8 @@ module Online (G : Sigs.UndirectedSig) (Ord : Set.OrderedType with type t = G.el
     module Uf = Disjoint.Make (Vertex) (Map.Make (Vertex)) (Parray)
     module Vw = View.With_weights (View.Of_undirected (G) (Ord)) (G)
     module K = Spanning.Kruskal (Wt) (Vertex) (Uf) (E) (Q) (Vw)
-    module O = Spanning.OnlineSpanning (Wt) (Vertex) (G) (K)
+    module F = Spanning.LinkCut (Wt) (Vertex) (Map.Make (Vertex)) (Parray)
+    module O = Spanning.OnlineSpanning (Wt) (Vertex) (G) (K) (F)
 
     type t = O.t
 
@@ -132,6 +133,6 @@ module Online (G : Sigs.UndirectedSig) (Ord : Set.OrderedType with type t = G.el
     let add_weight = O.add_weight
     let remove_vertex = O.remove_vertex
     let remove_edge = O.remove_edge
-    let forest (m : t) = m.O.forest
+    let forest = O.forest
     let cost = O.cost
 end

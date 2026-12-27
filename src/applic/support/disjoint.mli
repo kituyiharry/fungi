@@ -73,29 +73,7 @@ module type EqSig = Sigs.EqSig
 
 module type MapSig = Sigs.MapSig
 
-(** Persistent arrays: [set] and [push] give a new array, and leave the old
-    one as it was. The indexes are [0] to [length a - 1]. [get] takes the
-    value to give outside them, so that it needs no [option]. *)
-module type PArraySig =
- sig
-  (** An array of values of the type it is given. *)
-  type 'x t
-
-  (** The array of length 0. *)
-  val empty : 'a1 t
-
-  (** The number of values. *)
-  val length : 'a1 t -> int
-
-  (** [get a i d]: the value at [i]; [d] if [i] is not an index of [a]. *)
-  val get : 'a1 t -> int -> 'a1 -> 'a1
-
-  (** [set a i v]: [a] with [v] at [i]; [a] if [i] is not an index of it. *)
-  val set : 'a1 t -> int -> 'a1 -> 'a1 t
-
-  (** [push a v]: [a] with [v] added at the end, at index [length a]. *)
-  val push : 'a1 t -> 'a1 -> 'a1 t
- end
+module type PArraySig = Sigs.PArraySig
 
 (** A union-find of elements [E], over maps [M] from them and persistent
     arrays [A]: [Core], with its type abstract. *)

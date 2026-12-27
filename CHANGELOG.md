@@ -9,6 +9,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A faster `Span.Online`.** A new or lighter edge `u - v` no longer runs
+  Kruskal's algorithm on the forest and the edge. If the forest does not
+  join `u` and `v`, the edge joins their trees; else it takes the place of
+  the heaviest edge on the path between them, if that is heavier, and
+  otherwise is left out. The path is found in the forest alone, through a
+  new interface, `DynForestOf` (`algo/span/DynForest.v`): `link`, `cut` and
+  `path_max`, with `AdjForest`, a map of the edges at each vertex, searched
+  depth first, proved to find the path whenever there is one
+  (`search_complete`). The swap rests on the converse of the cycle property,
+  `cycle_optimal` (`OnlineSpanning.v`), proved through the cut property:
+  `msf_link`, `msf_keep` and `msf_swap` cover the three cases. About 7 times
+  faster per edge on random graphs of 3000 vertices (2.75 ms to 0.40 ms).
+- **A link-cut tree for `Span.Online`.** `LinkCut` (`algo/span/LinkCut.v`),
+  Sleator and Tarjan's link-cut trees with splay trees over a persistent
+  array, is another `DynForestOf`, and now the one `Span.Online` uses:
+  `link`, `cut` and `path_max` in `O(log V)` amortized, so a new or lighter
+  edge no longer costs a search through its tree. Proved to meet the same
+  laws as `AdjForest` (`LinkCutLaws`, through `LinkCutTree.v`,
+  `LinkCutSplay.v` and `LinkCutPaths.v`): rotations and splaying keep the
+  paths, `access`, `evert` and `find_root` keep the forest, and the heaviest
+  edge at the root after `evert u` and `find_root v` is the heaviest on the
+  path from `u` to `v`. Instantiated in `ListImpl.v` (`NatLinkCut`,
+  `NatLinkSpanning`). Per edge, on random graphs of 10000 vertices, 1.15 ms
+  with `AdjForest` to 51 µs; on a path of 10000 vertices, 2.1 ms to 27 µs.
 - **`Shortest.Algebra`: path problems over any semiring.** One algorithm,
   extracted from Rocq (`algo/path/PathAlgebra.v`, `Algebraic.v`), computes
   from a vertex the `add` over walks of the `mul` of their edge weights:

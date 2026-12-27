@@ -272,10 +272,10 @@ let joins es x y =
 
 (* edges of the graph, with their weights, no cycle, joining what the graph
    joins, and costing what Kruskal's forest does *)
-let span_agrees m =
+let span_agrees ?(n = 6) m =
     let g = S.graph m in
     let f = S.forest m in
-    let vs = List.init 6 Fun.id in
+    let vs = List.init n Fun.id in
     let rec acyclic seen = function
         | [] -> true
         | (((u, v), _) as e) :: rest -> not (joins seen u v) && acyclic (e :: seen) rest in
@@ -289,6 +289,21 @@ let span_prop ops =
         | [] -> true
         | op :: rest -> let m = span_apply m op in span_agrees m && go m rest in
     go S.empty ops
+
+(* only edges added, or made lighter or heavier, on 12 vertices: each new
+   edge joins two trees, leaves the forest as it was, or takes the place of
+   the heaviest edge on a path that may be long *)
+let span_inserts es =
+    let m = List.fold_left (fun m v -> S.add_vertex v m) S.empty (List.init 12 Fun.id) in
+    let rec go m = function
+        | [] -> true
+        | (u, v, w) :: rest -> let m = S.add_weight w u v m in span_agrees ~n:12 m && go m rest in
+    go m es
+
+let inserts_arb =
+    let print es = String.concat " " (List.map (fun (u, v, w) -> Printf.sprintf "%d-%d:%d" u v w) es) in
+    QCheck.make ~print QCheck.Gen.(list_size (int_range 1 60)
+                                     (triple (int_bound 11) (int_bound 11) (int_range (-5) 20)))
 
 module Roads = Ordgraph.Make_undirected (String)
 module R = Span.Online (Roads) (String) (Int)
@@ -309,7 +324,19 @@ let span_unit () =
                |> add_weight 3 "a" "b" |> add_weight 1 "b" "c") in
     let r = R.add_weight 1 "c" "a" r in
     check int "the example" 2 (R.cost r);
-    check int "two edges" 2 (List.length (R.forest r))
+    check int "two edges" 2 (List.length (R.forest r));
+    (* the heaviest edge in the middle of a path gives way *)
+    let m = S.(empty |> add_vertex 1 |> add_vertex 2 |> add_vertex 3 |> add_vertex 4
+               |> add_weight 5 1 2 |> add_weight 9 2 3 |> add_weight 2 3 4) in
+    check int "a path" 16 (S.cost m);
+    let m = S.add_weight 4 1 4 m in
+    check int "swapped" 11 (S.cost m);
+    check bool "the middle edge is out" false
+        (List.exists (fun ((a, b), _) -> (a, b) = (2, 3) || (a, b) = (3, 2)) (S.forest m));
+    let m = S.add_weight 10 1 3 m in
+    check int "kept" 11 (S.cost m);
+    let m = S.add_weight 7 4 4 m in
+    check int "a loop" 11 (S.cost m)
 
 (* ** Topological orders *)
 
@@ -403,6 +430,8 @@ let () =
             QCheck_alcotest.to_alcotest
               (QCheck.Test.make ~count:300 ~name:"as Kruskal's, after each change"
                  (ops_arb ~n:6 ~lo:(-3) ~hi:9 ~sides:false) span_prop);
+            QCheck_alcotest.to_alcotest
+              (QCheck.Test.make ~count:300 ~name:"edges added, on more vertices" inserts_arb span_inserts);
         ];
         "toposort", [
             test_case "reordered, refused, cycle" `Quick topo_unit;

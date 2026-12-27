@@ -45,7 +45,7 @@ gives the results as OCaml values.
 | `Scc` | `algorithms/scc/components` | `algo/scc/Scc.v` (Tarjan, Kosaraju), `OnlineConnectivity.v` | `scc_tests`, `online_tests` | `examples/scc` |
 | `Laplacian` | `algorithms/laplacian/graphlaplacian` | `algo/laplacian/GraphLaplacian.v` | `laplacian_tests` | |
 | `Serde`, `Dot` | `algorithms/serde/graphserde` | `algo/serde/GraphSerde.v` | `serde_tests` | |
-| `Span` | `algorithms/span/spanning` | `algo/span/Edges.v`, `Kruskal.v`, `Prim.v`, `OnlineSpanning.v` | `span_tests`, `online_tests` | |
+| `Span` | `algorithms/span/spanning` | `algo/span/Edges.v`, `Kruskal.v`, `Prim.v`, `DynForest.v`, `LinkCut*.v`, `OnlineSpanning.v` | `span_tests`, `online_tests` | |
 | `Shortest` | `algorithms/shortest/singlesource` | `algo/path/Walks.v` ... `Single.v` (Dijkstra, Bellman-Ford) | `shortest_tests` | |
 | `Shortest.All` | `algorithms/shortest/allpairs` | `algo/path/Floyd.v`, `Johnson.v`, `All.v`, `OnlinePaths.v` | `shortest_tests`, `online_tests` | `examples/matrix` |
 | `Shortest.Algebra` | `algorithms/shortest/algebraic` | `algo/path/PathAlgebra.v`, `Algebraic.v`, `model/Semirings.v` | `algebra_tests` | |
@@ -57,7 +57,9 @@ with what the algorithm finds in it, and updates that with each change instead
 of running the algorithm again: `Scc.Online` (connectivity, by a union-find),
 `Flow.Online` and `Matching.Online` (Dinitz's algorithm, continued from the
 flow it had), `Shortest.All.Online` (`O(V^2)` for a new or lighter edge),
-`Span.Online` (Kruskal's algorithm on the forest and the new edge alone) and
+`Span.Online` (the new edge joins two trees, or takes the place of the
+heaviest edge on the path between its ends, found by a link-cut tree in
+`O(log V)` amortized) and
 `Toposort.Online` (only the vertices between the ends of a backward edge
 move, as in Pearce and Kelly's algorithm).
 Each sits next to its offline counterpart: its Rocq code is an `Online*.v`

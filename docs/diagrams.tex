@@ -377,8 +377,8 @@ crossing the same cut that is no heavier
 cancel ($x + z \le y + z \Rightarrow x \le y$); with sums that saturate, it
 is false. From it, \rocq{msf_union}{span/OnlineSpanning.v}: a minimum
 spanning forest of $D \cup T$, for $T$ one of $E$, is one of $D \cup E$. So
-when an edge is added or made lighter, Kruskal on the forest and that edge
-alone gives a minimum spanning forest of the whole graph:
+when an edge is added or made lighter, a minimum spanning forest of the
+forest and that edge alone is one of the whole graph:
 \[
 \begin{tikzcd}[column sep=large, row sep=large]
 E \arrow[r, "\fn{msf}"] \arrow[d, "D\, \cup"'] & T \arrow[r, "D\, \cup"] & D \cup T \arrow[d, "\fn{msf}"] \\
@@ -386,8 +386,19 @@ D \cup E \arrow[rr, "\fn{msf}"'] & & F
 \end{tikzcd}
 \]
 Both paths reach a minimum spanning forest $F$ of $D \cup E$, but the top
-one runs Kruskal on $|T| + |D|$ edges, at most $|V| - 1 + |D|$, instead of
-$|E| + |D|$.
+one looks at $|T| + |D|$ edges, at most $|V| - 1 + |D|$, instead of
+$|E| + |D|$. And for $D$ one edge $u - v$, the top right arrow needs no
+sorting. The converse of the cycle property
+(\rocq{cycle_optimal}{span/OnlineSpanning.v}) says that a spanning forest
+is a minimum one if every edge it leaves out is no lighter than each edge
+of the forest on the way between its ends. So $F$ is $T$ with the new
+edge, if $T$ does not join $u$ and $v$ (\code{msf_link}); $T$, if no edge
+on the path from $u$ to $v$ in $T$ is heavier (\code{msf_keep}); and else
+$T$ with the new edge in place of the heaviest one (\code{msf_swap}).
+That edge is found by a link-cut tree, in $O(\log |V|)$ amortized
+(\rocq{path_ok}{span/LinkCutPaths.v}, \rocq{rep_link}{span/LinkCutLaws.v},
+\rocq{rep_cut}{span/LinkCutLaws.v}), or by a search through the tree of $u$
+(\rocq{search_complete}{span/DynForest.v}).
 
 \subsection{Reordering a topological order: Pearce and Kelly}
 

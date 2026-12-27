@@ -15,7 +15,7 @@
       that keep their laws.
       [kruskal_edges vs es] runs it on a list of edges [es] between the
       vertices [vs]: [kruskal g] on those of a graph [g], and the online
-      forest (OnlineSpanning.v) on its forest and a new edge.
+      forest (OnlineSpanning.v) when it rebuilds its forest.
     - [KruskalLaws] proves it, for every graph [g] that keeps the laws of its
       view ([kruskal_msf]): [kruskal g] is a minimum spanning forest of the
       weighted edges of [g] ([msf], Forest.v). That is:
@@ -90,9 +90,8 @@ Module Kruskal (W : LawfulWeightSig) (V : EqSig) (U : spec.UnionFind.UnionFindOf
 
   (** [kruskal_edges vs es]: a minimum spanning forest of the edges [es],
       whose ends are among the vertices [vs], in the order in which they were
-      chosen, the lightest first. [kruskal] runs it on the edges of a graph;
-      the online forest (OnlineSpanning.v) on those of its forest and the
-      new ones. *)
+      chosen, the lightest first. [kruskal] runs it on the edges of a graph,
+      and the online forest (OnlineSpanning.v) when it rebuilds. *)
   Definition kruskal_edges (vs : list V.t) (es : list edge) : list edge :=
     rev (choose (length es) (fold_left (fun h e => H.insert e h) es H.empty)
                 (singletons vs) []).

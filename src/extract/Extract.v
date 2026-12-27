@@ -68,10 +68,13 @@
       minimum spanning trees, as functors over the weights ([WeightSig]), an
       equality on the vertices, a union-find of them or a set, the edges
       ordered by weight ([EdgeOrder]) and a heap of them, and the view of a
-      graph with its weights; and [OnlineSpanning.OnlineSpanning], the
-      minimum spanning forest of an undirected graph kept up to date as it
-      changes. [Span] (algorithms/span/span.ml) applies them to [Disjoint],
-      [Fibheap] and OCaml's sets.
+      graph with its weights; [DynForest.AdjForest] and [LinkCut.LinkCut],
+      forests that change, over a map of the edges at each vertex
+      ([MapSig]), and over a map and persistent arrays ([PArraySig]); and
+      [OnlineSpanning.OnlineSpanning], the minimum spanning forest of an
+      undirected graph kept up to date as it changes, over one. [Span]
+      (algorithms/span/span.ml) applies them to [Disjoint], [Fibheap],
+      [Parray] and OCaml's sets and maps.
     - [Relax.QOrder] and [Single.SingleSource] -> [singlesource.ml]: shortest
       paths from a vertex, by Dijkstra's algorithm and Bellman-Ford, as
       functors over the weights ([WeightSig]), an equality on the vertices, a
@@ -167,7 +170,7 @@ From Fungi.algo.scc Require OnlineConnectivity.
 From Fungi.algo.flow Require OnlineFlow OnlineMatching.
 From Fungi.algo.path Require OnlinePaths.
 From Fungi.algo.path Require Algebraic.
-From Fungi.algo.span Require OnlineSpanning.
+From Fungi.algo.span Require DynForest LinkCut OnlineSpanning.
 From Fungi.algo.toposort Require OnlineTopoSort.
 
 (** ** Rocq's list functions as OCaml's [List]
@@ -233,7 +236,7 @@ Extraction "disjoint.ml" support.UnionFind.Make.
 (* [wedges_from] is generic over the operations of a view: inlined, each
    algorithm has the loops themselves, over its own view. *)
 Extraction Inline Edges.wedges_from.
-Extraction "spanning.ml" Edges.EdgeOrder Kruskal.Kruskal Prim.Prim OnlineSpanning.OnlineSpanning.
+Extraction "spanning.ml" Edges.EdgeOrder Kruskal.Kruskal Prim.Prim DynForest.AdjForest LinkCut.LinkCut OnlineSpanning.OnlineSpanning.
 (* From here on, a Rocq [sum] is OCaml's [Either.t], whose constructors are in
    the same order, and [pred] is inlined. They come here, so that the files
    above stay as they were: only singlesource.ml and allpairs.ml have them. *)
