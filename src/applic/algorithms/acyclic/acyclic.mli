@@ -39,8 +39,9 @@
 
     {1 What is proved}
 
-    The search is extracted from Rocq ([src/theory/algo/acyclic/FindCycle.v]),
-    where this is proved for every graph whose view keeps the laws listed in
+    The search is extracted from Rocq
+    ([rocq-fungi/src/theory/algo/acyclic/FindCycle.v]), where this is proved for
+    every graph whose view keeps the laws listed in
     {!module-View}:
 
     - {b What is found is a cycle}, as defined above.

@@ -8,8 +8,8 @@ and their algorithms: traversals, cycles, topological sorting, maximal cliques,
 Eulerian trails, strongly connected components, minimum spanning trees,
 shortest paths, matchings and maximum flows. Each is extracted from a Rocq
 model in which it is proved correct, as are the Fibonacci heap and the
-union-find they use. The older Graph module, which is not verified, is in the
-library fungi.legacy."""
+union-find they use; the model and the proofs are in rocq-fungi. The older
+Graph module, which is not verified, is in the library fungi.legacy."""
 maintainer: ["Harry K <kituyiharry@github.com>"]
 authors: ["Harry K <harryk@harryk.dev>"]
 license: "MIT"
@@ -19,8 +19,6 @@ bug-reports: "https://github.com/kituyiharry/fungi/issues"
 depends: [
   "dune" {>= "3.21"}
   "ocaml" {>= "4.14"}
-  "rocq-core" {>= "9.1.1" & < "9.2"}
-  "rocq-stdlib" {>= "9.0.0" & < "9.1"}
   "alcotest" {with-test}
   "qcheck-core" {with-test}
   "qcheck-alcotest" {with-test}
@@ -28,7 +26,6 @@ depends: [
   "landmarks" {with-dev-setup}
   "landmarks-ppx" {with-dev-setup}
   "bisect_ppx" {with-dev-setup}
-  "coq-quickchick" {with-test & >= "2.2.0"}
   "zarith" {with-test}
   "sexplib0" {with-test}
   "parsexp" {with-test}

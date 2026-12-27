@@ -55,9 +55,9 @@
 
     {1 What is proved}
 
-    It is extracted from Rocq ([src/theory/algo/laplacian/GraphLaplacian.v]),
-    where it is proved, for numbers that keep the laws of addition, as [Int]
-    does, that:
+    It is extracted from Rocq
+    ([rocq-fungi/src/theory/algo/laplacian/GraphLaplacian.v]), where it is
+    proved, for numbers that keep the laws of addition, as [Int] does, that:
     - the [j]th number of the [i]th row of [laplacian m] is [entry m i j];
     - each row sums to zero;
     - for a symmetric matrix, such as that of an undirected graph, the

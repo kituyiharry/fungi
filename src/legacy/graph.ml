@@ -110,7 +110,7 @@ open Axiom;;
     Algorithms read a graph through a {!module-type-View}: anything that can enumerate
     its vertices, the successors and predecessors of a vertex, and the
     weight of an edge. This mirrors [GraphOps], [PredOps] and [Weighted] in
-    the Rocq specification (src/theory/spec/Graph.v).
+    the Rocq specification (rocq-fungi/src/theory/spec/Graph.v).
 
     The adjacency-set graph built by {!MakeGraph} is one view; a matrix, a
     map to lists, or any other structure can be another. With a graph module

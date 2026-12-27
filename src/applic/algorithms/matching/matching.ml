@@ -1,8 +1,8 @@
 (* See matching.mli. The algorithms are extracted from
-   src/theory/algo/matching, and [maximum] from src/theory/algo/flow; this
-   only builds their sets of vertices and maps
-   from them, from the order in the view, the order of the weights from their
-   [compare], and gives the results as OCaml's. *)
+   rocq-fungi/src/theory/algo/matching, and [maximum] from
+   rocq-fungi/src/theory/algo/flow; this only builds their sets of vertices and
+   maps from them, from the order in the view, the order of the weights from
+   their [compare], and gives the results as OCaml's. *)
 
 type 'a deficiency = { group : 'a list; successors : 'a list }
 
@@ -42,7 +42,7 @@ module Bipartite (G : View.S) = struct
     module FM = Maxflow.FlowMatching (Unit) (Vset) (Vmap)
 
     (* [max_matching] needs the vertices of [ls] to be vertices, each once
-       (max_matching_spec, src/theory/algo/flow/FlowMatching.v). *)
+       (max_matching_spec, rocq-fungi/src/theory/algo/flow/FlowMatching.v). *)
     let maximum g ls =
         let vs = G.vertices_of g in
         let vset = Vset.of_list vs in

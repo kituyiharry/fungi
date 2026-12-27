@@ -1,26 +1,38 @@
 # How fungi is put together
 
 This is the one list of what the library has and where each part lives. The
-dune files and `src/extract/Extract.v` point here instead of keeping lists of
-their own.
+dune rules and `Extract.v` in rocq-fungi point here instead of keeping lists
+of their own.
+
+The library and the theory are two repositories. This one, fungi, is the OCaml
+library, with the files extracted from the theory committed in it: building
+it needs no Rocq. rocq-fungi is the theory, its extraction and the tools that
+read it; it has fungi checked out in `fungi/` (a git submodule), writes the
+extracted files into it, and builds and tests it with them (see
+[From Rocq to OCaml](#from-rocq-to-ocaml)). Paths that start with
+`rocq-fungi/` are in that repository.
 
 ## The layout
 
 | directory | what it has |
 |---|---|
-| `src/theory/spec` | the specification: what a graph is (`GraphOps`, `GraphLaws`, ...), its walks and the laws of each operation, as Rocq classes |
-| `src/theory/model` | the models that meet it (`AdjGraph`, `ArcGraph`, `UGraph`, `Matrix`), the view the algorithms read (`View.v`) and the signatures they share (`Sigs.v`) |
-| `src/theory/transform` | conversions between the models, proved to keep every vertex, edge and weight |
-| `src/theory/support` | the verified Fibonacci heap and union-find |
-| `src/theory/algo/*` | the algorithms, one directory each, with their proofs |
-| `src/theory/impl`, `src/theory/examples` | the interfaces implemented over lists, and worked examples and counterexamples |
-| `src/theory/Summary.v` | what each algorithm is proved to do: its few headline theorems, stated again over the instances of `impl/ListImpl.v`, each proved by the theorem it restates |
-| `src/extract` | `Extract.v`, which extracts the modules in the table below |
+| `rocq-fungi/src/theory/spec` | the specification: what a graph is (`GraphOps`, `GraphLaws`, ...), its walks and the laws of each operation, as Rocq classes |
+| `rocq-fungi/src/theory/model` | the models that meet it (`AdjGraph`, `ArcGraph`, `UGraph`, `Matrix`), the view the algorithms read (`View.v`) and the signatures they share (`Sigs.v`) |
+| `rocq-fungi/src/theory/transform` | conversions between the models, proved to keep every vertex, edge and weight |
+| `rocq-fungi/src/theory/support` | the verified Fibonacci heap and union-find |
+| `rocq-fungi/src/theory/algo/*` | the algorithms, one directory each, with their proofs |
+| `rocq-fungi/src/theory/impl`, `.../examples` | the interfaces implemented over lists, and worked examples and counterexamples |
+| `rocq-fungi/src/theory/Summary.v` | what each algorithm is proved to do: its few headline theorems, stated again over the instances of `impl/ListImpl.v`, each proved by the theorem it restates |
+| `rocq-fungi/src/extract` | `Extract.v`, which extracts the modules in the table below |
+| `rocq-fungi/fungi.inc` | the rules that copy each extracted module into `src/applic` here, with its doc comments |
 | `src/applic` | the OCaml library `fungi`: the extracted files, copied in with their doc comments, and the handwritten wrappers over them |
 | `src/legacy` | `fungi.legacy`: the older `Graph` and its structures, not verified |
 | `src/sexp` | `fungi.sexp`: labels from sexplib, for `Serde` |
-| `test/graph`, `test/structures`, `test/rocq` | Alcotest and QCheck tests, and QuickChick properties of the theory |
-| `bench`, `examples`, `scripts` | benchmarks and profiles, small programs whose output `dune test` checks, and the tools (`extract_docs`, `theory_stats.py`, `profile.py`, `coverage.sh`, and `views_graph`, whose `dune build @views` draws four DOT graphs: the views and what runs on each, the weight signatures and what needs each, the spec classes and what provides each, and the container signatures and what implements and takes each) |
+| `test/graph`, `test/structures` | Alcotest and QCheck tests |
+| `rocq-fungi/test/rocq` | QuickChick properties of this library, stated in Rocq |
+| `bench`, `examples`, `scripts` | benchmarks and profiles, small programs whose output `dune test` checks, and the tools that measure them (`profile.py`, `coverage.sh`) |
+| `rocq-fungi/scripts` | the tools that read the theory: `extract_docs`, `theory_stats.py` (the proof audit), and `views_graph`, whose `dune build @views` draws four DOT graphs: the views and what runs on each, the weight signatures and what needs each, the spec classes and what provides each, and the container signatures and what implements and takes each |
+| `rocq-fungi/docs` | the proofs drawn as diagrams, and the abstract structures they use (`dune build @diagrams`) |
 
 ## The extracted modules
 
@@ -28,7 +40,7 @@ Each row is one module that `Extract.v` writes. The wrapper is what to use
 from OCaml. It applies the extracted functor to OCaml's sets and maps and
 gives the results as OCaml values.
 
-| wrapper | extracted (in `src/applic/...`) | from the Rocq theory | tests | example |
+| wrapper | extracted (in `src/applic/...`) | from the Rocq theory (in `rocq-fungi/src/theory`) | tests | example |
 |---|---|---|---|---|
 | `Ordgraph` | `internals/adjgraph` | `model/AdjGraph.v` | `ordgraph_tests` | `examples/ordgraph` |
 | `Arcgraph` (used as it is) | `internals/arcgraph` | `model/ArcGraph.v` | `convert_tests` | |
@@ -78,7 +90,7 @@ equal to the offline one on the same graph (`connected_tarjan`, and
 share. `View` (`src/applic/algorithms/view.ml`) is the view of a graph that the
 wrappers take, and `Weight` the signatures of the weights. `View.Check` and
 `View.Check_weighted` test a view of one's own against the laws the proofs
-assume, and say where it breaks one (`view_check_tests`). `dune build @views` draws four
+assume, and say where it breaks one (`view_check_tests`). In rocq-fungi, `dune build @views` draws four
 graphs, rendered with Graphviz into `docs/assets`:
 [`views.svg`](assets/views.svg), the views and signatures, Rocq and OCaml,
 and the algorithms that run on each; [`weights.svg`](assets/weights.svg), the
@@ -87,19 +99,19 @@ weight signatures and the functors that need each; and
 them; and [`containers.svg`](assets/containers.svg), the signatures of sets,
 maps, union-finds, priority queues, frontiers and the like, the modules that
 implement each, and what the functors of each directory take. The last three
-are read from the Rocq sources; run `dune build @views`
+are read from the Rocq sources; run `dune build @views` in rocq-fungi
 again when the theory changes, and commit the SVGs.
 
-`docs/diagrams.tex` draws the proofs that are diagrams: conversions between
+`rocq-fungi/docs/diagrams.tex` draws the proofs that are diagrams: conversions between
 representations that commute with building a graph, round trips, construction
 scripts, serialisation, the online variants against their offline algorithms,
 the algorithms proved to agree, and some proofs as pictures (maximum flow and
 minimum cut, the cut and cycle properties, Pearce and Kelly's reordering,
 Johnson's reweighting, Hall's theorem). Each names its theorem and file.
-`dune build @diagrams` compiles it to `_build/default/docs/diagrams.pdf`, with
+In rocq-fungi, `dune build @diagrams` compiles it to `_build/default/docs/diagrams.pdf`, with
 LaTeX and `tikz-cd`; update it when one of those theorems changes.
 
-`docs/concepts.tex` is its companion, on the abstract structures: the
+`rocq-fungi/docs/concepts.tex` is its companion, on the abstract structures: the
 interfaces with laws, the algebra of the weights (monoids, semirings,
 commutative and ordered groups, ordered and cancellative monoids, with their
 instances and users), folds, path sums, potentials, duality, equivalences,
@@ -119,7 +131,7 @@ line in `Ready.Algorithms`.
 ## Reaching, in one set of words
 
 The spec says what can be reached with `GraphPath.walk` and
-`GraphPath.reachable` (`src/theory/spec/GraphPath.v`). Some algorithms prove
+`GraphPath.reachable` (`rocq-fungi/src/theory/spec/GraphPath.v`). Some algorithms prove
 their results with notions of their own, closer to their code; each has a
 lemma that says it is the spec's:
 
@@ -137,23 +149,37 @@ a weight. `Summary.v` states the headline results this way where it can.
 
 ## From Rocq to OCaml
 
+All of this happens in rocq-fungi, with this repository checked out in its
+`fungi/` (git clone --recurse-submodules, or git submodule update --init).
+
 1. `src/extract/Extract.v` extracts each module into the build directory of
    `src/extract`. Its `rocq.extraction` stanza names them, in
    `extracted_modules`.
-2. A rule next to the wrapper copies the file into the library and promotes
-   it, so the copy is committed. `scripts/extract_docs.exe -pair` writes the
-   `.ml` and the `.mli` in one go. It adds the doc comments of the Rocq
-   sources listed in the rule's `:src`, with the model last, since extraction
-   drops comments. It also replaces each signature that `Sigs` has with
-   `module type X = Sigs.X`, and with `-alias` it makes a module copied from
-   another extracted file the same module. The rule's `-from` names the
-   sources in the file's opening comment.
-3. `src/applic/sigs/dune` collects the shared signatures from every extracted
-   `.mli` (`extract_docs -collect`) into `sigs.ml`.
+2. A rule in `fungi.inc`, in the `subdir` of the wrapper here (such as
+   `fungi/src/applic/algorithms/span`), copies the file into the library and
+   promotes it, so the copy is written into `fungi/` and committed here.
+   `scripts/extract_docs.exe -pair` writes the `.ml` and the `.mli` in one
+   go. It adds the doc comments of the Rocq sources listed in the rule's
+   `:src`, with the model last, since extraction drops comments. It also
+   replaces each signature that `Sigs` has with `module type X = Sigs.X`,
+   and with `-alias` it makes a module copied from another extracted file the
+   same module. The rule's `-from` names the sources in the file's opening
+   comment.
+3. The rules of `fungi/src/applic/sigs` collect the shared signatures from
+   every extracted `.mli` (`extract_docs -collect`) into `sigs.ml`.
 4. The library takes every module under `src/applic`, so a new one needs no
-   list.
+   list. rocq-fungi's `dune build` builds it with the new files, and
+   `dune build @runtest` runs its tests, and the QuickChick properties,
+   against them.
+5. Commit the files that changed in `fungi/`, here; then, in rocq-fungi, the
+   new commit of the submodule.
+
+A build of this repository alone uses the committed files, and has no rule
+that writes them.
 
 ## Adding an algorithm
+
+In rocq-fungi:
 
 1. The theory: `src/theory/algo/NAME/`, with its spec and proofs. Add an
    instance to `src/theory/impl/ListImpl.v` and an example to
@@ -161,12 +187,17 @@ a weight. `Summary.v` states the headline results this way where it can.
    to `src/theory/Summary.v`.
 2. Extraction: an `Extraction` command in `src/extract/Extract.v`, and the
    module's name in `extracted_modules` in `src/extract/dune`.
-3. The copy: `src/applic/algorithms/NAME/dune`. Copy the rule of
-   `euler/dune` and change the module, the `:src` files and `-from`.
+3. The copy: a `subdir` for `fungi/src/applic/algorithms/NAME` in
+   `fungi.inc`. Copy the one of `euler` and change the module, the `:src`
+   files and `-from`.
+
+Here (in rocq-fungi's `fungi/`, to build it with the new module):
+
 4. The wrapper: `src/applic/algorithms/NAME/NAME.ml` and `.mli`, over `View`.
 5. Tests: `test/graph/NAME_tests.ml`, and its name in the `names` of
    `test/graph/dune`.
 6. A row in the table above, a line in `CHANGELOG.md`, and benchmarks in
    `bench/workloads.ml` if they are worth having.
-7. Check: `dune build @default @doc @runtest`, and
-   `scripts/theory_stats.py --check` for the proofs.
+7. Check, in rocq-fungi: `dune build @default @doc @runtest`, and
+   `scripts/theory_stats.py --check` for the proofs; and here, alone:
+   `dune build @default @doc @runtest`.

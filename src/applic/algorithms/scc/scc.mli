@@ -55,9 +55,9 @@
 
     {1 What is proved}
 
-    The algorithms are extracted from Rocq ([src/theory/algo/scc]), where
-    it is proved, for every graph that keeps the laws of its view, that each
-    gives its components:
+    The algorithms are extracted from Rocq ([rocq-fungi/src/theory/algo/scc]),
+    where it is proved, for every graph that keeps the laws of its view, that
+    each gives its components:
 
     - {b Every vertex is in one component, once, and there is no empty
       component.}
@@ -183,8 +183,9 @@ module Make (G : View.S) : S with type elt = G.elt and type 'w graph = 'w G.grap
       let _ = C.count c              (* 2 *)
     ]}
 
-    The code is extracted from src/theory/algo/scc/OnlineConnectivity.v,
-    where it is proved against Tarjan's algorithm. *)
+    The code is extracted from
+    rocq-fungi/src/theory/algo/scc/OnlineConnectivity.v, where it is proved
+    against Tarjan's algorithm. *)
 
 module type Online = sig
     (** The vertices. *)
@@ -228,7 +229,8 @@ module type Online = sig
     (** [connected c x y]: whether [x] is a vertex and a walk joins it to
         [y]: exactly when the strongly connected components that Tarjan's
         algorithm gives have [x] and [y] in the same one ([connected_spec],
-        [connected_tarjan], OnlineConnectivity.v, src/theory/algo/scc). *)
+        [connected_tarjan], OnlineConnectivity.v,
+        rocq-fungi/src/theory/algo/scc). *)
     val connected : 'w t -> elt -> elt -> bool
 
     (** [representative c x]: the vertex that stands for the part of [x];

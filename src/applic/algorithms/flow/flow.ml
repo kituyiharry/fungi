@@ -1,7 +1,7 @@
-(* See flow.mli. The algorithms are extracted from src/theory/algo/flow; this
-   only builds their sets of vertices and maps from them, from the order in
-   the view, the order of the weights from their [compare], and gives the
-   results as OCaml's. *)
+(* See flow.mli. The algorithms are extracted from
+   rocq-fungi/src/theory/algo/flow; this only builds their sets of vertices and
+   maps from them, from the order in the view, the order of the weights from
+   their [compare], and gives the results as OCaml's. *)
 
 module type Weight = Weight.Group
 
@@ -84,8 +84,8 @@ module Make (G : View.Weighted) (W : Weight) = struct
         | Maxflow.Rejected         -> Error (rejected g source sink)
 
     (* As many rounds as Edmonds-Karp needs: [V * (2E + 1)], the bound of
-       [edmonds_karp_total] (src/theory/algo/flow/Flow.v), [E] being the
-       number of successors of all the vertices. *)
+       [edmonds_karp_total] (rocq-fungi/src/theory/algo/flow/Flow.v), [E] being
+       the number of successors of all the vertices. *)
     let bound g =
         let vs = G.vertices_of g in
         let e = List.fold_left (fun n u -> n + List.length (G.succs_of g u)) 0 vs in
@@ -98,7 +98,7 @@ module Make (G : View.Weighted) (W : Weight) = struct
         run F.ford_fulkerson (fun _ -> max_int) g source sink initial max_rounds
 
     (* As many phases as Dinitz's algorithm needs: [V], the bound of
-       [dinitz_total] (src/theory/algo/flow/Flow.v). *)
+       [dinitz_total] (rocq-fungi/src/theory/algo/flow/Flow.v). *)
     let dinitz ?initial ?max_rounds g ~source ~sink =
         run F.dinitz (fun g -> List.length (G.vertices_of g)) g source sink initial max_rounds
 end
@@ -162,8 +162,8 @@ module Online (G : Sigs.DirectedSig) (Ord : Set.OrderedType with type t = G.elt)
     let remove_edge = O.remove_edge
 
     (* Rejected only for these, as the result of [solve] is [maximal]
-       (src/theory/algo/flow/OnlineFlow.v): Dinitz's algorithm, from no
-       flow, accepts every flow. Never [Stopped], [phases] being enough. *)
+       (rocq-fungi/src/theory/algo/flow/OnlineFlow.v): Dinitz's algorithm, from
+       no flow, accepts every flow. Never [Stopped], [phases] being enough. *)
     let maximum (n : t) = match n.O.result with
         | Maxflow.Maximum (f, cut) -> Ok { value = F.value n.O.graph f n.O.source; cut }
         | Maxflow.Rejected ->

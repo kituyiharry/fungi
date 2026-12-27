@@ -1,6 +1,6 @@
 (* See laplacian.mli. The Laplacian is extracted from
-   src/theory/algo/laplacian/GraphLaplacian.v; this applies it to OCaml's
-   arrays and to Matrix. *)
+   rocq-fungi/src/theory/algo/laplacian/GraphLaplacian.v; this applies it to
+   OCaml's arrays and to Matrix. *)
 
 module type Number = sig
     type t

@@ -1,11 +1,11 @@
-(* Shortest.Algebra: path problems over a semiring (src/theory/algo/path/
-   PathAlgebra.v and Algebraic.v). The proofs say what each semiring
-   computes; these tests check the extracted code and the wrapper on real
-   graphs, directed and undirected, each semiring against an answer worked out
-   another way: reachability by adding successors until nothing changes,
-   shortest walks by Floyd-Warshall (Shortest.All), the number of walks by a
-   recursion from the other end, and the widest walk by trying every simple
-   path. *)
+(* Shortest.Algebra: path problems over a semiring
+   (rocq-fungi/src/theory/algo/path/ PathAlgebra.v and Algebraic.v). The proofs
+   say what each semiring computes; these tests check the extracted code and the
+   wrapper on real graphs, directed and undirected, each semiring against an
+   answer worked out another way: reachability by adding successors until
+   nothing changes, shortest walks by Floyd-Warshall (Shortest.All), the number
+   of walks by a recursion from the other end, and the widest walk by trying
+   every simple path. *)
 
 open Fungi
 open Alcotest

@@ -67,9 +67,9 @@
     {1 What is proved}
 
     The traversal and the two list frontiers are extracted from Rocq
-    ([src/theory/algo/traverse/]). The proofs hold for every frontier that
-    keeps the laws of one, whatever its order: an item that goes in comes out
-    once, and nothing else does. They hold for every graph whose
+    ([rocq-fungi/src/theory/algo/traverse/]). The proofs hold for every frontier
+    that keeps the laws of one, whatever its order: an item that goes in comes
+    out once, and nothing else does. They hold for every graph whose
     {!module-View} keeps its laws:
 
     - {b No vertex is visited twice.}

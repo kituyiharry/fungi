@@ -44,7 +44,7 @@
 
     A matrix never changes, and has no operation to add or remove a vertex or an
     edge: change the graph and make its matrix again. It is extracted from Rocq
-    ([src/theory/model/Matrix.v]), over OCaml's [Array]. *)
+    ([rocq-fungi/src/theory/model/Matrix.v]), over OCaml's [Array]. *)
 
 (** A cell: no edge, or an edge with its weight. [Edge None] is an edge that has
     no weight. *)

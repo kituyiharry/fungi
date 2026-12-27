@@ -1,6 +1,7 @@
-(* See scc.mli. The algorithms are extracted from src/theory/algo/scc; this
-   only builds their sets of vertices and maps from them, from the order in the
-   view, and keeps the index of each vertex with the components. *)
+(* See scc.mli. The algorithms are extracted from
+   rocq-fungi/src/theory/algo/scc; this only builds their sets of vertices and
+   maps from them, from the order in the view, and keeps the index of each
+   vertex with the components. *)
 
 module type S = sig
     type elt

@@ -46,8 +46,8 @@
 
     {1 What is proved}
 
-    The search is extracted from [src/theory/algo/clique/Clique.v], which
-    proves, for every graph that keeps the laws of its view:
+    The search is extracted from [rocq-fungi/src/theory/algo/clique/Clique.v],
+    which proves, for every graph that keeps the laws of its view:
 
     - {b Each maximal clique is listed once.} What is listed is a clique, with
       each vertex once, and maximal; every maximal clique is listed; and no

@@ -1,6 +1,6 @@
-(* See euler.mli. The algorithm is extracted from src/theory/algo/euler/Euler.v;
-   this only builds its sets of vertices and its maps from them, from the order
-   in the view. *)
+(* See euler.mli. The algorithm is extracted from
+   rocq-fungi/src/theory/algo/euler/Euler.v; this only builds its sets of
+   vertices and its maps from them, from the order in the view. *)
 
 module Make (G : View.S) = struct
     module Vset = View.Vertices (G)

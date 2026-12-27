@@ -56,8 +56,8 @@
       if the [kind] is [Undirected], the same one both ways.
 
     In Rocq these are the laws of [LawfulViewSig] and
-    [LawfulWeightedViewSig], in [src/theory/model/View.v], which also proves
-    them for the verified graphs.
+    [LawfulWeightedViewSig], in [rocq-fungi/src/theory/model/View.v], which also
+    proves them for the verified graphs.
     For a view of your own, {!Check} and {!Check_weighted} test a graph
     against them, and say where it breaks one.
 

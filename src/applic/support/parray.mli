@@ -7,8 +7,9 @@
     Union-Find Data Structure}, 2007). Going back to an older version costs
     the number of changes made since.
 
-    This is the [PArraySig] of the Rocq theory (src/theory/model/Sigs.v), so
-    it is the array to give [Disjoint.Make]:
+    This is the [PArraySig] of the Rocq theory
+    (rocq-fungi/src/theory/model/Sigs.v), so it is the array to give
+    [Disjoint.Make]:
 {[
       module Uf = Disjoint.Make (String) (Map.Make (String)) (Parray)
 ]}

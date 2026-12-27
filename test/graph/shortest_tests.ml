@@ -1,10 +1,11 @@
 (* Shortest: shortest paths from a vertex, by Dijkstra's algorithm and
    Bellman-Ford, and between every two vertices, by Floyd-Warshall and
-   Johnson's algorithm (Shortest.All). The proofs are in src/theory/algo/path; these tests check the
-   extracted code and the wrapper on real graphs, directed and undirected,
-   against the answers found by trying every simple path and every simple
-   closed walk, with the library's heap and with one of our own; and they
-   check the legacy Graph's shortest paths against them. *)
+   Johnson's algorithm (Shortest.All). The proofs are in
+   rocq-fungi/src/theory/algo/path; these tests check the extracted code and the
+   wrapper on real graphs, directed and undirected, against the answers found by
+   trying every simple path and every simple closed walk, with the library's
+   heap and with one of our own; and they check the legacy Graph's shortest
+   paths against them. *)
 
 open Fungi
 open Fungi_legacy

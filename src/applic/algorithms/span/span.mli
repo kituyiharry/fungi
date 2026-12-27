@@ -64,8 +64,8 @@
 
     {1 What is proved}
 
-    The algorithms are extracted from Rocq ([src/theory/algo/span/]). For
-    every graph whose {!View.Weighted} keeps its laws, every union-find and
+    The algorithms are extracted from Rocq ([rocq-fungi/src/theory/algo/span/]).
+    For every graph whose {!View.Weighted} keeps its laws, every union-find and
     heap that keep theirs, and weights whose order is total and whose sums
     keep it:
 
@@ -227,8 +227,8 @@ module Make (G : View.Weighted) (W : Weight)
     that it uses, or making an edge heavier, runs Kruskal's algorithm on the
     whole graph again.
 
-    {b What is proved} ([src/theory/algo/span/OnlineSpanning.v]): after
-    every change, the forest is a minimum spanning forest of the weighted
+    {b What is proved} ([rocq-fungi/src/theory/algo/span/OnlineSpanning.v]):
+    after every change, the forest is a minimum spanning forest of the weighted
     edges of the graph, as {!S.kruskal}'s is, and costs the same as the one
     that {!S.kruskal} gives on the same graph. It rests on the {e cycle
     property}: an edge that the forest leaves out is no lighter than the
@@ -237,9 +237,10 @@ module Make (G : View.Weighted) (W : Weight)
     that property is a minimum one, which makes the swap right. The link-cut
     tree is proved to find the heaviest edge on the path when there is one,
     and to keep the forest through each link and cut
-    ([src/theory/algo/span/LinkCutLaws.v]). That needs weights whose sums can be cancelled:
-    [x + z <= y + z] only if [x <= y]. [Int] (with no overflow), Zarith's
-    [Z] and [Q] are such weights; [Float] is, up to rounding. *)
+    ([rocq-fungi/src/theory/algo/span/LinkCutLaws.v]). That needs weights whose
+    sums can be cancelled: [x + z <= y + z] only if [x <= y]. [Int] (with no
+    overflow), Zarith's [Z] and [Q] are such weights; [Float] is, up to
+    rounding. *)
 module type Online = sig
     (** The vertices. *)
     type elt

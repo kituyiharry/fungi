@@ -1,9 +1,10 @@
-(* Euler: Eulerian trails and circuits. The proofs are in src/theory/algo/euler;
-   these tests check the extracted code and the wrapper on real graphs, of two
-   representations, directed and undirected: that what is found is a trail
-   or a circuit, and that it is found whenever there is one, by trying every
-   walk; and they check the legacy Graph.Path.hierholzer in the same way, on
-   the cases where it used to be wrong, too. *)
+(* Euler: Eulerian trails and circuits. The proofs are in
+   rocq-fungi/src/theory/algo/euler; these tests check the extracted code and
+   the wrapper on real graphs, of two representations, directed and undirected:
+   that what is found is a trail or a circuit, and that it is found whenever
+   there is one, by trying every walk; and they check the legacy
+   Graph.Path.hierholzer in the same way, on the cases where it used to be
+   wrong, too. *)
 
 open Fungi
 open Fungi_legacy

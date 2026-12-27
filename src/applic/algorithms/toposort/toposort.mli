@@ -52,8 +52,9 @@
 
     {1 What is proved}
 
-    The sort is extracted from Rocq ([src/theory/algo/toposort/TopoSort.v]),
-    where this is proved for every graph whose view keeps the laws listed in
+    The sort is extracted from Rocq
+    ([rocq-fungi/src/theory/algo/toposort/TopoSort.v]), where this is proved for
+    every graph whose view keeps the laws listed in
     {!module-View}:
 
     - {b What is sorted is a topological order}: each vertex of the graph,
@@ -116,9 +117,9 @@ end
     vertex or an edge keeps the order. Once there is a cycle, adding keeps
     it, and removing sorts again.
 
-    {b What is proved} ([src/theory/algo/toposort/OnlineTopoSort.v]): after
-    every change, [sort] gives a topological order of the graph, or a cycle
-    of it, as {!Make.sort} is proved to; so [is_dag] is true exactly when
+    {b What is proved} ([rocq-fungi/src/theory/algo/toposort/OnlineTopoSort.v]):
+    after every change, [sort] gives a topological order of the graph, or a
+    cycle of it, as {!Make.sort} is proved to; so [is_dag] is true exactly when
     the graph has no cycle, which is when {!Make.is_dag} is. And
     [try_add_edge] refuses an edge exactly when it would close a cycle. *)
 module type Online = sig

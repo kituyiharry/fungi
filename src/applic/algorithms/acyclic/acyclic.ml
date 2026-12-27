@@ -1,6 +1,6 @@
 (* See acyclic.mli. The search is extracted from
-   src/theory/algo/acyclic/FindCycle.v; this only builds its set of vertices from
-   the order in the view. *)
+   rocq-fungi/src/theory/algo/acyclic/FindCycle.v; this only builds its set of
+   vertices from the order in the view. *)
 
 (** Finding a cycle in a graph, directed or undirected:
 

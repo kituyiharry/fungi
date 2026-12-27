@@ -91,13 +91,13 @@
 
     {1 What is proved}
 
-    The documents are extracted from Rocq ([src/theory/algo/serde/GraphSerde.v]),
-    where it is proved, for labels that read back what they write
-    ([of_label (to_label x) = Some x]), that reading the document of a graph
-    gives the same graph: the same vertices, edges and weights. The vertices
-    and the edges may come back in another order. The same is proved with
-    clusters. It is also proved that any document that reads gives a
-    well-formed graph.
+    The documents are extracted from Rocq
+    ([rocq-fungi/src/theory/algo/serde/GraphSerde.v]), where it is proved, for
+    labels that read back what they write ([of_label (to_label x) = Some x]),
+    that reading the document of a graph gives the same graph: the same
+    vertices, edges and weights. The vertices and the edges may come back in
+    another order. The same is proved with clusters. It is also proved that any
+    document that reads gives a well-formed graph.
 
     The text is not proved: {!Dot} is tested, with random documents, to read
     back what it writes. [Float] reads back exactly, but for [nan], which is

@@ -1,7 +1,8 @@
-(* Disjoint: the union-find extracted from src/theory/support/UnionFind.v. Its
-   laws are proved in Rocq against the model of a partition; what is tested
-   here is the extracted code, over OCaml's Map and the library's Parray,
-   against that model: a list of classes. *)
+(* Disjoint: the union-find extracted from
+   rocq-fungi/src/theory/support/UnionFind.v. Its laws are proved in Rocq
+   against the model of a partition; what is tested here is the extracted code,
+   over OCaml's Map and the library's Parray, against that model: a list of
+   classes. *)
 
 open Fungi
 open Alcotest

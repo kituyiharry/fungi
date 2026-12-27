@@ -954,6 +954,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed (breaking)
 
+- **The Rocq theory is a repository of its own, rocq-fungi.** fungi is now
+  the OCaml library alone: the files extracted from the theory are committed
+  here, as before, and building or installing fungi no longer needs Rocq,
+  rocq-stdlib or QuickChick. rocq-fungi has the theory (`src/theory`), the
+  extraction (`src/extract`), the QuickChick properties (`test/rocq`), the
+  proof audit and the other tools that read the theory, and the diagrams of
+  the proofs; it has fungi checked out as a submodule, writes the extracted
+  files into it with the rules that were in the dune files of `src/applic`
+  (now `fungi.inc` there), and builds and tests the library with them. The
+  generated files say so in their opening comment, and the docs name the
+  Rocq files as `rocq-fungi/src/theory/...`. The theory is installed by the
+  rocq-fungi package, no longer by fungi.
+
 - **The flow proofs take one network hypothesis.** `net_ok vs succs wt`
   (Augmenting.v) bundles the four facts about the vertices, successors and
   weights that the sections of Augmenting.v, EdmondsKarp.v and Dinitz.v

@@ -1,9 +1,10 @@
-(* Scc: strongly connected components. The proofs are in src/theory/algo/scc;
-   these tests check the extracted code and the wrapper on real graphs, of two
-   representations, directed and undirected, against the definition: two
-   vertices are in one component exactly when each reaches the other, found
-   here by brute force. They check the order, the numbers and the
-   condensation too, and the legacy Graph.Scc against the same. *)
+(* Scc: strongly connected components. The proofs are in
+   rocq-fungi/src/theory/algo/scc; these tests check the extracted code and the
+   wrapper on real graphs, of two representations, directed and undirected,
+   against the definition: two vertices are in one component exactly when each
+   reaches the other, found here by brute force. They check the order, the
+   numbers and the condensation too, and the legacy Graph.Scc against the
+   same. *)
 
 open Fungi
 open Fungi_legacy

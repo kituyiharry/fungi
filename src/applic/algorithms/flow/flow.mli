@@ -83,18 +83,19 @@
     one side, along each edge, and from each vertex of the other side to a
     sink, all with capacity [1]. A maximum flow is worth as many pairs as a
     maximum matching has, and the edges between the sides that it uses are
-    such a matching. [examples/flow] does this; [src/theory/algo/flow/HallFlow.v]
-    proves that the flow is worth one per vertex of the side exactly when
-    Hall's condition holds on it, as {!Matching.module-type-Bipartite.hall} decides,
-    and that a maximum flow gives a maximum matching.
+    such a matching. [examples/flow] does this;
+    [rocq-fungi/src/theory/algo/flow/HallFlow.v] proves that the flow is worth
+    one per vertex of the side exactly when Hall's condition holds on it, as
+    {!Matching.module-type-Bipartite.hall} decides, and that a maximum flow
+    gives a maximum matching.
     {!Matching.module-type-Bipartite.maximum} builds the network and does
-    it, with that proof ([src/theory/algo/flow/FlowMatching.v]).
+    it, with that proof ([rocq-fungi/src/theory/algo/flow/FlowMatching.v]).
 
     {1 What is proved}
 
-    The algorithms are extracted from Rocq ([src/theory/algo/flow]), where it
-    is proved, for every graph that keeps the laws of its view, that when
-    they give [Ok r]:
+    The algorithms are extracted from Rocq ([rocq-fungi/src/theory/algo/flow]),
+    where it is proved, for every graph that keeps the laws of its view, that
+    when they give [Ok r]:
 
     - [r.flow] is a flow: within the capacities, and kept at every vertex
       but the source and the sink;
@@ -218,8 +219,9 @@ module Make (G : View.Weighted) (W : Weight)
     graph changes: Dinitz's algorithm goes on from the flow it had, where
     {!Make} would start again from no flow. A new vertex, edge or capacity
     leaves it a flow, and the algorithm only has to find what the change
-    adds. The code is extracted from src/theory/algo/flow/OnlineFlow.v,
-    where it is proved against {!S.dinitz} from no flow. *)
+    adds. The code is extracted from
+    rocq-fungi/src/theory/algo/flow/OnlineFlow.v, where it is proved against
+    {!S.dinitz} from no flow. *)
 
 module type Online = sig
     (** The vertices. *)
@@ -281,7 +283,7 @@ module type Online = sig
 
     (** The maximum flow's value and a minimum cut. Its value is the one
         Dinitz's algorithm gives from no flow ([online_offline],
-        OnlineFlow.v, src/theory/algo/flow). *)
+        OnlineFlow.v, rocq-fungi/src/theory/algo/flow). *)
     val maximum : t -> (maximum, error) result
 
     (** [flow_on n u v]: what the maximum flow sends along [u -> v]. *)

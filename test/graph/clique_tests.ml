@@ -1,5 +1,5 @@
-(* Clique: maximal cliques. The proofs are in src/theory/algo/clique; these
-   tests check the extracted code and the wrapper on real graphs, of two
+(* Clique: maximal cliques. The proofs are in rocq-fungi/src/theory/algo/clique;
+   these tests check the extracted code and the wrapper on real graphs, of two
    representations: that each maximal clique is listed once, found by trying
    every set of vertices, that the pivot changes nothing in what is found, and
    that the cliques are those of the legacy Graph.Cluster. *)

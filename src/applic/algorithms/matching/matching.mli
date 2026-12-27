@@ -119,8 +119,9 @@
 
     {1 What is proved}
 
-    The algorithms are extracted from Rocq ([src/theory/algo/matching]),
-    where it is proved, for every graph that keeps the laws of its view:
+    The algorithms are extracted from Rocq
+    ([rocq-fungi/src/theory/algo/matching]), where it is proved, for every graph
+    that keeps the laws of its view:
 
     - {b Hall's theorem}, both ways: a matching saturates [ls] exactly when
       any vertices of [ls] have at least as many successors between them.
@@ -136,9 +137,9 @@
       their left vertex in [ls], no vertex is twice on either side, and no
       matching with its left vertices in [ls] has more pairs. It has one
       pair for each vertex of [ls] exactly when Hall's condition holds.
-      This is [src/theory/algo/flow/FlowMatching.v], over the maximum flows
-      of [src/theory/algo/flow], by Dinitz's algorithm, with a number of
-      phases that is proved enough.
+      This is [rocq-fungi/src/theory/algo/flow/FlowMatching.v], over the maximum
+      flows of [rocq-fungi/src/theory/algo/flow], by Dinitz's algorithm, with a
+      number of phases that is proved enough.
     - {b [stable] gives a stable matching}, for weights in a total order:
       each pair is a proposer and an acceptor that rate each other, no
       vertex is twice on either side, and no pair blocks it.
@@ -254,8 +255,8 @@ module Stable (G : View.Weighted) (W : Score)
     as either changes: by the flows of {!module-type-Bipartite.maximum}, Dinitz's
     algorithm going on from the flow it had. A new vertex, edge or vertex to
     match leaves the matching one, and it grows by one pair at most. The
-    code is extracted from src/theory/algo/flow/OnlineMatching.v, where it
-    is proved against the offline maximum matching. *)
+    code is extracted from rocq-fungi/src/theory/algo/flow/OnlineMatching.v,
+    where it is proved against the offline maximum matching. *)
 
 module type Online = sig
     (** The vertices. *)
@@ -302,8 +303,8 @@ module type Online = sig
         right (on a bipartite graph with the side one part of it, the usual
         matchings), and as many as the offline
         {!module-type-Bipartite.maximum} finds
-        ([online_offline], OnlineMatching.v, src/theory/algo/flow). It has
-        every vertex of the side that is a vertex exactly when Hall's
+        ([online_offline], OnlineMatching.v, rocq-fungi/src/theory/algo/flow).
+        It has every vertex of the side that is a vertex exactly when Hall's
         condition holds ([online_hall]). *)
     val matching : 'w t -> (elt * elt) list
 

@@ -1,7 +1,8 @@
-(* Toposort: topological sorts. The proofs are in src/theory/algo/toposort;
-   these tests check the extracted code and the wrapper on real graphs, of two
-   representations, that what is sorted is an order and what is not has a
-   cycle, and that on a DAG the order is that of the legacy Graph.toposort. *)
+(* Toposort: topological sorts. The proofs are in
+   rocq-fungi/src/theory/algo/toposort; these tests check the extracted code and
+   the wrapper on real graphs, of two representations, that what is sorted is an
+   order and what is not has a cycle, and that on a DAG the order is that of the
+   legacy Graph.toposort. *)
 
 open Fungi
 open Fungi_legacy

@@ -1,9 +1,9 @@
 (* Traverse: breadth-first, depth-first, and any other frontier. The proofs are in
-   src/theory/algo/traverse, and hold for every frontier; these tests check the
-   extracted code and the wrapper on real graphs, with frontiers of OCaml's and of
-   our own. They also check what is not proved: that a queue gives shortest
-   distances, that a stack gives the order of a recursive depth-first search, and
-   that both agree with Graph.bfs and Graph.dfs. *)
+   rocq-fungi/src/theory/algo/traverse, and hold for every frontier; these tests
+   check the extracted code and the wrapper on real graphs, with frontiers of
+   OCaml's and of our own. They also check what is not proved: that a queue
+   gives shortest distances, that a stack gives the order of a recursive
+   depth-first search, and that both agree with Graph.bfs and Graph.dfs. *)
 
 open Fungi
 open Fungi_legacy

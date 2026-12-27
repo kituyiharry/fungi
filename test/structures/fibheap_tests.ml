@@ -1,7 +1,8 @@
-(* Fibheap: the Fibonacci heap extracted from src/theory/support/FibHeap.v. Its
-   laws are proved in Rocq against the model of a priority queue, the bag of its
-   elements; what is tested here is the extracted code, and the trusted
-   mappings it runs on, against that model: a sorted list. *)
+(* Fibheap: the Fibonacci heap extracted from
+   rocq-fungi/src/theory/support/FibHeap.v. Its laws are proved in Rocq against
+   the model of a priority queue, the bag of its elements; what is tested here
+   is the extracted code, and the trusted mappings it runs on, against that
+   model: a sorted list. *)
 
 open Fungi
 open Alcotest

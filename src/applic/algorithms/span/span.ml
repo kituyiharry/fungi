@@ -1,6 +1,6 @@
 (* Minimum spanning trees: the algorithms of Spanning, extracted from
-   src/theory/algo/span, applied to the structures the caller chooses. See
-   span.mli. *)
+   rocq-fungi/src/theory/algo/span, applied to the structures the caller
+   chooses. See span.mli. *)
 
 module type Weight = Weight.S
 

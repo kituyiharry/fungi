@@ -1,6 +1,6 @@
 (* See toposort.mli. The sort is extracted from
-   src/theory/algo/toposort/TopoSort.v; this only builds its set of vertices
-   from the order in the view, and gives its result as a [result]. *)
+   rocq-fungi/src/theory/algo/toposort/TopoSort.v; this only builds its set of
+   vertices from the order in the view, and gives its result as a [result]. *)
 
 module Make (G : View.S) = struct
     module T = Topological.TopoSort (View.Vertices (G)) (G)
@@ -32,8 +32,8 @@ module type Online = sig
     val is_dag : 'w t -> bool
 end
 
-(* The online order of src/theory/algo/toposort/OnlineTopoSort.v, over the
-   sort of Make, on the view of G with the order Ord. *)
+(* The online order of rocq-fungi/src/theory/algo/toposort/OnlineTopoSort.v,
+   over the sort of Make, on the view of G with the order Ord. *)
 module Online (G : Sigs.DirectedSig) (Ord : Set.OrderedType with type t = G.elt) = struct
     type elt = G.elt
     type 'w graph = 'w G.graph

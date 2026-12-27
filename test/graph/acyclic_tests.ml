@@ -1,7 +1,8 @@
 (* Acyclic: finding a cycle, in directed and undirected graphs. The proofs are in
-   src/theory/algo/acyclic; these tests check the extracted code, and the wrapper,
-   on real graphs. A cycle that is found is checked against the definition, and
-   "acyclic" against other ways to tell that don't search for a cycle. *)
+   rocq-fungi/src/theory/algo/acyclic; these tests check the extracted code, and
+   the wrapper, on real graphs. A cycle that is found is checked against the
+   definition, and "acyclic" against other ways to tell that don't search for a
+   cycle. *)
 
 open Fungi
 open Fungi_legacy

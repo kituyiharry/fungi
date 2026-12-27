@@ -1,6 +1,7 @@
 (* See traverse.mli. The traversal and the frontiers Fifo and Lifo are extracted
-   from src/theory/algo/traverse; this builds the set of vertices from the order
-   in the view, and gives OCaml's Queue and Stack the frontier's operations. *)
+   from rocq-fungi/src/theory/algo/traverse; this builds the set of vertices
+   from the order in the view, and gives OCaml's Queue and Stack the frontier's
+   operations. *)
 
 module type Frontier = sig
     type 'a t

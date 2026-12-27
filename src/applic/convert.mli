@@ -20,8 +20,8 @@
     {1 What is proved}
 
     The conversions are extracted from Rocq ([AdjArc.v], [GraphMatrix.v] and
-    [UndirectedMatrix.v] in [src/theory/transform]), where these are proved for
-    every well-formed graph:
+    [UndirectedMatrix.v] in [rocq-fungi/src/theory/transform]), where these are
+    proved for every well-formed graph:
 
     - {b The same graph.} A converted graph has the same vertices, edges and
       weights, and is well formed.

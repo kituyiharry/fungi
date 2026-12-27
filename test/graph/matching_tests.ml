@@ -1,6 +1,6 @@
 (* Matching: Hall's theorem and stable matchings. The proofs are in
-   src/theory/algo/matching; these tests check the extracted code and the
-   wrapper on real graphs, against the definitions, by brute force: Hall's
+   rocq-fungi/src/theory/algo/matching; these tests check the extracted code and
+   the wrapper on real graphs, against the definitions, by brute force: Hall's
    condition over every subset, a matching by trying every assignment, and
    the stable matchings by trying every matching. They check the legacy
    Graph.Matching against the same. *)

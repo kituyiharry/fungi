@@ -1,7 +1,8 @@
 (* Span: minimum spanning trees, by Kruskal's and Prim's algorithms. The proofs
-   are in src/theory/algo/span; these tests check the extracted code and the
-   wrapper on real graphs, against the least cost found by trying every set of
-   edges, with the library's union-find and heap and with ones of our own. *)
+   are in rocq-fungi/src/theory/algo/span; these tests check the extracted code
+   and the wrapper on real graphs, against the least cost found by trying every
+   set of edges, with the library's union-find and heap and with ones of our
+   own. *)
 
 open Fungi
 open Fungi_legacy

@@ -41,8 +41,8 @@
 
     {1 What is proved}
 
-    The algorithm is extracted from [src/theory/algo/euler/Euler.v], which
-    proves, for every graph that keeps the laws of its view, directed or
+    The algorithm is extracted from [rocq-fungi/src/theory/algo/euler/Euler.v],
+    which proves, for every graph that keeps the laws of its view, directed or
     undirected:
 
     - {b What is found is a trail.} The steps of the trail, as edges, are the

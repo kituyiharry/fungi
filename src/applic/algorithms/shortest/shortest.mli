@@ -65,8 +65,8 @@
 
     {1 What is proved}
 
-    The algorithms are extracted from Rocq ([src/theory/algo/path/]). For
-    every graph whose {!View.Weighted} keeps its laws, every heap that keeps
+    The algorithms are extracted from Rocq ([rocq-fungi/src/theory/algo/path/]).
+    For every graph whose {!View.Weighted} keeps its laws, every heap that keeps
     its, and weights whose order is total and whose sums keep it, strictly
     ([x + z <= y + z] only if [x <= y]):
 
@@ -237,7 +237,7 @@ module Make (G : View.Weighted) (W : Weight)
 
     {1 What is proved}
 
-    As for {!Shortest}, from Rocq ([src/theory/algo/path/Floyd.v],
+    As for {!Shortest}, from Rocq ([rocq-fungi/src/theory/algo/path/Floyd.v],
     [Johnson.v], [All.v]), with the laws there, and with [sub] undoing [add]
     ([sub x y + y = x]), which [Int] keeps even when a sum overflows:
 
@@ -333,8 +333,8 @@ module All : sig
         A graph and its shortest paths between every two vertices, kept up to
         date as it changes: a new edge, or a lighter one, updates every distance
         in [O(V^2)], where {!S.floyd_warshall} would take [O(V^3)] again. The
-        code is extracted from src/theory/algo/path/OnlinePaths.v, where it is
-        proved against Floyd-Warshall. *)
+        code is extracted from rocq-fungi/src/theory/algo/path/OnlinePaths.v,
+        where it is proved against Floyd-Warshall. *)
 
     module type Online = sig
         (** The vertices. *)
@@ -389,7 +389,8 @@ module All : sig
 
         (** [distance p s t]: the cost of a shortest walk from [s] to [t]: the
             one Floyd-Warshall gives, offline, for the same graph
-            ([online_offline], OnlinePaths.v, src/theory/algo/path). *)
+            ([online_offline], OnlinePaths.v,
+            rocq-fungi/src/theory/algo/path). *)
         val distance : t -> elt -> elt -> weight option
 
         (** A closed walk that costs less than zero, its first vertex again at
@@ -461,8 +462,8 @@ end
 
     {1 What is proved}
 
-    From Rocq ([src/theory/algo/path/PathAlgebra.v], [Algebraic.v]), for
-    every graph whose {!View.Weighted} keeps its laws, and every semiring
+    From Rocq ([rocq-fungi/src/theory/algo/path/PathAlgebra.v], [Algebraic.v]),
+    for every graph whose {!View.Weighted} keeps its laws, and every semiring
     that keeps the laws of a semiring: [add] associative and commutative
     with [zero], [mul] associative with [one], [mul] distributing over
     [add] on both sides, and [zero] absorbing [mul].
@@ -483,8 +484,8 @@ end
       is the number of walks of [k] edges.
 
     The four semirings here are written in OCaml, and their laws are those
-    of the Rocq ones ([src/theory/model/Semirings.v]) for [Int], over which
-    [Counting] is right modulo [2{^ 63}]. [Tropical] and [Bottleneck] take
+    of the Rocq ones ([rocq-fungi/src/theory/model/Semirings.v]) for [Int], over
+    which [Counting] is right modulo [2{^ 63}]. [Tropical] and [Bottleneck] take
     the order and sum of any {!module-Weight}: their laws are those of [W].
     [test/graph/algebra_tests.ml] checks each against the other
     algorithms. *)

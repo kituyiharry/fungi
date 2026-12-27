@@ -8,12 +8,10 @@
 
 ; Set the minimum OCaml version required
 ;(using mdx 0.4)  ; If you plan to have documentation tests
-(using directory-targets 0.1)  ; If you need to generate files
 
-; Rocq theories (src/theory), extraction to OCaml (src/extract) and
-; QuickChick tests (test/rocq/theory, test/rocq/quickchick). rocq 0.11 needs
-; dune >= 3.21.
-(using rocq 0.11)
+; The Rocq theory that the verified modules are extracted from is a repository
+; of its own, rocq-fungi. It writes the extracted files into this one, where
+; they are committed: building fungi needs no Rocq.
 
 ; Package definition
 (source (github kituyiharry/fungi))
@@ -30,17 +28,14 @@ and their algorithms: traversals, cycles, topological sorting, maximal cliques,
 Eulerian trails, strongly connected components, minimum spanning trees,
 shortest paths, matchings and maximum flows. Each is extracted from a Rocq
 model in which it is proved correct, as are the Fibonacci heap and the
-union-find they use. The older Graph module, which is not verified, is in the
-library fungi.legacy.")
+union-find they use; the model and the proofs are in rocq-fungi. The older
+Graph module, which is not verified, is in the library fungi.legacy.")
 
  (depends
   ; The library compiles with OCaml 4.14. bench/ needs OCaml 5 (runtime_events),
   ; and is built only if its libraries are installed.
   (ocaml (>= 4.14))
-  ; dune itself, >= 3.21 (from the lang line above), which rocq 0.11 needs
-  ; the theory (src/theory), extracted to OCaml at each build (src/extract)
-  (rocq-core       (and (>= 9.1.1) (< 9.2)))
-  (rocq-stdlib     (and (>= 9.0.0) (< 9.1)))
+  ; dune itself, >= 3.21 (from the lang line above)
   (alcotest        :with-test)
   (qcheck-core     :with-test)
   (qcheck-alcotest :with-test)
@@ -49,8 +44,6 @@ library fungi.legacy.")
   (landmarks       :with-dev-setup)
   (landmarks-ppx   :with-dev-setup)
   (bisect_ppx      :with-dev-setup)
-  ; QuickChick properties, extracted and run as OCaml tests
-  (coq-quickchick  (and :with-test (>= 2.2.0)))
   ; test/graph/flow_tests.ml and bench/: Z and Q weights
   (zarith          :with-test)
   ; test/graph/serde_tests.ml, through fungi.sexp

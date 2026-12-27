@@ -1,20 +1,23 @@
 ; The OCaml library. The verified graphs extracted from Rocq (adjgraph,
 ; arcgraph, ugraph) and their conversions (adjarc, graphmatrix) live in
-; internals/, which has the rules that generate them. The supporting data
-; structures live in support/: fibheap, a Fibonacci heap, and disjoint, a
-; union-find, verified, with the rules that extract them, and binheap, a
-; binary heap, and parray, the persistent arrays of disjoint, handwritten and
-; not verified. The older, unverified modules, Graph and its structures, are
+; internals/. The supporting data structures live in support/: fibheap, a
+; Fibonacci heap, and disjoint, a union-find, verified and extracted, and
+; binheap, a binary heap, and parray, the persistent arrays of disjoint,
+; handwritten and not verified.
+;
+; The extracted files, and sigs/sigs.ml, are written by rocq-fungi, the
+; repository of the Rocq theory, and committed here: no rule here writes them,
+; and building the library needs no Rocq. Each opens with the Rocq sources it
+; comes from; ../../docs/architecture.md says how they are written. The older, unverified modules, Graph and its structures, are
 ; a library of their own, fungi.legacy (../legacy).
 ;
 ; The verified algorithms live in algorithms/, each in a directory of its own
-; with the code extracted for it, the rule that copies it in, and the module to
-; use from OCaml. ../../docs/architecture.md lists them all, with the Rocq
+; with the code extracted for it and the module to use from OCaml. ../../docs/architecture.md lists them all, with the Rocq
 ; files each comes from; this file keeps no list. They read a graph through
 ; View (algorithms/view.ml), and their weights through Weight.
 ;
 ; sigs/ has Sigs, the signatures that the extracted modules share, written
-; there once (see sigs/dune).
+; there once.
 ;
 ; include_subdirs unqualified keeps all of them top-level modules of the library
 ; (Fungi.Fibheap, not Fungi.Support.Fibheap), and the library takes every module

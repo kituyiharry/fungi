@@ -1,6 +1,6 @@
 (* Shortest paths from a vertex: the algorithms of Singlesource, extracted
-   from src/theory/algo/path, applied to the structures the caller chooses.
-   See shortest.mli. *)
+   from rocq-fungi/src/theory/algo/path, applied to the structures the caller
+   chooses. See shortest.mli. *)
 
 module type Weight = Weight.S
 
