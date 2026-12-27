@@ -1,0 +1,14 @@
+who can mentor whom:
+  no: ada, ben, cy have only mo, nia between them
+with ben able to work with oz:
+  each student has a mentor: ada - mo, cy - nia, ben - oz, dee - pat
+with dee only working with oz:
+  no: ada, ben, cy, dee have only mo, nia, oz between them
+
+the students propose: ada - mo, ben - nia, cy - oz, dee - pat
+  pairs that would rather swap: 0
+the mentors propose: ada - oz, ben - mo, cy - nia, dee - pat
+  pairs that would rather swap: 0
+  ada does better when the students propose: mo rather than oz
+  ben does better when the students propose: nia rather than mo
+  cy does better when the students propose: oz rather than nia

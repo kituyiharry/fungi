@@ -1,4 +1,5 @@
 (library
  (modules maze)
- (libraries fungi)
+ (libraries fungi.legacy)
+ (flags (:standard -alert -legacy))
  (name mazesolver))

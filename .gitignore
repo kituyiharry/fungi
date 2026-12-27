@@ -2,3 +2,13 @@ _build/
 .merlin
 *.swp
 .ocamlinit
+*.install
+scripts/__pycache__/
+
+# scripts/profile.py and scripts/coverage.sh
+/_profile/
+/_coverage/
+bisect*.coverage
+
+# macOS Finder
+.DS_Store

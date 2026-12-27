@@ -13,7 +13,7 @@
 *                                                                             *
 *******************************************************************************)
 
-open Fungi
+open Fungi_legacy
 
 (* graph nodes are (row, col) coordinates, edges carry an int step cost *)
 module Cell = struct

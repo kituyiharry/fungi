@@ -1,0 +1,35 @@
+; The tests of the graphs and the algorithms: NAME_tests for each, as
+; ../../docs/architecture.md lists them, and the legacy Graph (graph_tests,
+; algorithms_tests, serialize_tests, and view_tests, the algorithms over another
+; representation).
+;
+; Each test is a program of its own, built from the stanza below. They share
+; its libraries: fungi.legacy is the older Graph, which many of them check the
+; verified algorithms against (its [legacy] alert is silenced here), and zarith
+; is for flow_tests.
+
+; graphs shared by the tests of the verified algorithms
+(library
+ (name fixtures)
+ (libraries fungi fungi.legacy)
+ (flags (:standard -alert -legacy))
+ (modules fixtures))
+
+(tests
+ (names
+  graph_tests algorithms_tests serialize_tests view_tests ordgraph_tests
+  ugraph_tests convert_tests matrix_tests acyclic_tests traverse_tests
+  laplacian_tests span_tests toposort_tests clique_tests euler_tests
+  shortest_tests scc_tests matching_tests flow_tests online_tests ready_tests
+  view_check_tests algebra_tests)
+ (modules :standard \ fixtures serde_tests)
+ (libraries fungi fungi.legacy fixtures alcotest qcheck-core qcheck-alcotest zarith)
+ (flags (:standard -alert -legacy)))
+
+; serde_tests derives labels for a type of its own with ppx_sexp_conv, through
+; fungi.sexp
+(test
+ (name serde_tests)
+ (libraries fungi fungi.sexp sexplib0 alcotest qcheck-core qcheck-alcotest)
+ (preprocess (pps ppx_sexp_conv))
+ (modules serde_tests))

@@ -1,0 +1,15 @@
+; What dune build (the default alias) builds: the default alias of each
+; directory. Without this file, the default of the root is every target of
+; the tree. Each directory that has no default alias of its own still builds
+; all its targets. A new top-level directory goes in this list. (rocq-fungi
+; builds this alias, with the files it extracts into src/applic.)
+
+(alias
+ (name default)
+ (deps
+  fungi.opam
+  (alias_rec install)
+  (alias_rec src/default)
+  (alias_rec test/default)
+  (alias_rec bench/default)
+  (alias_rec examples/default)))

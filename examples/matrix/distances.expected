@@ -1,0 +1,17 @@
+Direct flights, in hours
+           Cairo    Lima Nairobi    Oslo   Paris
+Cairo          -       -       -     8.0     4.5
+Lima           -       -       -       -       -
+Nairobi      5.0       -       -       -     8.5
+Oslo           -       -       -       -       -
+Paris          -       -       -     2.5       -
+Fastest, with stops
+           Cairo    Lima Nairobi    Oslo   Paris
+Cairo        0.0       -       -     7.0     4.5
+Lima           -     0.0       -       -       -
+Nairobi      5.0       -     0.0    11.0     8.5
+Oslo           -       -       -     0.0       -
+Paris          -       -       -     2.5     0.0
+Routes with a stop
+  Cairo -> Paris -> Oslo
+  Nairobi -> Paris -> Oslo

@@ -1,0 +1,67 @@
+6 components, in order: each calls only itself and those after it
+  0: {main}
+  1: {cli, config}
+  2: {lexer, parser}
+  3: {builtins, env, eval}
+  4: {log}
+  5: {ast}
+Kosaraju's algorithm finds the same: true
+lexer and parser together: true
+main and cli together: false
+eval is in component 3
+calls between components:
+  {main} -> {cli, config}
+  {main} -> {builtins, env, eval}
+  {main} -> {log}
+  {cli, config} -> {lexer, parser}
+  {lexer, parser} -> {log}
+  {lexer, parser} -> {ast}
+  {builtins, env, eval} -> {log}
+  {builtins, env, eval} -> {ast}
+build order:
+  {ast}
+  {log}
+  {builtins, env, eval}
+  {lexer, parser}
+  {cli, config}
+  {main}
+digraph "calls" {
+	"rankdir"="LR";
+	subgraph "cluster_3" {
+		"label"="component 3";
+		"style"="rounded";
+		"builtins";
+		"env";
+		"eval";
+		"builtins" -> "eval";
+		"env" -> "builtins";
+		"eval" -> "env";
+	};
+	subgraph "cluster_1" {
+		"label"="component 1";
+		"style"="rounded";
+		"cli";
+		"config";
+		"cli" -> "config";
+		"config" -> "cli";
+	};
+	subgraph "cluster_2" {
+		"label"="component 2";
+		"style"="rounded";
+		"lexer";
+		"parser";
+		"lexer" -> "parser";
+		"parser" -> "lexer";
+	};
+	"ast";
+	"log";
+	"main";
+	"builtins" -> "log";
+	"cli" -> "parser";
+	"eval" -> "ast";
+	"lexer" -> "log";
+	"main" -> "cli";
+	"main" -> "eval";
+	"main" -> "log";
+	"parser" -> "ast";
+}

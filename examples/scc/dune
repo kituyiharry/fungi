@@ -1,0 +1,16 @@
+; A small program using the strongly connected components. Its output is
+; checked by `dune test`; after an intended change: dune promote
+
+(executable
+ (name modules)
+ (libraries fungi))
+
+(rule
+ (with-stdout-to
+  modules.output
+  (run ./modules.exe)))
+
+(rule
+ (alias runtest)
+ (action
+  (diff modules.expected modules.output)))
