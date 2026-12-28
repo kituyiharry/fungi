@@ -10,10 +10,6 @@ Fibonacci heap and the union-find they use. The OCaml library, `fungi`, is in
 The extracted files are committed here, so building and using fungi needs only
 OCaml: no Rocq. 
 
-> Authors note: AI (claude specifically) was used to generate unit and some 
-> property tests in the test directory. The library originally itself is 90% 
-> organic human development. :-)
-
 ### Usage
 
 Add `fungi` to the `libraries` of your dune stanza. `String_graph` and
